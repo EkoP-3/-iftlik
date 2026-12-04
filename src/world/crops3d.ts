@@ -1,0 +1,129 @@
+import * as THREE from 'three';
+import { CROP_BY_ID } from '../data/crops';
+import { G, merge, part, seeded } from '../render/build';
+
+/** Görsel aşama: 0-2 büyüme, 3 olgun. */
+export type VisualStage = 0 | 1 | 2 | 3;
+
+const LEAF = 0x6cc24a;
+const LEAF_DARK = 0x4fa83d;
+
+function wheat(stage: VisualStage, r: () => number): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const stalks = [2, 4, 5, 6][stage];
+  const h = [0.16, 0.32, 0.5, 0.62][stage];
+  const stalkColor = [LEAF, LEAF, 0xc6d85a, 0xe9c650][stage];
+  for (let i = 0; i < stalks; i++) {
+    const a = (i / stalks) * Math.PI * 2 + r();
+    const d = stage === 0 ? 0.04 : 0.08 + r() * 0.04;
+    const tilt = 0.12 + r() * 0.12;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const rx = Math.sin(a) * tilt, rz = -Math.cos(a) * tilt;
+    out.push(part(G.capsuleLow, stalkColor, [x, h / 2, z], [rx, 0, rz], [0.028, h * 0.75, 0.028]));
+    if (stage >= 2) {
+      const headColor = stage === 3 ? 0xffd45c : 0xd9e07a;
+      const s = stage === 3 ? 0.07 : 0.05;
+      out.push(part(G.capsuleLow, headColor, [x + rz * -h * 0.9, h + 0.04, z + rx * h * 0.9], [rx, 0, rz], [s, s * 1.5, s]));
+    }
+  }
+  return out;
+}
+
+function carrot(stage: VisualStage, r: () => number): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const leaves = [2, 4, 5, 6][stage];
+  const size = [0.09, 0.16, 0.22, 0.26][stage];
+  for (let i = 0; i < leaves; i++) {
+    const a = (i / leaves) * Math.PI * 2 + r() * 0.5;
+    const tilt = 0.35 + r() * 0.2;
+    out.push(part(G.sphereLow, i % 2 ? LEAF : LEAF_DARK,
+      [Math.cos(a) * size * 0.35, size * 0.9 + 0.04, Math.sin(a) * size * 0.35],
+      [Math.sin(a) * tilt, 0, -Math.cos(a) * tilt], [size * 0.28, size, size * 0.28]));
+  }
+  if (stage >= 2) {
+    const s = stage === 3 ? 0.15 : 0.09;
+    out.push(part(G.sphere, 0xff8a2b, [0, s * 0.45, 0], [0, 0, 0], [s, s * 0.9, s]));
+  }
+  return out;
+}
+
+function corn(stage: VisualStage, r: () => number): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const h = [0.18, 0.45, 0.8, 0.95][stage];
+  out.push(part(G.capsuleLow, LEAF_DARK, [0, h / 2, 0], [0, 0, 0], [0.045, h * 0.8, 0.045]));
+  const leaves = [2, 3, 4, 4][stage];
+  for (let i = 0; i < leaves; i++) {
+    const a = (i / leaves) * Math.PI * 2 + r();
+    const y = h * (0.3 + 0.5 * (i / leaves));
+    out.push(part(G.sphereLow, LEAF, [Math.cos(a) * 0.12, y, Math.sin(a) * 0.12],
+      [Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9], [0.05, 0.2 * (h + 0.3), 0.05]));
+  }
+  if (stage >= 2) {
+    const cobs = stage === 3 ? 2 : 1;
+    for (let i = 0; i < cobs; i++) {
+      const a = i * Math.PI + r();
+      const c = stage === 3 ? 0xffd93b : 0xb9d77a;
+      out.push(part(G.capsuleLow, c, [Math.cos(a) * 0.08, h * 0.6, Math.sin(a) * 0.08], [Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3], [0.06, 0.13, 0.06]));
+    }
+  }
+  return out;
+}
+
+function strawberry(stage: VisualStage, r: () => number): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const s = [0.1, 0.16, 0.22, 0.24][stage];
+  out.push(part(G.sphereLow, LEAF_DARK, [0, s * 0.7, 0], [0, r() * 3, 0], [s * 1.2, s * 0.8, s * 1.2]));
+  if (stage === 2) {
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + r();
+      out.push(part(G.sphereLow, 0xffffff, [Math.cos(a) * s, s * 1.1, Math.sin(a) * s], [0, 0, 0], 0.04));
+    }
+  }
+  if (stage === 3) {
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + r();
+      out.push(part(G.sphereLow, 0xff4d6a, [Math.cos(a) * s * 1.05, s * 0.6, Math.sin(a) * s * 1.05], [0, 0, 0], [0.065, 0.08, 0.065]));
+    }
+  }
+  return out;
+}
+
+const BUILDERS: Record<string, (s: VisualStage, r: () => number) => THREE.BufferGeometry[]> = {
+  wheat, carrot, corn, strawberry,
+};
+
+const cache = new Map<string, THREE.BufferGeometry>();
+
+/** Bir tarladaki 3x3 bitki kümesinin tek parça geometrisi. */
+export function plotCropGeometry(cropId: string, stage: VisualStage, plotSize: number): THREE.BufferGeometry {
+  const key = `${cropId}:${stage}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const build = BUILDERS[cropId] ?? wheat;
+  const r = seeded(cropId.length * 97 + stage * 13 + 7);
+  const parts: THREE.BufferGeometry[] = [];
+  const step = plotSize / 3;
+  const m = new THREE.Matrix4();
+  for (let ix = 0; ix < 3; ix++) {
+    for (let iz = 0; iz < 3; iz++) {
+      const plant = build(stage, r);
+      const sc = 0.9 + r() * 0.25;
+      m.compose(
+        new THREE.Vector3((ix - 1) * step + (r() - 0.5) * 0.12, 0, (iz - 1) * step + (r() - 0.5) * 0.12),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * Math.PI * 2, 0)),
+        new THREE.Vector3(sc, sc, sc),
+      );
+      for (const p of plant) {
+        p.applyMatrix4(m);
+        parts.push(p);
+      }
+    }
+  }
+  const g = merge(parts);
+  cache.set(key, g);
+  return g;
+}
+
+export function cropFruitColor(cropId: string): number {
+  return CROP_BY_ID[cropId]?.colors.fruit ?? 0xffd45c;
+}
