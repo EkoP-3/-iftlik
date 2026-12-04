@@ -125,8 +125,11 @@ describe('ilerleme ve güçlendirmeler', () => {
     expect(g.unlockPlot(4)).toEqual({ ok: false, reason: 'locked' });
     expect(g.unlockPlot(3)).toEqual({ ok: false, reason: 'no_coins' });
     g.state.coins = 30;
+    expect(g.unlockPlot(3)).toEqual({ ok: false, reason: 'no_wood' });
+    g.state.wood = 5;
     expect(g.unlockPlot(3).ok).toBe(true);
     expect(g.state.coins).toBe(0);
+    expect(g.state.wood).toBe(2);
   });
 
   it('bozuk kayıt yeni oyun başlatır, eksik alanlar tamamlanır', () => {

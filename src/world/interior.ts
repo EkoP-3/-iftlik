@@ -9,7 +9,7 @@ import { Nine } from './nine';
 export const ROOM_R = 6.2;
 const WALL_H = 3.4;
 export const ROOM_WALK_R = 5.3;
-export const INTERIOR_ENTRY = new THREE.Vector3(0, 0, 4.3);
+export const INTERIOR_ENTRY = new THREE.Vector3(0, 0, 3.5);
 export const EXIT_POS = new THREE.Vector3(0, 0, 5.1);
 export const NINE_POS = new THREE.Vector3(0.6, 0, -2.0);
 /** Konuşurken oyuncunun durduğu yer: Nine'nin yanı (kamera ikisini birden görsün). */

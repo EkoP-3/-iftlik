@@ -78,15 +78,15 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'q3', title: '2 ağaç kes', goal: { type: 'chop', count: 2 },
+    id: 'q3', title: "Nine'ye 6 odun getir", goal: { type: 'deliverWood', count: 6 },
     reward: { coins: 25, xp: 6, gems: 1 },
     intro: [
-      { who: 'nine', mood: 'neutral', text: 'Batıdaki koruya git. Dedenin baltası hâlâ orada, ağaçların yanında.' },
-      { who: 'nine', mood: 'sad', text: 'Sobamız soğudu evladım. İki ağaç kesip odun getirir misin?' },
+      { who: 'nine', mood: 'sad', text: 'Sobamız soğudu evladım. Bana 6 odun getirir misin?' },
+      { who: 'nine', mood: 'neutral', text: 'Batıdaki koruya git. Dedenin baltasıyla her ağaçtan 3 odun çıkar.' },
       { who: 'nine', mood: 'wink', text: 'Merak etme, kestiğin ağacın yerine yenisi biter. Bu ada cömerttir.' },
     ],
     outro: [
-      { who: 'nine', mood: 'happy', text: 'Oh, sıcacık! Odunları sakla, ileride çok işimize yarayacak.' },
+      { who: 'nine', mood: 'happy', text: 'Oh, sobaya attım bile, sıcacık oldu! Fazla odunun olursa yeni tarlaların çitine kullan.' },
       { who: 'nine', mood: 'wink', text: 'Bu parlak taşı da dedenin çekmecesinde buldum. Senin olsun.' },
     ],
   },
@@ -115,13 +115,13 @@ export const STORY_QUESTS: QuestDef[] = [
   },
   {
     id: 'q6', title: 'Yeni bir tarla aç', goal: { type: 'unlock', count: 1 },
-    reward: { coins: 50, xp: 10, wood: 4 },
+    reward: { coins: 50, xp: 10, gems: 1 },
     intro: [
       { who: 'nine', mood: 'surprised', text: 'Tabelalı otlu alanları gördün mü? Eskiden oralar da tarlaydı!' },
-      { who: 'nine', mood: 'happy', text: 'Biraz altınla oraları yeniden açabilirsin. Haydi, çiftliği büyütelim!' },
+      { who: 'nine', mood: 'happy', text: 'Biraz altın ve çit için birkaç odunla oraları yeniden açabilirsin. Haydi, çiftliği büyütelim!' },
     ],
     outro: [
-      { who: 'nine', mood: 'happy', text: 'Çiftlik büyüyor! Al şu odunları, dedenin kulübesinden kalmaydı.' },
+      { who: 'nine', mood: 'happy', text: 'Çiftlik büyüyor! Yeni çit de ne güzel olmuş, tıpkı dedeninki gibi.' },
     ],
   },
   {
@@ -136,11 +136,11 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'q8', title: '5 ağaç kes', goal: { type: 'chop', count: 5 },
+    id: 'q8', title: "Nine'ye 12 odun getir", goal: { type: 'deliverWood', count: 12 },
     reward: { coins: 70, xp: 14, gems: 1 },
     intro: [
       { who: 'nine', mood: 'neutral', text: 'Seranın camları çatırdıyor. Kış gelmeden çerçeveleri onarmam lazım.' },
-      { who: 'nine', mood: 'happy', text: 'Beş ağaç daha kesersen bol bol odunumuz olur.' },
+      { who: 'nine', mood: 'happy', text: 'Bana 12 odun getirirsen çerçeveleri birlikte yenileriz.' },
     ],
     outro: [
       { who: 'nine', mood: 'happy', text: 'Ne kadar da güçlüsün! Dedene çekmişsin, o da baltayı tüy gibi sallardı.' },
@@ -158,11 +158,11 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'q10', title: "Nine'ye 10 odun getir", goal: { type: 'deliverWood', count: 10 },
+    id: 'q10', title: "Nine'ye 15 odun getir", goal: { type: 'deliverWood', count: 15 },
     reward: { coins: 100, xp: 20, gems: 3 },
     intro: [
       { who: 'nine', mood: 'sad', text: 'Dedenin bana yaptığı bahçe bankı kırıldı. Her akşam orada çay içerdik...' },
-      { who: 'nine', mood: 'neutral', text: 'On odun getirirsen onu birlikte onarırız. Olur mu evladım?' },
+      { who: 'nine', mood: 'neutral', text: 'On beş odun getirirsen onu birlikte onarırız. Olur mu evladım?' },
     ],
     outro: [
       { who: 'nine', mood: 'love', text: 'Bank yeniden ayakta! Bu akşam çayı orada içelim, sen de gel.' },
@@ -203,8 +203,8 @@ const REPEAT_TEMPLATES: Array<(n: number, level: number) => Omit<QuestDef, 'id'>
     outro: [{ who: 'nine', mood: 'love', text: 'Komşular sana dua ediyor! Sağ ol evladım.' }],
   }),
   (n) => ({
-    title: `${4 + n} ağaç kes`, goal: { type: 'chop', count: 4 + n },
-    reward: { coins: 50 + n * 12, xp: 8 + n * 2, wood: 2 },
+    title: `Nine'ye ${6 + n * 3} odun getir`, goal: { type: 'deliverWood', count: 6 + n * 3 },
+    reward: { coins: 50 + n * 15, xp: 8 + n * 2, gems: 1 },
     intro: [{ who: 'nine', mood: 'neutral', text: 'Akşamları serinledi, sobaya odun lazım.' }],
     outro: [{ who: 'nine', mood: 'happy', text: 'Çıtır çıtır yanıyor! Çayımı demledim bile.' }],
   }),

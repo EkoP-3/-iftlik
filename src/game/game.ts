@@ -2,16 +2,16 @@ import { Emitter } from '../core/events';
 import { now } from '../core/time';
 import { CROP_BY_ID, CROPS } from '../data/crops';
 import { questAt, type Goal, type QuestDef, type Reward } from '../data/quests';
-import { PLOT_UNLOCK_COSTS, UPGRADE_BY_ID, type UpgradeId } from '../data/upgrades';
+import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, type UpgradeId } from '../data/upgrades';
 import {
   basketCapacity, basketCount, CHOP_HITS, harvestYield, plotPhase, treePhase, upgradeCost, WOOD_PER_TREE, xpToNext,
 } from './rules';
-import { createNewState, type GameState } from './state';
+import { createNewState, PLACES, type GameState, type Place } from './state';
 
 export const SPEED_UP_GEMS = 1;
 
 export type FailReason =
-  | 'no_coins' | 'no_gems' | 'basket_full' | 'locked' | 'not_ready' | 'busy' | 'max_level' | 'empty' | 'not_enough';
+  | 'no_coins' | 'no_gems' | 'no_wood' | 'basket_full' | 'locked' | 'not_ready' | 'busy' | 'max_level' | 'empty' | 'not_enough';
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; reason: FailReason };
 
@@ -49,6 +49,7 @@ export class Game {
     s.coins -= crop.seedCost;
     plot.cropId = cropId;
     plot.plantedAt = now();
+    this.learn('field');
     this.events.emit('planted', { plot: plotIndex, cropId });
     this.bumpQuest('plant', 1, cropId);
     this.events.emit('changed', undefined);
@@ -103,6 +104,7 @@ export class Game {
     s.coins += coins;
     s.stats.sold += amount;
     s.stats.earned += coins;
+    this.learn('market');
     this.events.emit('sold', { amount, coins });
     this.bumpQuest('earn', coins);
     this.events.emit('changed', undefined);
@@ -117,6 +119,7 @@ export class Game {
     if (s.coins < cost) return { ok: false, reason: 'no_coins' };
     s.coins -= cost;
     s.upgrades[id] = lvl + 1;
+    this.learn('shop');
     this.events.emit('upgraded', { id, level: lvl + 1 });
     this.bumpQuest('upgrade', 1);
     this.events.emit('changed', undefined);
@@ -134,8 +137,11 @@ export class Game {
     if (!plot || plot.unlocked) return { ok: false, reason: 'empty' };
     if (plotIndex !== this.nextLockedPlot()) return { ok: false, reason: 'locked' };
     const cost = PLOT_UNLOCK_COSTS[plotIndex];
+    const wood = PLOT_UNLOCK_WOOD[plotIndex] ?? 0;
     if (s.coins < cost) return { ok: false, reason: 'no_coins' };
+    if (s.wood < wood) return { ok: false, reason: 'no_wood' };
     s.coins -= cost;
+    s.wood -= wood;
     plot.unlocked = true;
     this.events.emit('plotUnlocked', { plot: plotIndex });
     this.bumpQuest('unlock', 1);
@@ -162,6 +168,7 @@ export class Game {
     tree.choppedAt = t;
     s.wood += WOOD_PER_TREE;
     s.stats.chopped += 1;
+    this.learn('grove');
     this.events.emit('chopped', { tree: treeIndex, hits: CHOP_HITS });
     this.events.emit('treeFelled', { tree: treeIndex, wood: WOOD_PER_TREE });
     this.bumpQuest('chop', 1);
@@ -259,6 +266,16 @@ export class Game {
       st.status = 'ready';
       this.events.emit('questReady', { quest: q });
     }
+  }
+
+  /** Bir yeri "öğrenildi" olarak işaretler (yön oku için). */
+  learn(place: Place): void {
+    if (!this.state.learned.includes(place)) this.state.learned.push(place);
+  }
+
+  /** Tüm yerler öğrenildi mi? */
+  knowsAllPlaces(): boolean {
+    return PLACES.every((p) => this.state.learned.includes(p));
   }
 
   availableCrops() {

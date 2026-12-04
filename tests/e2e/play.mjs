@@ -70,6 +70,8 @@ async function run(name, viewport, isMobile) {
   };
 
   await shot('01-start');
+  // Yeni oyuncu: karakterin yanında mantar evi gösteren yön oku olmalı.
+  if (!(await page.evaluate(() => window.__farm.compassVisible))) throw new Error('yön oku görünmüyor');
 
   // Joystick: yalnızca ekranın alt %40'lık bölgesinde çalışır.
   const pos = () => page.evaluate(() => ({ x: window.__farm.player.position.x, z: window.__farm.player.position.z }));

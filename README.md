@@ -27,7 +27,8 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?re
 ## Oyunda neler var
 - **Mantar ev:** başlangıçta karşında duran ev. Kapıya yaklaşınca "Gir" butonu çıkar; içeride küçük bir sera var.
 - **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (12 görevlik hikâye, ardından giderek zorlaşan tekrar eden ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve +1 kalp (dostluk) verir.
-- **Ağaç kesme:** batıdaki koruda ağacın yanına gidince balta butonu çıkar; 3 vuruşta ağaç devrilir, 3 odun verir. Kütükten 60 saniyede yeni ağaç biter. Odun sağ üstte birikir ve ileride bina inşası için kullanılacak.
+- **Ağaç kesme ve odun:** batıdaki koruda ağacın yanına gidince balta butonu çıkar; 3 vuruşta ağaç devrilir, 3 odun verir. Kütükten 60 saniyede yeni ağaç biter. Odun sağ üstte birikir; Nine'nin odun görevlerinde (eldeki odun da sayılır, teslimde düşer) ve yeni tarlaların çitinde harcanır. İleride bina inşası için de kullanılacak.
+- **Yön oku:** yeni oyuncunun karakterinin yanında, gidilecek yeri (mantar ev, tarla, koru, pazar, dükkân) gösteren küçük altın bir ok döner. Bu beş yerin hepsi bir kez kullanılınca ok kaybolur.
 - **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir.
 
 ## Yapı

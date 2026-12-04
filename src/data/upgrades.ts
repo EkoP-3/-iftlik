@@ -21,3 +21,5 @@ export const UPGRADE_BY_ID = Object.fromEntries(UPGRADES.map((u) => [u.id, u])) 
 
 /** Tarla açma fiyatları (ilk 3 tarla bedava açık). */
 export const PLOT_UNLOCK_COSTS = [0, 0, 0, 30, 60, 100, 160, 250, 400];
+/** Yeni tarlanın çiti için gereken odun. */
+export const PLOT_UNLOCK_WOOD = [0, 0, 0, 3, 5, 8, 10, 14, 18];

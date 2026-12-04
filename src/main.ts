@@ -6,7 +6,7 @@ import { formatDuration, now, skipTime } from './core/time';
 import { activeTweenCount, ease, tween, updateTweens } from './core/tween';
 import { CROP_BY_ID } from './data/crops';
 import type { Line, QuestDef, Reward } from './data/quests';
-import { PLOT_UNLOCK_COSTS, UPGRADE_BY_ID, UPGRADES } from './data/upgrades';
+import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason } from './game/game';
 import {
   basketCapacity, basketCount, CHOP_HITS, moveSpeed, plotPhase, treePhase, upgradeCost, type PlotPhase, type TreePhase,
@@ -20,6 +20,7 @@ import { cropIcon, ICONS } from './ui/icons';
 import { Input } from './ui/input';
 import { WorldLabels } from './ui/labels';
 import { CameraRig } from './world/camera';
+import { Compass } from './world/compass';
 import { cropFruitColor } from './world/crops3d';
 import { buildEnvironment } from './world/environment';
 import { buildInterior, EXIT_POS, INTERIOR_ENTRY, NINE_POS, ROOM_WALK_R, TALK_SPOT } from './world/interior';
@@ -51,6 +52,7 @@ const FAIL_TEXT: Record<FailReason, string> = {
   max_level: 'En yüksek seviyede',
   empty: 'Satacak ürün yok',
   not_enough: 'Yeterince yok',
+  no_wood: 'Yeterli odunun yok, ağaç kes',
 };
 
 const coinChip = (n: number) => `${ICONS.coin}${n}`;
@@ -122,6 +124,7 @@ async function boot(): Promise<void> {
   // Hareket azaltma tercihi olanlarda kamera sarsıntısı kapalı.
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) rig.shakeStrength = 0;
   const particlesOut = new Particles(scene);
+  const compass = new Compass();
   const particlesIn = new Particles(interior.scene);
 
   let inside = false;
@@ -241,6 +244,11 @@ async function boot(): Promise<void> {
   const unlockPlot = (i: number) => {
     const r = game.unlockPlot(i);
     if (!r.ok) return fail(r.reason);
+    const w = PLOT_UNLOCK_WOOD[i];
+    if (w) {
+      const sp = toScreen(PLOT_POSITIONS[i].clone().setY(1.2));
+      hud.floater(sp.x, sp.y, `-${w} ${ICONS.wood}`);
+    }
     plots[i].unlockFx();
     particlesOut.burst(PLOT_POSITIONS[i].clone().setY(0.5), { color: 0x8fd16a, count: 16, speed: 3, up: 4 });
     sfx.buy();
@@ -256,6 +264,7 @@ async function boot(): Promise<void> {
 
   const openShop = () => {
     sfx.tap();
+    game.learn('shop');
     hud.openShop((id) => {
       const r = game.buyUpgrade(id);
       if (!r.ok) return fail(r.reason);
@@ -304,6 +313,7 @@ async function boot(): Promise<void> {
     if (switching || inside) return;
     switching = true;
     sfx.door();
+    game.learn('house');
     house.openDoor();
     player.faceTo(HOUSE_POS);
     hud.setActions('', []);
@@ -550,9 +560,13 @@ async function boot(): Promise<void> {
       case 'locked': {
         const next = game.nextLockedPlot() === i;
         const cost = PLOT_UNLOCK_COSTS[i];
+        const wood = PLOT_UNLOCK_WOOD[i];
         return {
-          title: next ? 'Kilitli tarla' : 'Önce yandaki tarlayı aç',
-          actions: next ? [{ id: `unlock${i}`, icon: ICONS.unlock, label: 'Tarlayı aç', sub: coinChip(cost), style: 'gold', disabled: s.coins < cost, run: () => unlockPlot(i) }] : [],
+          title: next ? 'Kilitli tarla · çit için odun gerekir' : 'Önce yandaki tarlayı aç',
+          actions: next ? [{
+            id: `unlock${i}`, icon: ICONS.unlock, label: 'Tarlayı aç', sub: `${coinChip(cost)} ${ICONS.wood}${wood}`, style: 'gold',
+            disabled: s.coins < cost || s.wood < wood, run: () => unlockPlot(i),
+          }] : [],
         };
       }
       case 'empty': {
@@ -588,7 +602,11 @@ async function boot(): Promise<void> {
     return best as THREE.Vector3 | null;
   };
 
-  const guide = (plotPh: PlotPhase[], treePh: TreePhase[]): { text: string; arrow: THREE.Vector3 | null; y: number } => {
+  /**
+   * Görev rehberi. dest: şu an gidilmesi gereken yer (karakterin yanındaki yön oku bunu gösterir).
+   * marker: hedefin üstünde zıplayan işaret (ilk görevlerde). text: ilk görevlerde kısa ipucu.
+   */
+  const guide = (plotPh: PlotPhase[], treePh: TreePhase[]): { text: string; dest: THREE.Vector3 | null; marker: boolean; y: number } => {
     const s = game.state;
     const st = s.quest;
     const q = game.quest();
@@ -598,30 +616,39 @@ async function boot(): Promise<void> {
     const deliverable = st.status === 'active' && (g.type === 'deliver' || g.type === 'deliverWood') && game.questProgress().progress >= g.count;
     const needNine = (st.status === 'new' && !locked) || st.status === 'ready' || deliverable;
     if (inside) {
-      if (needNine) return { text: idx === 0 && st.status === 'new' ? 'Nane Nine ile konuş' : '', arrow: NINE_POS, y: 2.5 };
-      return { text: idx <= 2 && st.status === 'active' ? 'Görevi yapmak için dışarı çık' : '', arrow: idx < 6 ? EXIT_POS : null, y: 1.6 };
+      if (needNine) return { text: idx === 0 && st.status === 'new' ? 'Nane Nine ile konuş' : '', dest: NINE_POS, marker: true, y: 2.5 };
+      return { text: idx <= 2 && st.status === 'active' ? 'Görevi yapmak için dışarı çık' : '', dest: EXIT_POS, marker: idx < 6, y: 1.6 };
     }
+    // Sepet doluysa önce pazara.
+    if (basketCount(s) >= basketCapacity(s)) return { text: idx <= 3 ? 'Sepetin doldu! Pazarda sat' : '', dest: MARKET_POS, marker: true, y: 4.6 };
     if (needNine) {
       const text = idx === 0 && st.status === 'new'
         ? (isTouch ? 'Alttan sürükleyerek yürü, mantar eve gir!' : 'WASD ile yürü, mantar eve gir!')
-        : idx <= 2 && st.status === 'ready' ? 'Mantar eve dön, Nine seni bekliyor' : '';
-      return { text, arrow: DOOR_FRONT, y: 2.6 };
+        : idx <= 2 && (st.status === 'ready' || deliverable) ? 'Mantar eve dön, Nine seni bekliyor' : '';
+      return { text, dest: DOOR_FRONT, marker: true, y: 2.6 };
     }
-    if (st.status !== 'active' || idx >= 6) return { text: '', arrow: null, y: 0 };
+    if (st.status !== 'active') return { text: '', dest: null, marker: false, y: 0 };
     const ripe = plotPh.findIndex((p) => p.kind === 'ripe');
     const empty = plotPh.findIndex((p) => p.kind === 'empty');
     const plotTarget = ripe >= 0 ? PLOT_POSITIONS[ripe] : empty >= 0 ? PLOT_POSITIONS[empty] : null;
-    let arrow: THREE.Vector3 | null = null;
+    let dest: THREE.Vector3 | null = null;
     let y = 2.4;
     switch (g.type) {
-      case 'plant': arrow = empty >= 0 ? PLOT_POSITIONS[empty] : null; break;
-      case 'harvest': case 'deliver': arrow = plotTarget; break;
-      case 'earn': if (basketCount(s) > 0 && ripe < 0) { arrow = MARKET_POS; y = 4.6; } else arrow = plotTarget; break;
-      case 'chop': case 'deliverWood': arrow = nearestTree(treePh); y = 3.9; break;
-      case 'unlock': { const n = game.nextLockedPlot(); arrow = n >= 0 && s.coins >= PLOT_UNLOCK_COSTS[n] ? PLOT_POSITIONS[n] : null; break; }
+      case 'plant': dest = empty >= 0 ? PLOT_POSITIONS[empty] : null; break;
+      case 'harvest': case 'deliver': dest = plotTarget; break;
+      case 'earn': if (basketCount(s) > 0 && ripe < 0) { dest = MARKET_POS; y = 4.6; } else dest = plotTarget; break;
+      case 'chop': case 'deliverWood': dest = nearestTree(treePh); y = 3.9; break;
+      case 'unlock': {
+        const n = game.nextLockedPlot();
+        if (n < 0) break;
+        if (s.wood < PLOT_UNLOCK_WOOD[n]) { dest = nearestTree(treePh); y = 3.9; }
+        else if (s.coins >= PLOT_UNLOCK_COSTS[n]) dest = PLOT_POSITIONS[n];
+        else dest = plotTarget;
+        break;
+      }
       case 'upgrade': {
         const cheapest = Math.min(...UPGRADES.map((u) => upgradeCost(u.id, s.upgrades[u.id])));
-        if (s.coins >= cheapest) { arrow = SHOP_POS; y = 4.6; }
+        if (s.coins >= cheapest) { dest = SHOP_POS; y = 4.6; } else dest = basketCount(s) > 0 ? MARKET_POS : plotTarget;
         break;
       }
     }
@@ -630,7 +657,7 @@ async function boot(): Promise<void> {
       1: 'Olgun buğdayın üstüne git, hasat et',
       2: 'Batıdaki ağaçların yanına git, baltayla kes!',
     };
-    return { text: texts[idx] ?? '', arrow, y };
+    return { text: texts[idx] ?? '', dest, marker: idx < 6, y };
   };
 
   // --- Kayıt ---
@@ -661,6 +688,7 @@ async function boot(): Promise<void> {
     get inside() { return inside; },
     get switching() { return switching; },
     get dialogOpen() { return dialog.isOpen; },
+    get compassVisible() { return compass.group.visible; },
     get hasChoices() { return dialog.hasChoices; },
     advance: () => dialog.advance(),
     choose: (i: number) => dialog.choose(i),
@@ -767,7 +795,7 @@ async function boot(): Promise<void> {
         if (isTarget) labels.remove(`p${i}`); // eylem butonları zaten orada
         else if (ph.kind === 'ripe') labels.set(`p${i}`, top, `<div class="bubble icon-bubble">${cropIcon(ph.cropId)}</div>`, 'ripe');
         else if (ph.kind === 'growing') labels.set(`p${i}`, top, `<div class="bubble"><span class="timer-bar"><i style="width:${(ph.progress * 100).toFixed(0)}%"></i></span></div>`, 'timer');
-        else if (ph.kind === 'locked' && game.nextLockedPlot() === i) labels.set(`p${i}`, PLOT_POSITIONS[i].clone().setY(1.6), `<div class="bubble">${ICONS.lock}${PLOT_UNLOCK_COSTS[i]}</div>`, 'lock');
+        else if (ph.kind === 'locked' && game.nextLockedPlot() === i) labels.set(`p${i}`, PLOT_POSITIONS[i].clone().setY(1.6), `<div class="bubble">${ICONS.lock}${ICONS.coin}${PLOT_UNLOCK_COSTS[i]} ${ICONS.wood}${PLOT_UNLOCK_WOOD[i]}</div>`, 'lock');
         else labels.remove(`p${i}`);
       });
       treePh.forEach((ph, i) => {
@@ -818,11 +846,15 @@ async function boot(): Promise<void> {
       } else if (!frozen) hud.runPrimary();
     }
 
-    const gd = frozen ? { text: '', arrow: null, y: 0 } : guide(plotPh, treePh);
+    const gd = frozen ? { text: '', dest: null, marker: false, y: 0 } : guide(plotPh, treePh);
     hud.hint(gd.text);
-    if (gd.arrow && !(target && gd.arrow.distanceTo(player.position) < 2.2)) {
-      labels.set('arrow', tmpArrow.copy(gd.arrow).setY(gd.y), `<div class="arrow-ic">${ICONS.pointer}</div>`, 'arrow');
+    const destDist = gd.dest ? Math.hypot(gd.dest.x - p.x, gd.dest.z - p.z) : 0;
+    if (gd.dest && gd.marker && gd.y > 0 && !(target && destDist < 2.2)) {
+      labels.set('arrow', tmpArrow.copy(gd.dest).setY(gd.y), `<div class="arrow-ic">${ICONS.pointer}</div>`, 'arrow');
     } else labels.remove('arrow');
+    // Karakterin yanındaki yön oku: yeni oyuncu tüm yerleri öğrenene kadar.
+    if (compass.group.parent !== activeScene()) activeScene().add(compass.group);
+    compass.update(dt, time, p, gd.dest, !game.knowsAllPlaces() && !frozen && destDist > (inside ? 1.6 : 2.6));
 
     // Işık oyuncuyu takip eder (gölge haritası küçük kalır).
     if (!inside) {

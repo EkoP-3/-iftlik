@@ -102,20 +102,35 @@ describe('Nane Nine görevleri', () => {
     expect(s.gems).toBe(gems + 2);
   });
 
-  it('odun teslimi ve ağaç sayma', () => {
+  it('odun görevi eldeki odunu sayar ve teslimde odunu alır', () => {
     const s = createNewState(now());
-    s.quest = { index: 2, status: 'new', progress: 0 }; // 2 ağaç kes
+    s.wood = 4; // görevden önce kesilmiş odun da sayılır
+    s.quest = { index: 2, status: 'new', progress: 0 }; // 6 odun getir
     const g = new Game(s);
     g.acceptQuest();
+    expect(g.questProgress()).toEqual({ progress: 4, count: 6 });
+    expect(g.deliverQuest()).toEqual({ ok: false, reason: 'not_enough' });
     chopDown(g, 0);
-    expect(g.questProgress().progress).toBe(1);
-    chopDown(g, 1);
-    expect(s.quest.status).toBe('ready');
-
-    s.quest = { index: 9, status: 'active', progress: 0 }; // 10 odun getir
-    s.wood = 12;
+    expect(g.questProgress()).toEqual({ progress: 6, count: 6 });
     expect(g.deliverQuest().ok).toBe(true);
-    expect(s.wood).toBe(2);
+    expect(s.wood).toBe(1);
+    expect(s.quest.status).toBe('ready');
+  });
+
+  it('yön oku için öğrenilen yerler kaydedilir; eski kayıttan çıkarılır', () => {
+    const g = new Game(createNewState(now()));
+    expect(g.knowsAllPlaces()).toBe(false);
+    g.plant(0, 'wheat');
+    chopDown(g, 0);
+    expect(g.state.learned).toEqual(['field', 'grove']);
+    for (const p of ['house', 'market', 'shop'] as const) g.learn(p);
+    expect(g.knowsAllPlaces()).toBe(true);
+
+    const old = createNewState(now()) as unknown as Record<string, unknown>;
+    delete old.learned;
+    (old.stats as Record<string, number>).sold = 5;
+    const storage = { getItem: () => JSON.stringify(old) } as unknown as Storage;
+    expect(loadState(now(), storage).learned).toEqual(['market']);
   });
 
   it('seviye isteyen görev kilitli kalır', () => {

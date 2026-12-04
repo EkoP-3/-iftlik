@@ -30,6 +30,10 @@ export interface QuestState {
   progress: number;
 }
 
+/** Yön okunun öğrettiği yerler; hepsi öğrenilince ok kaybolur. */
+export const PLACES = ['house', 'field', 'grove', 'market', 'shop'] as const;
+export type Place = (typeof PLACES)[number];
+
 export interface GameState {
   version: number;
   coins: number;
@@ -46,6 +50,8 @@ export interface GameState {
   quest: QuestState;
   upgrades: Record<UpgradeId, number>;
   stats: { harvested: number; sold: number; earned: number; chopped: number };
+  /** Oyuncunun en az bir kez kullandığı yerler. */
+  learned: Place[];
   /** Eski rehber adımı (geriye uyum). */
   tutorialStep: number;
   createdAt: number;
@@ -66,6 +72,7 @@ export function createNewState(nowMs: number): GameState {
     quest: { index: 0, status: 'new', progress: 0 },
     upgrades: { speed: 0, basket: 0, growth: 0, yield: 0 },
     stats: { harvested: 0, sold: 0, earned: 0, chopped: 0 },
+    learned: [],
     tutorialStep: 0,
     createdAt: nowMs,
   };

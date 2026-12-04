@@ -1,4 +1,4 @@
-import { createNewState, SAVE_VERSION, type GameState } from '../game/state';
+import { createNewState, PLACES, SAVE_VERSION, type GameState, type Place } from '../game/state';
 
 const KEY = 'ciftlik.save';
 
@@ -49,6 +49,18 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
   merged.quest = { ...fresh.quest, ...(data.quest ?? {}) };
   if (typeof merged.wood !== 'number' || !Number.isFinite(merged.wood)) merged.wood = 0;
   if (typeof merged.hearts !== 'number' || !Number.isFinite(merged.hearts)) merged.hearts = 0;
+  if (Array.isArray(data.learned)) {
+    merged.learned = data.learned.filter((p): p is Place => (PLACES as readonly string[]).includes(p));
+  } else {
+    // Eski kayıt: oyuncunun yaptıklarından hangi yerleri bildiğini çıkar.
+    const l: Place[] = [];
+    if (merged.stats.harvested > 0 || merged.plots.some((p) => p.cropId)) l.push('field');
+    if (merged.stats.sold > 0) l.push('market');
+    if (Object.values(merged.upgrades).some((v) => v > 0)) l.push('shop');
+    if (merged.quest.index > 0 || merged.quest.status !== 'new') l.push('house');
+    if (merged.stats.chopped > 0) l.push('grove');
+    merged.learned = l;
+  }
   return merged;
 }
 
