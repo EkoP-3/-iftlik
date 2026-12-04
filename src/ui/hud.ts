@@ -112,6 +112,20 @@ export class Hud {
     wrap.appendChild(row);
   }
 
+  /**
+   * Eylem grubunu dünyadaki bir noktanın (ör. tarlanın) üstüne yerleştirir.
+   * (x, y) noktası grubun alt-ortasına denk gelir; grup ekran dışına taşmaz.
+   */
+  placeActions(x: number, y: number): void {
+    const wrap = this.el.actions;
+    if (!wrap.firstChild) return;
+    const w = wrap.offsetWidth;
+    const h = wrap.offsetHeight;
+    const left = Math.min(Math.max(x - w / 2, 8), window.innerWidth - w - 8);
+    const top = Math.min(Math.max(y - h, 8), window.innerHeight - h - 8);
+    wrap.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
+  }
+
   /** Klavye kısayolu (E/Boşluk): en sağdaki (ana) eylemi çalıştırır. */
   runPrimary(): void {
     const a = this.actions[this.actions.length - 1];

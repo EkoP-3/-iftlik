@@ -89,9 +89,9 @@ async function boot(): Promise<void> {
   // --- Arayüz ---
   const hud = new Hud(hudRoot, game);
   const labels = new WorldLabels(labelLayer);
-  const input = new Input(canvas, uiRoot);
-  input.onFirstInteraction = unlockAudio;
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
+  const input = new Input(canvas, uiRoot, isTouch);
+  input.onFirstInteraction = unlockAudio;
 
   const toScreen = (p: THREE.Vector3) => {
     const v = p.clone().project(rig.camera);
@@ -308,9 +308,9 @@ async function boot(): Promise<void> {
     switch (s.tutorialStep) {
       case 0:
         if (t?.kind === 'plot') s.tutorialStep = 1;
-        return { text: isTouch ? '👋 Hoş geldin! Sol tarafa dokunup sürükleyerek tarlaya yürü' : '👋 Hoş geldin! WASD ile tarlaya yürü', arrow: empty >= 0 ? PLOT_POSITIONS[empty] : null };
+        return { text: isTouch ? '👋 Hoş geldin! Ekranın alt kısmında sürükleyerek tarlaya yürü' : '👋 Hoş geldin! WASD ile tarlaya yürü', arrow: empty >= 0 ? PLOT_POSITIONS[empty] : null };
       case 1:
-        return { text: '🌾 Tarlaya buğday ek! (sağdaki butona dokun)', arrow: empty >= 0 ? PLOT_POSITIONS[empty] : null };
+        return { text: '🌾 Tarlanın üstündeki butona dokunup buğday ek!', arrow: empty >= 0 ? PLOT_POSITIONS[empty] : null };
       case 2:
       case 3:
         if (ripe >= 0) { s.tutorialStep = 3; return { text: '✨ Ürün hazır! Üstüne git ve hasat et', arrow: PLOT_POSITIONS[ripe] }; }
@@ -350,6 +350,7 @@ async function boot(): Promise<void> {
     skip: (sec: number) => skipTime(sec),
     action: () => hud.runPrimary(),
     target: () => findTarget(),
+    screenOf: (v: { x: number; y?: number; z: number }) => toScreen(new THREE.Vector3(v.x, v.y ?? 0, v.z)),
     save,
   };
 
@@ -365,7 +366,7 @@ async function boot(): Promise<void> {
     renderer.setSize(w, h, false);
     rig.camera.aspect = w / h;
     // Dikey telefonda biraz daha geniş görüş.
-    rig.camera.fov = w < h ? 58 : 45;
+    rig.camera.fov = w < h ? 52 : 38;
     rig.camera.updateProjectionMatrix();
   };
   window.addEventListener('resize', resize);
@@ -378,7 +379,6 @@ async function boot(): Promise<void> {
 
     input.poll();
     const inp = input.consume();
-    rig.rotate(inp.camDX, inp.camDY);
     if (inp.zoom !== 1) rig.zoom(inp.zoom);
 
     // Hareket: joystick/klavye kamera yönüne göre, yoksa otomatik yürüme (test botu).
@@ -404,6 +404,10 @@ async function boot(): Promise<void> {
     const r = Math.hypot(p.x, p.z);
     if (r > WALK_RADIUS) { p.x *= WALK_RADIUS / r; p.z *= WALK_RADIUS / r; }
 
+    // Kamerayı önce güncelle: ekrana bağlı butonlar aynı karede doğru yerde dursun.
+    rig.update(dt, p);
+    rig.camera.updateMatrixWorld();
+
     // Tarlalar
     const phases = game.state.plots.map((pl) => plotPhase(game.state, pl, nowMs));
     const target = findTarget();
@@ -411,7 +415,9 @@ async function boot(): Promise<void> {
       plots[i].update(ph, time);
       plots[i].setHighlighted(target?.kind === 'plot' && target.index === i, time);
       const top = PLOT_POSITIONS[i].clone().setY(ph.kind === 'ripe' ? 1.5 : 1.1);
-      if (ph.kind === 'ripe') labels.set(`p${i}`, top, `<div class="bubble">${CROP_BY_ID[ph.cropId].icon}</div>`, 'ripe');
+      const isTarget = target?.kind === 'plot' && target.index === i;
+      if (isTarget) labels.remove(`p${i}`); // eylem butonları zaten orada
+      else if (ph.kind === 'ripe') labels.set(`p${i}`, top, `<div class="bubble">${CROP_BY_ID[ph.cropId].icon}</div>`, 'ripe');
       else if (ph.kind === 'growing') labels.set(`p${i}`, top, `<div class="bubble"><span class="timer-bar"><i style="width:${(ph.progress * 100).toFixed(0)}%"></i></span></div>`, 'timer');
       else if (ph.kind === 'locked' && game.nextLockedPlot() === i) labels.set(`p${i}`, PLOT_POSITIONS[i].clone().setY(1.6), `<div class="bubble">🔒 🪙${PLOT_UNLOCK_COSTS[i]}</div>`, 'lock');
       else labels.remove(`p${i}`);
@@ -419,6 +425,12 @@ async function boot(): Promise<void> {
 
     const ctx = actionsFor(target, target?.kind === 'plot' ? phases[target.index] : null);
     hud.setActions(hud.shopOpen ? '' : ctx.title, hud.shopOpen ? [] : ctx.actions);
+    if (target) {
+      const anchor = target.kind === 'plot' ? PLOT_POSITIONS[target.index].clone().setY(2.1)
+        : (target.kind === 'market' ? MARKET_POS : SHOP_POS).clone().setY(4.4);
+      const a = toScreen(anchor);
+      hud.placeActions(a.x, a.y);
+    }
     if (inp.action && !hud.shopOpen) hud.runPrimary();
 
     const tut = tutorial(target, phases);
@@ -434,7 +446,6 @@ async function boot(): Promise<void> {
     updateTweens(dt);
     particles.update(dt);
     env.update(time, dt);
-    rig.update(dt, p);
     hud.update();
     renderer.render(scene, rig.camera);
     labels.update(rig.camera, window.innerWidth, window.innerHeight);

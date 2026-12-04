@@ -1,26 +1,26 @@
 import * as THREE from 'three';
 
-/** 3. şahıs takip kamerası: kaydırarak döner, iki parmak/teker ile yakınlaşır. */
+/**
+ * Eğimli kuş bakışı takip kamerası.
+ * Açı sabittir (dönmez); oyuncuyu yumuşakça takip eder. Yalnızca iki parmak / tekerlek ile yakınlaşır.
+ */
 export class CameraRig {
   readonly camera: THREE.PerspectiveCamera;
-  yaw = 0;
-  pitch = 0.6;
-  distance = 10.5;
+  /** Yatay yön (radyan). Sabit: kamera güneyden kuzeye bakar. */
+  readonly yaw = 0;
+  /** Yerden yükseklik açısı (radyan). ~55°: eğik kuş bakışı. */
+  readonly pitch = 0.96;
+  distance = 17;
   private readonly target = new THREE.Vector3();
   private smoothTarget = new THREE.Vector3();
   private first = true;
 
   constructor(aspect: number) {
-    this.camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 200);
-  }
-
-  rotate(dx: number, dy: number): void {
-    this.yaw -= dx * 0.006;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.004, 0.35, 1.2);
+    this.camera = new THREE.PerspectiveCamera(40, aspect, 0.5, 200);
   }
 
   zoom(factor: number): void {
-    this.distance = THREE.MathUtils.clamp(this.distance * factor, 6.5, 18);
+    this.distance = THREE.MathUtils.clamp(this.distance * factor, 10, 26);
   }
 
   /** Kamera yönüne göre yer düzleminde ileri ve sağ vektörleri. */
@@ -32,12 +32,12 @@ export class CameraRig {
   }
 
   update(dt: number, follow: THREE.Vector3): void {
-    this.target.set(follow.x, follow.y + 1.3, follow.z);
+    this.target.set(follow.x, follow.y + 0.6, follow.z);
     if (this.first) {
       this.smoothTarget.copy(this.target);
       this.first = false;
     } else {
-      this.smoothTarget.lerp(this.target, Math.min(1, 8 * dt));
+      this.smoothTarget.lerp(this.target, Math.min(1, 6 * dt));
     }
     const d = this.distance;
     const off = new THREE.Vector3(

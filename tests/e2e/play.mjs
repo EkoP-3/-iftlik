@@ -30,8 +30,43 @@ async function run(name, viewport, isMobile) {
   const act = async () => { await page.evaluate(() => window.__farm.action()); await page.waitForTimeout(150); };
 
   await shot('01-start');
-  // 3 tarlaya buğday ek
-  for (const i of [0, 1, 2]) {
+
+  // Joystick: yalnızca ekranın alt %40'lık bölgesinde çalışır.
+  const pos = () => page.evaluate(() => ({ x: window.__farm.player.position.x, z: window.__farm.player.position.z }));
+  const drag = async (y) => {
+    const x = viewport.width / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 50, { steps: 5 });
+    await page.waitForTimeout(400);
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+  };
+  const p0 = await pos();
+  await drag(viewport.height * 0.3); // üst bölge: hareket olmamalı
+  const p1 = await pos();
+  if (Math.abs(p1.z - p0.z) > 0.05) throw new Error('üst bölgede sürüklemek karakteri yürüttü');
+  await drag(viewport.height * 0.8); // alt bölge: ileri (kuzeye) yürümeli
+  const p2 = await pos();
+  if (!(p2.z < p1.z - 0.5)) throw new Error(`alt bölgedeki joystick çalışmadı: ${JSON.stringify([p1, p2])}`);
+
+  // Butonlar tarlanın üstünde çıkmalı; ilk ekimi gerçek butona tıklayarak yap.
+  {
+    const p = await page.evaluate(() => window.__farm.plots[0]);
+    await walk(p.x, p.z);
+    const btn = page.locator('[data-action="plant-wheat"]');
+    await btn.waitFor();
+    const box = await btn.boundingBox();
+    const plotScreen = await page.evaluate(() => window.__farm.screenOf(window.__farm.plots[0]));
+    if (Math.abs(box.x + box.width / 2 - plotScreen.x) > 60 || box.y + box.height > plotScreen.y) {
+      throw new Error(`buton tarlanın üstünde değil: ${JSON.stringify({ box, plotScreen })}`);
+    }
+    await shot('01b-near-plot');
+    await btn.click();
+    await page.waitForTimeout(200);
+  }
+  // Kalan 2 tarlaya buğday ek
+  for (const i of [1, 2]) {
     const p = await page.evaluate((i) => window.__farm.plots[i], i);
     await walk(p.x, p.z);
     await act();

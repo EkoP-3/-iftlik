@@ -57,32 +57,35 @@ html, body {
 .shake { animation: shake 0.4s; }
 @keyframes shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
 
-/* Eylem butonları */
-.actions { position: absolute; right: 16px; bottom: calc(22px + var(--safe-bottom)); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-.ctx-title { background: rgba(255, 248, 236, 0.92); padding: 6px 14px; border-radius: 14px; font-weight: 600; font-size: 15px; box-shadow: var(--shadow); max-width: 62vw; text-align: right; }
-.btn-row { display: flex; gap: 12px; align-items: flex-end; }
+/* Eylem butonları: hedefin (tarla, pazar, dükkân) üstünde, dünyaya bağlı */
+.actions { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; will-change: transform; }
+.actions:empty { display: none; }
+.ctx-title { background: rgba(255, 248, 236, 0.95); padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 14px; box-shadow: var(--shadow); white-space: nowrap; animation: pop-in 0.3s cubic-bezier(.34,1.56,.64,1) both; }
+.btn-row { display: flex; gap: 10px; align-items: flex-end; justify-content: center; }
 .act {
-  width: 84px; height: 84px; border-radius: 50%; border: 5px solid #fff; cursor: pointer;
+  width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff; cursor: pointer;
   background: radial-gradient(circle at 35% 28%, #b9f59a, var(--green) 55%, var(--green-dark));
-  box-shadow: 0 7px 0 #2f7d2e, 0 12px 22px rgba(0,0,0,0.2);
+  box-shadow: 0 6px 0 #2f7d2e, 0 10px 18px rgba(0,0,0,0.22);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  color: #fff; font-family: inherit; font-weight: 700; font-size: 14px; text-shadow: 0 2px 0 rgba(0,0,0,0.2);
+  color: #fff; font-family: inherit; font-weight: 700; font-size: 13px; text-shadow: 0 2px 0 rgba(0,0,0,0.2);
   animation: pop-in 0.35s cubic-bezier(.34,1.56,.64,1) both; transition: transform 0.08s;
-  padding: 0;
+  padding: 0; line-height: 1.1;
 }
-.act .ic { font-size: 32px; line-height: 1; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.15)); }
-.act .sub { font-size: 12px; opacity: 0.95; }
+.act .ic { font-size: 28px; line-height: 1; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.15)); }
+.act .sub { font-size: 11px; opacity: 0.95; }
 .act:active { transform: scale(0.88) translateY(4px); box-shadow: 0 3px 0 #2f7d2e; }
 .act.gold { background: radial-gradient(circle at 35% 28%, #fff3a8, var(--gold) 55%, var(--gold-dark)); box-shadow: 0 7px 0 #b8800a, 0 12px 22px rgba(0,0,0,0.2); }
 .act.blue { background: radial-gradient(circle at 35% 28%, #c4e2ff, var(--blue) 55%, #2f7fd9); box-shadow: 0 7px 0 #2363ab, 0 12px 22px rgba(0,0,0,0.2); }
-.act.small { width: 70px; height: 70px; }
-.act.small .ic { font-size: 26px; }
+.act.small { width: 64px; height: 64px; font-size: 12px; }
+.act.small .ic { font-size: 24px; }
 .act.disabled { filter: grayscale(0.85) brightness(0.95); }
 @keyframes pop-in { 0% { transform: scale(0.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 
 /* Joystick */
 .joy-base { position: absolute; left: 0; top: 0; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgba(255,255,255,0.28); border: 4px solid rgba(255,255,255,0.7); opacity: 0; transition: opacity 0.15s; }
-.joy-base.on { opacity: 1; }
+.joy-base.idle { opacity: 0.45; }
+.joy-base.on { opacity: 1; transition: none; }
+.joy-zone { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; border-top: 2px dashed rgba(255,255,255,0.0); pointer-events: none; }
 .joy-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ffe9c7); box-shadow: 0 4px 10px rgba(0,0,0,0.2); transform: translate(-50%, -50%); }
 
 /* Dünya etiketleri */
@@ -108,7 +111,7 @@ html, body {
 /* İpucu (tutorial) */
 .hint { position: absolute; left: 50%; bottom: calc(130px + var(--safe-bottom)); transform: translateX(-50%); background: rgba(255,248,236,0.95); border: 3px solid #fff; border-radius: 20px; padding: 10px 18px; font-weight: 600; font-size: 16px; box-shadow: var(--shadow); max-width: min(86vw, 420px); text-align: center; }
 .hint:empty { display: none; }
-@media (max-width: 699px) { .hint { bottom: auto; top: calc(168px + var(--safe-top)); } }
+@media (max-width: 699px) { .hint { bottom: calc(12px + var(--safe-bottom)); font-size: 15px; padding: 8px 14px; } }
 @media (min-width: 700px) { .hint { bottom: calc(40px + var(--safe-bottom)); } }
 
 /* Panel (dükkân) */

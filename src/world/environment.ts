@@ -10,9 +10,9 @@ export interface Obstacle { x: number; z: number; r: number }
 
 export const MARKET_POS = new THREE.Vector3(7.6, 0, 4);
 export const SHOP_POS = new THREE.Vector3(-7.6, 0, 4);
-/** Tezgâhların baktığı nokta (oyuncunun başlangıç alanı). */
-const FACE_AT = new THREE.Vector3(0, 0, 9.5);
-const front = (p: THREE.Vector3) => p.clone().add(FACE_AT.clone().sub(p).normalize().multiplyScalar(2));
+/** Tezgâhlar kameraya (güneye) ve biraz içeri bakar. */
+const faceAt = (p: THREE.Vector3) => new THREE.Vector3(p.x * 0.55, 0, p.z + 10);
+const front = (p: THREE.Vector3) => p.clone().add(faceAt(p).sub(p).normalize().multiplyScalar(2));
 /** Etkileşim noktası: tezgâhın önü. */
 export const MARKET_FRONT = front(MARKET_POS);
 export const SHOP_FRONT = front(SHOP_POS);
@@ -182,7 +182,7 @@ export function buildEnvironment(): Environment {
   ms.position.set(0, 3.55, 0.75);
   market.add(ms);
   market.position.copy(MARKET_POS);
-  market.lookAt(FACE_AT);
+  market.lookAt(faceAt(MARKET_POS));
   group.add(market);
   obstacles.push({ x: MARKET_POS.x, z: MARKET_POS.z, r: 1.7 });
 
@@ -193,7 +193,7 @@ export function buildEnvironment(): Environment {
   ss.position.set(0, 3.55, 0.75);
   shop.add(ss);
   shop.position.copy(SHOP_POS);
-  shop.lookAt(FACE_AT);
+  shop.lookAt(faceAt(SHOP_POS));
   group.add(shop);
   obstacles.push({ x: SHOP_POS.x, z: SHOP_POS.z, r: 1.7 });
 
