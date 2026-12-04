@@ -45,6 +45,10 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
   };
   // Yeni sürümlerde tarla sayısı artarsa eski kayıt yeni tarlaları kilitli olarak alır.
   merged.plots = fresh.plots.map((p, i) => ({ ...p, ...(data.plots?.[i] ?? {}) }));
+  merged.trees = fresh.trees.map((t, i) => ({ ...t, ...(data.trees?.[i] ?? {}) }));
+  merged.quest = { ...fresh.quest, ...(data.quest ?? {}) };
+  if (typeof merged.wood !== 'number' || !Number.isFinite(merged.wood)) merged.wood = 0;
+  if (typeof merged.hearts !== 'number' || !Number.isFinite(merged.hearts)) merged.hearts = 0;
   return merged;
 }
 

@@ -1,7 +1,8 @@
 import type { UpgradeId } from '../data/upgrades';
 import { PLOT_UNLOCK_COSTS } from '../data/upgrades';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
+export const TREE_COUNT = 9;
 
 export interface PlotState {
   unlocked: boolean;
@@ -10,17 +11,42 @@ export interface PlotState {
   plantedAt: number;
 }
 
+export interface TreeState {
+  /** Kesildiği an (Unix ms); 0 = ayakta. */
+  choppedAt: number;
+  /** Ayaktaki ağaca vurulan balta sayısı. */
+  hits: number;
+}
+
+/**
+ * Görev durumu:
+ * - new: Nine henüz anlatmadı (konuşunca kabul edilir)
+ * - active: hedef sayılıyor
+ * - ready: hedef tamam, ödül için Nine'ye dön
+ */
+export interface QuestState {
+  index: number;
+  status: 'new' | 'active' | 'ready';
+  progress: number;
+}
+
 export interface GameState {
   version: number;
   coins: number;
   gems: number;
   xp: number;
   level: number;
+  wood: number;
+  /** Nane Nine ile dostluk (her görevde +1). */
+  hearts: number;
   /** Karakterin sırtındaki sepet: ürün id -> adet. */
   basket: Record<string, number>;
   plots: PlotState[];
+  trees: TreeState[];
+  quest: QuestState;
   upgrades: Record<UpgradeId, number>;
-  stats: { harvested: number; sold: number; earned: number };
+  stats: { harvested: number; sold: number; earned: number; chopped: number };
+  /** Eski rehber adımı (geriye uyum). */
   tutorialStep: number;
   createdAt: number;
 }
@@ -32,10 +58,14 @@ export function createNewState(nowMs: number): GameState {
     gems: 5,
     xp: 0,
     level: 1,
+    wood: 0,
+    hearts: 0,
     basket: {},
     plots: PLOT_UNLOCK_COSTS.map((cost) => ({ unlocked: cost === 0, cropId: null, plantedAt: 0 })),
+    trees: Array.from({ length: TREE_COUNT }, () => ({ choppedAt: 0, hits: 0 })),
+    quest: { index: 0, status: 'new', progress: 0 },
     upgrades: { speed: 0, basket: 0, growth: 0, yield: 0 },
-    stats: { harvested: 0, sold: 0, earned: 0 },
+    stats: { harvested: 0, sold: 0, earned: 0, chopped: 0 },
     tutorialStep: 0,
     createdAt: nowMs,
   };

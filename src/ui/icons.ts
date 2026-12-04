@@ -1,0 +1,107 @@
+/**
+ * Tatlı, kalın kahverengi kontürlü küçük SVG ikonlar (emoji yerine).
+ * Hepsi 32x32 görünüm kutusunda; renkler oyunun paletinden.
+ */
+const O = '#5a3b28'; // kontür
+const svg = (body: string) =>
+  `<svg viewBox="0 0 32 32" class="icon" aria-hidden="true" fill="none" stroke="${O}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+
+export const ICONS = {
+  wheat: svg(`
+    <path d="M16 29V11" />
+    <ellipse cx="16" cy="7.5" rx="3" ry="4.5" fill="#ffd45c"/>
+    <ellipse cx="11.5" cy="13" rx="2.6" ry="4" transform="rotate(-35 11.5 13)" fill="#ffd45c"/>
+    <ellipse cx="20.5" cy="13" rx="2.6" ry="4" transform="rotate(35 20.5 13)" fill="#ffd45c"/>
+    <ellipse cx="11.5" cy="19.5" rx="2.6" ry="4" transform="rotate(-35 11.5 19.5)" fill="#ffd45c"/>
+    <ellipse cx="20.5" cy="19.5" rx="2.6" ry="4" transform="rotate(35 20.5 19.5)" fill="#ffd45c"/>`),
+  carrot: svg(`
+    <path d="M10 4c2 3 3 5 5 6M17 3c0 3 0 5-1 7M23 6c-2 2-4 3-6 4" stroke="#3f9f3e" stroke-width="2.6"/>
+    <path d="M12.5 10.5c3.5-2 8 0 8.5 3.5.3 2-1.5 4-3.5 6.5L10 28.5c-1 1-2.5 0-2-1.3l3.7-11c.4-2.3-.2-4.4.8-5.7z" fill="#ff8a2b"/>
+    <path d="M12 17l2.5 1M11 21l2 .8M14 14l2.5 1" stroke-width="1.6"/>`),
+  corn: svg(`
+    <path d="M9 30c-1-6 0-12 4-16M23 30c1-6 0-12-4-16" fill="#7be07c"/>
+    <ellipse cx="16" cy="13" rx="5.5" ry="10" fill="#ffd45c"/>
+    <path d="M13 8h6M12 12h8M12 16h8M13 20h6M16 4v18" stroke-width="1.4"/>`),
+  strawberry: svg(`
+    <path d="M16 29c-6-3-10-8-10-13 0-4 4-6 10-4 6-2 10 0 10 4 0 5-4 10-10 13z" fill="#ff4d6a"/>
+    <path d="M10 10l3 2 3-4 3 4 3-2-1 3H11z" fill="#5cc85a"/>
+    <circle cx="12" cy="17" r=".6" fill="#fff3a8" stroke="none"/><circle cx="17" cy="16" r=".6" fill="#fff3a8" stroke="none"/>
+    <circle cx="20" cy="20" r=".6" fill="#fff3a8" stroke="none"/><circle cx="14" cy="22" r=".6" fill="#fff3a8" stroke="none"/>
+    <circle cx="17" cy="25" r=".6" fill="#fff3a8" stroke="none"/>`),
+  /** Hasat: tatlı eldiven */
+  harvest: svg(`
+    <path d="M9 17V9.5a2 2 0 014 0V15M13 14V7a2 2 0 014 0v7M17 14V8a2 2 0 014 0v7M21 15v-4a2 2 0 014 0v8c0 6-4 10-9 10s-7.5-3-9-6l-2.5-4.5a2 2 0 013.3-2.2L9 17" fill="#ffd3ad"/>`),
+  coin: svg(`
+    <circle cx="16" cy="16" r="12" fill="#ffc93c"/>
+    <circle cx="16" cy="16" r="8" fill="#ffe27a" stroke-width="1.6"/>
+    <path d="M16 11.5v9" stroke-width="2.4"/>`),
+  gem: svg(`
+    <path d="M9 5h14l6 8-13 15L3 13z" fill="#7fd6ff"/>
+    <path d="M3 13h26M12 5l-2 8 6 15 6-15-2-8" stroke-width="1.5"/>
+    <path d="M8.5 9l1.5-2" stroke="#fff" stroke-width="1.8"/>`),
+  basket: svg(`
+    <path d="M9 13c0-5 3-8 7-8s7 3 7 8" stroke-width="2.4"/>
+    <path d="M4 13h24l-3 13a3 3 0 01-3 2H10a3 3 0 01-3-2z" fill="#d9a066"/>
+    <path d="M9 17l1 7M16 17v7M23 17l-1 7" stroke-width="1.6"/>`),
+  wood: svg(`
+    <rect x="3" y="15" width="22" height="7" rx="3.5" fill="#d39a62"/>
+    <rect x="7" y="8" width="22" height="7" rx="3.5" fill="#e8b47a"/>
+    <ellipse cx="25.5" cy="11.5" rx="2.5" ry="3.5" fill="#f6d9a8"/>
+    <ellipse cx="21.5" cy="18.5" rx="2.5" ry="3.5" fill="#f6d9a8"/>
+    <path d="M10 11.5h7M6 18.5h8" stroke-width="1.4"/>`),
+  axe: svg(`
+    <path d="M9 29L21 8" stroke-width="3.4"/>
+    <path d="M9 29L21 8" stroke="#d39a62" stroke-width="1.6"/>
+    <path d="M17 6c3-3 9-2 11 2l-3 6c-3-1-6-2-8-4z" fill="#c9d6de"/>
+    <path d="M27 8.5l-2.5 5" stroke="#fff" stroke-width="1.6"/>
+    <path d="M11 24.5l2 1.2" stroke="#ff6b6b" stroke-width="2.4"/>`),
+  shop: svg(`
+    <path d="M5 13l2-7h18l2 7z" fill="#5aa8ff"/>
+    <path d="M5 13c0 2 1.6 3 3 3s3-1 3-3c0 2 1.5 3 2.5 3S16 15 16 13c0 2 1.5 3 2.5 3S21 15 21 13c0 2 1.6 3 3 3s3-1 3-3" fill="#fff"/>
+    <path d="M7 16v11h18V16" fill="#fff3e0"/>
+    <path d="M13 27v-6h6v6" fill="#d39a62"/>`),
+  lock: svg(`
+    <path d="M10 14v-3a6 6 0 0112 0v3" stroke-width="2.6"/>
+    <rect x="6" y="14" width="20" height="14" rx="5" fill="#ffc93c"/>
+    <circle cx="16" cy="20" r="2" fill="${O}"/><path d="M16 21.5v3"/>`),
+  unlock: svg(`
+    <path d="M10 14v-3a6 6 0 0111.5-2.5" stroke-width="2.6"/>
+    <rect x="6" y="14" width="20" height="14" rx="5" fill="#7be07c"/>
+    <path d="M12 21l3 3 5-6" stroke-width="2.4"/>`),
+  bolt: svg(`<path d="M18 3L7 18h8l-2 11 12-16h-8z" fill="#ffe27a"/>`),
+  door: svg(`
+    <path d="M7 29V14a9 9 0 0118 0v15z" fill="#c68a52"/>
+    <circle cx="16" cy="12" r="3" fill="#ffe7a0" stroke-width="1.6"/>
+    <circle cx="21" cy="21" r="1.4" fill="#ffd45c"/>
+    <path d="M4 29h24"/>`),
+  exit: svg(`
+    <path d="M14 29H7V14a9 9 0 0114-7.5" fill="#c68a52"/>
+    <path d="M17 18h12M24 13l5 5-5 5" stroke-width="2.6"/>`),
+  talk: svg(`
+    <path d="M16 5c7 0 12 4.2 12 9.5S23 24 16 24c-1.2 0-2.3-.1-3.4-.4L6.5 27l1.5-5.2C5.5 20 4 17.4 4 14.5 4 9.2 9 5 16 5z" fill="#fff"/>
+    <circle cx="11" cy="14.5" r="1.6" fill="${O}" stroke="none"/><circle cx="16" cy="14.5" r="1.6" fill="${O}" stroke="none"/><circle cx="21" cy="14.5" r="1.6" fill="${O}" stroke="none"/>`),
+  heart: svg(`<path d="M16 27S4 20 4 12a6 6 0 0112-1.5A6 6 0 0128 12c0 8-12 15-12 15z" fill="#ff6b8a"/><path d="M9 10.5a3 3 0 012.5-2" stroke="#fff" stroke-width="1.8"/>`),
+  heartEmpty: svg(`<path d="M16 27S4 20 4 12a6 6 0 0112-1.5A6 6 0 0128 12c0 8-12 15-12 15z" fill="#f0e2cf"/>`),
+  gift: svg(`
+    <rect x="5" y="13" width="22" height="15" rx="3" fill="#ff8fb8"/>
+    <rect x="3" y="9" width="26" height="6" rx="2.5" fill="#ffb3c7"/>
+    <path d="M16 9v19" stroke="#ffd45c" stroke-width="3.6"/><path d="M16 9v19" stroke-width="0"/>
+    <path d="M16 9c-2-5-8-5-7-1s7 1 7 1zM16 9c2-5 8-5 7-1s-7 1-7 1z" fill="#ffd45c"/>`),
+  pointer: svg(`<path d="M11 3h10v12h6L16 29 5 15h6z" fill="#ffd45c" stroke-width="2.4"/><path d="M14 6v8" stroke="#fff" stroke-width="2"/>`),
+  star: svg(`<path d="M16 3l3.8 7.9 8.7 1.2-6.3 6 1.6 8.6L16 22.6 8.2 26.7l1.6-8.6-6.3-6 8.7-1.2z" fill="#ffd45c"/>`),
+  sprout: svg(`
+    <path d="M16 28V15" stroke-width="2.4"/>
+    <path d="M16 16c-1-5-5-8-10-7 0 5 4 8 10 7zM16 13c1-5 5-8 10-7 0 5-4 8-10 7z" fill="#7be07c"/>
+    <path d="M9 28h14" />`),
+  quest: svg(`
+    <rect x="6" y="4" width="20" height="25" rx="4" fill="#fff3e0"/>
+    <path d="M11 4V2.5h10V4" fill="#d39a62"/>
+    <path d="M10.5 12l2 2 3.5-4M18.5 12.5h3.5M10.5 20l2 2 3.5-4M18.5 20.5h3.5" stroke-width="1.8"/>`),
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+/** Ürün kimliğinden ikon (yoksa yıldız). */
+export function cropIcon(id: string): string {
+  return (ICONS as Record<string, string>)[id] ?? ICONS.star;
+}

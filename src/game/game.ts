@@ -1,15 +1,17 @@
 import { Emitter } from '../core/events';
 import { now } from '../core/time';
 import { CROP_BY_ID, CROPS } from '../data/crops';
+import { questAt, type Goal, type QuestDef, type Reward } from '../data/quests';
 import { PLOT_UNLOCK_COSTS, UPGRADE_BY_ID, type UpgradeId } from '../data/upgrades';
 import {
-  basketCapacity, basketCount, harvestYield, plotPhase, upgradeCost, xpToNext,
+  basketCapacity, basketCount, CHOP_HITS, harvestYield, plotPhase, treePhase, upgradeCost, WOOD_PER_TREE, xpToNext,
 } from './rules';
 import { createNewState, type GameState } from './state';
 
 export const SPEED_UP_GEMS = 1;
 
-export type FailReason = 'no_coins' | 'no_gems' | 'basket_full' | 'locked' | 'not_ready' | 'busy' | 'max_level' | 'empty';
+export type FailReason =
+  | 'no_coins' | 'no_gems' | 'basket_full' | 'locked' | 'not_ready' | 'busy' | 'max_level' | 'empty' | 'not_enough';
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; reason: FailReason };
 
@@ -22,6 +24,12 @@ export interface GameEvents extends Record<string, unknown> {
   plotUnlocked: { plot: number };
   xp: { amount: number };
   levelUp: { level: number; unlocked: string[] };
+  chopped: { tree: number; hits: number };
+  treeFelled: { tree: number; wood: number };
+  questAccepted: { quest: QuestDef };
+  questProgress: { quest: QuestDef; progress: number; count: number };
+  questReady: { quest: QuestDef };
+  questCompleted: { quest: QuestDef; reward: Reward; hearts: number };
 }
 
 /** Oyunun tüm kuralları. Three.js'ten bağımsızdır; birim testleri bunu doğrudan kullanır. */
@@ -42,6 +50,7 @@ export class Game {
     plot.cropId = cropId;
     plot.plantedAt = now();
     this.events.emit('planted', { plot: plotIndex, cropId });
+    this.bumpQuest('plant', 1, cropId);
     this.events.emit('changed', undefined);
     return { ok: true };
   }
@@ -59,6 +68,7 @@ export class Game {
     plot.plantedAt = 0;
     s.stats.harvested += amount;
     this.events.emit('harvested', { plot: plotIndex, cropId: phase.cropId, amount });
+    this.bumpQuest('harvest', amount, phase.cropId);
     this.addXp(CROP_BY_ID[phase.cropId].xp);
     this.events.emit('changed', undefined);
     return { ok: true, cropId: phase.cropId, amount };
@@ -94,6 +104,7 @@ export class Game {
     s.stats.sold += amount;
     s.stats.earned += coins;
     this.events.emit('sold', { amount, coins });
+    this.bumpQuest('earn', coins);
     this.events.emit('changed', undefined);
     return { ok: true, amount, coins };
   }
@@ -107,6 +118,7 @@ export class Game {
     s.coins -= cost;
     s.upgrades[id] = lvl + 1;
     this.events.emit('upgraded', { id, level: lvl + 1 });
+    this.bumpQuest('upgrade', 1);
     this.events.emit('changed', undefined);
     return { ok: true, level: lvl + 1 };
   }
@@ -126,8 +138,127 @@ export class Game {
     s.coins -= cost;
     plot.unlocked = true;
     this.events.emit('plotUnlocked', { plot: plotIndex });
+    this.bumpQuest('unlock', 1);
     this.events.emit('changed', undefined);
     return { ok: true };
+  }
+
+  /** Baltayla bir vuruş. CHOP_HITS vuruşta ağaç devrilir ve odun verir. */
+  chopHit(treeIndex: number): Result<{ hits: number; felled: boolean; wood: number }> {
+    const s = this.state;
+    const tree = s.trees[treeIndex];
+    if (!tree) return { ok: false, reason: 'empty' };
+    const t = now();
+    const ph = treePhase(tree, t);
+    if (ph.kind !== 'standing') return { ok: false, reason: 'not_ready' };
+    if (tree.choppedAt) tree.choppedAt = 0; // yeniden bitmiş ağaç
+    tree.hits = ph.hits + 1;
+    if (tree.hits < CHOP_HITS) {
+      this.events.emit('chopped', { tree: treeIndex, hits: tree.hits });
+      this.events.emit('changed', undefined);
+      return { ok: true, hits: tree.hits, felled: false, wood: 0 };
+    }
+    tree.hits = 0;
+    tree.choppedAt = t;
+    s.wood += WOOD_PER_TREE;
+    s.stats.chopped += 1;
+    this.events.emit('chopped', { tree: treeIndex, hits: CHOP_HITS });
+    this.events.emit('treeFelled', { tree: treeIndex, wood: WOOD_PER_TREE });
+    this.bumpQuest('chop', 1);
+    this.addXp(1);
+    this.events.emit('changed', undefined);
+    return { ok: true, hits: CHOP_HITS, felled: true, wood: WOOD_PER_TREE };
+  }
+
+  // --- Görevler (Nane Nine) ---
+
+  quest(): QuestDef {
+    return questAt(this.state.quest.index, this.state.level);
+  }
+
+  /** Görev seviye istiyorsa ve oyuncu henüz yetişmediyse true. */
+  questLocked(): boolean {
+    return (this.quest().minLevel ?? 0) > this.state.level;
+  }
+
+  /** Görevin ilerlemesi. Teslim görevlerinde sepet / odun stoğundan hesaplanır. */
+  questProgress(): { progress: number; count: number } {
+    const q = this.quest();
+    const g = q.goal;
+    const st = this.state.quest;
+    if (st.status === 'ready') return { progress: g.count, count: g.count };
+    if (st.status === 'new') return { progress: 0, count: g.count };
+    if (g.type === 'deliver') return { progress: Math.min(g.count, this.state.basket[g.crop] ?? 0), count: g.count };
+    if (g.type === 'deliverWood') return { progress: Math.min(g.count, this.state.wood), count: g.count };
+    return { progress: st.progress, count: g.count };
+  }
+
+  acceptQuest(): Result {
+    const st = this.state.quest;
+    if (st.status !== 'new') return { ok: false, reason: 'busy' };
+    if (this.questLocked()) return { ok: false, reason: 'locked' };
+    st.status = 'active';
+    st.progress = 0;
+    this.events.emit('questAccepted', { quest: this.quest() });
+    this.events.emit('changed', undefined);
+    return { ok: true };
+  }
+
+  /** Teslim görevinde ürünü / odunu Nine'ye verir; görev ödüle hazır olur. */
+  deliverQuest(): Result {
+    const s = this.state;
+    const st = s.quest;
+    const g = this.quest().goal;
+    if (st.status !== 'active' || (g.type !== 'deliver' && g.type !== 'deliverWood')) return { ok: false, reason: 'not_ready' };
+    if (g.type === 'deliver') {
+      const have = s.basket[g.crop] ?? 0;
+      if (have < g.count) return { ok: false, reason: 'not_enough' };
+      s.basket[g.crop] = have - g.count;
+      if (s.basket[g.crop] === 0) delete s.basket[g.crop];
+    } else {
+      if (s.wood < g.count) return { ok: false, reason: 'not_enough' };
+      s.wood -= g.count;
+    }
+    st.progress = g.count;
+    st.status = 'ready';
+    this.events.emit('questReady', { quest: this.quest() });
+    this.events.emit('changed', undefined);
+    return { ok: true };
+  }
+
+  /** Hazır görevin ödülünü verir ve sıradaki göreve geçer. */
+  claimQuest(): Result<{ reward: Reward }> {
+    const s = this.state;
+    const st = s.quest;
+    if (st.status !== 'ready') return { ok: false, reason: 'not_ready' };
+    const quest = this.quest();
+    const r = quest.reward;
+    s.coins += r.coins ?? 0;
+    s.gems += r.gems ?? 0;
+    s.wood += r.wood ?? 0;
+    s.hearts += 1;
+    st.index += 1;
+    st.status = 'new';
+    st.progress = 0;
+    this.events.emit('questCompleted', { quest, reward: r, hearts: s.hearts });
+    if (r.xp) this.addXp(r.xp);
+    this.events.emit('changed', undefined);
+    return { ok: true, reward: r };
+  }
+
+  private bumpQuest(type: Goal['type'], amount: number, crop?: string): void {
+    const st = this.state.quest;
+    if (st.status !== 'active') return;
+    const q = this.quest();
+    const g = q.goal;
+    if (g.type !== type) return;
+    if ('crop' in g && g.crop && g.crop !== crop) return;
+    st.progress = Math.min(g.count, st.progress + amount);
+    this.events.emit('questProgress', { quest: q, progress: st.progress, count: g.count });
+    if (st.progress >= g.count) {
+      st.status = 'ready';
+      this.events.emit('questReady', { quest: q });
+    }
   }
 
   availableCrops() {

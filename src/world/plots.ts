@@ -4,16 +4,10 @@ import type { PlotPhase } from '../game/rules';
 import { G, merge, part, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
 import { plotCropGeometry, type VisualStage } from './crops3d';
+import { PLOT_POSITIONS } from './layout';
 
 export const PLOT_SIZE = 3;
-const SPACING = 3.7;
-
-/** 3x3 tarla ızgarası; 0-2 oyuncuya en yakın sıra. */
-export const PLOT_POSITIONS: THREE.Vector3[] = Array.from({ length: 9 }, (_, i) => {
-  const col = i % 3;
-  const row = Math.floor(i / 3);
-  return new THREE.Vector3((col - 1) * SPACING, 0, -0.6 - row * SPACING);
-});
+export { PLOT_POSITIONS };
 
 let soilGeo: THREE.BufferGeometry | null = null;
 let lockedGeo: THREE.BufferGeometry | null = null;

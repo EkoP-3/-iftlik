@@ -29,6 +29,8 @@ export class Player {
   private armR: THREE.Group;
   private basket = new THREE.Group();
   private basketItems = new THREE.Group();
+  private axe = new THREE.Group();
+  private swinging = false;
   private walkPhase = 0;
   private moveAmount = 0;
   private wasMoving = false;
@@ -88,6 +90,17 @@ export class Player {
     this.basket.position.set(0, 0.85, -0.36);
     this.basket.rotation.x = -0.15;
 
+    // Dedenin baltası: sağ elde, yalnızca keserken görünür
+    const axeGeo = merge([
+      part(G.cylinderLow, 0xc68a52, [0, -0.62, 0], [0, 0, 0], [0.035, 0.7, 0.035]),
+      part(G.cylinderLow, 0xff6b6b, [0, -0.38, 0], [0, 0, 0], [0.045, 0.12, 0.045]),
+      part(G.rboxSoft, 0xb8c4cc, [0, -0.92, 0.1], [0, 0, 0], [0.08, 0.2, 0.26]),
+      part(G.rbox, 0xe9f0f4, [0, -0.92, 0.24], [0, 0, 0], [0.06, 0.24, 0.06]),
+    ]);
+    this.axe.add(vcMesh(axeGeo, mat));
+    this.axe.visible = false;
+    this.armR.add(this.axe);
+
     this.body.add(this.basket, this.armL, this.armR);
     this.hop.add(this.body, this.legL, this.legR);
     this.root.add(this.hop);
@@ -122,6 +135,38 @@ export class Player {
       this.armL.rotation.x = -k * 1.2;
       this.armR.rotation.x = -k * 1.2;
     }, { ease: ease.linear, done: () => { this.body.rotation.x = 0; } });
+  }
+
+  /** Belirtilen noktaya anında döner (ör. ağaca, Nine'ye). */
+  faceTo(p: THREE.Vector3): void {
+    this.facing = Math.atan2(p.x - this.root.position.x, p.z - this.root.position.z);
+    this.root.rotation.y = this.facing;
+  }
+
+  /** Balta sallama: kaldır, indir (darbe anında onImpact), geri çek. */
+  swingAxe(onImpact: () => void): void {
+    this.swinging = true;
+    this.axe.visible = true;
+    let hit = false;
+    tweenOn(this.armR, 0.42, (v) => {
+      // 0-0.5 kaldır, 0.5-0.72 indir, sonrası toparlan
+      let th: number;
+      if (v < 0.5) th = -3.0 * ease.outQuad(v / 0.5);
+      else if (v < 0.72) th = -3.0 + 1.75 * ease.inQuad((v - 0.5) / 0.22);
+      else th = -1.25 * (1 - (v - 0.72) / 0.28);
+      this.armR.rotation.x = th;
+      this.body.rotation.x = v > 0.5 && v < 0.9 ? Math.sin(((v - 0.5) / 0.4) * Math.PI) * 0.25 : 0;
+      if (!hit && v >= 0.72) { hit = true; onImpact(); }
+    }, {
+      ease: ease.linear,
+      done: () => {
+        if (!hit) onImpact();
+        this.swinging = false;
+        this.body.rotation.x = 0;
+        this.armR.rotation.x = 0;
+        setTimeout(() => { if (!this.swinging) this.axe.visible = false; }, 900);
+      },
+    });
   }
 
   celebrate(): void {
@@ -162,7 +207,7 @@ export class Player {
     const m = this.moveAmount;
     this.legL.rotation.x = s * 0.8 * m;
     this.legR.rotation.x = -s * 0.8 * m;
-    if (this.body.rotation.x === 0) {
+    if (this.body.rotation.x === 0 && !this.swinging) {
       this.armL.rotation.x = -s * 0.7 * m;
       this.armR.rotation.x = s * 0.7 * m;
     }

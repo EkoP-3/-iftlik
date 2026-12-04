@@ -1,6 +1,6 @@
 import { CROP_BY_ID } from '../data/crops';
 import { UPGRADE_BY_ID, type UpgradeId } from '../data/upgrades';
-import type { GameState, PlotState } from './state';
+import type { GameState, PlotState, TreeState } from './state';
 
 /** Bir sonraki seviyeye gereken XP. */
 export function xpToNext(level: number): number {
@@ -47,4 +47,22 @@ export function plotPhase(s: GameState, plot: PlotState, nowMs: number): PlotPha
   if (progress >= 1) return { kind: 'ripe', cropId: plot.cropId };
   const stage = (progress < 1 / 3 ? 0 : progress < 2 / 3 ? 1 : 2) as 0 | 1 | 2;
   return { kind: 'growing', cropId: plot.cropId, progress, stage, secondsLeft: (totalMs * (1 - progress)) / 1000 };
+}
+
+/** Ağaç kesme: kaç vuruşta devrilir, kaç odun verir, kaç saniyede yeniden biter. */
+export const CHOP_HITS = 3;
+export const WOOD_PER_TREE = 3;
+export const TREE_RESPAWN_S = 60;
+
+export type TreePhase =
+  | { kind: 'standing'; hits: number }
+  | { kind: 'stump'; progress: number; secondsLeft: number };
+
+export function treePhase(tree: TreeState, nowMs: number): TreePhase {
+  if (!tree.choppedAt) return { kind: 'standing', hits: tree.hits };
+  const total = TREE_RESPAWN_S * 1000;
+  const t = nowMs - tree.choppedAt;
+  if (t >= total) return { kind: 'standing', hits: 0 };
+  const progress = Math.max(0, t / total);
+  return { kind: 'stump', progress, secondsLeft: (total - t) / 1000 };
 }

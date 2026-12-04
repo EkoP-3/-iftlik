@@ -28,6 +28,46 @@ async function run(name, viewport, isMobile) {
   };
   const state = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__farm.game.state)));
   const act = async () => { await page.evaluate(() => window.__farm.action()); await page.waitForTimeout(150); };
+  const f = (fn) => page.evaluate(fn);
+  /** Diyaloğu sonuna kadar oynatır; seçenek çıkınca ilkini (kabul) seçer. */
+  const talkThrough = async () => {
+    await act();
+    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 5000 });
+    let closedFor = 0;
+    for (let k = 0; k < 80 && closedFor < 3; k++) {
+      const st = await f(() => ({ open: window.__farm.dialogOpen, ch: window.__farm.hasChoices }));
+      if (!st.open) { closedFor++; await page.waitForTimeout(150); continue; }
+      closedFor = 0;
+      if (st.ch) { await shot('dialog-choice'); await f(() => window.__farm.choose(0)); await page.waitForTimeout(250); continue; }
+      await f(() => window.__farm.advance());
+      await page.waitForTimeout(100);
+      await f(() => window.__farm.advance());
+      await page.waitForTimeout(100);
+    }
+  };
+  const enterHouse = async () => {
+    const d = await f(() => window.__farm.door);
+    await walk(d.x, d.z);
+    const t = await f(() => window.__farm.target());
+    if (t?.kind !== 'door') throw new Error(`kapı hedeflenmedi: ${JSON.stringify(t)}`);
+    await page.locator('[data-action="enter"]').click();
+    await page.waitForFunction(() => window.__farm.inside && !window.__farm.switching, null, { timeout: 5000 });
+    await page.waitForTimeout(300);
+  };
+  const exitHouse = async () => {
+    const e = await f(() => window.__farm.exit);
+    await walk(e.x, e.z);
+    await act();
+    await page.waitForFunction(() => !window.__farm.inside && !window.__farm.switching, null, { timeout: 5000 });
+    await page.waitForTimeout(300);
+  };
+  const talkToNine = async () => {
+    const n = await f(() => window.__farm.ninePos);
+    await walk(n.x, n.z + 1.5);
+    const t = await f(() => window.__farm.target());
+    if (t?.kind !== 'nine') throw new Error(`Nine hedeflenmedi: ${JSON.stringify(t)}`);
+    await talkThrough();
+  };
 
   await shot('01-start');
 
@@ -49,6 +89,15 @@ async function run(name, viewport, isMobile) {
   await drag(viewport.height * 0.8); // alt bölge: ileri (kuzeye) yürümeli
   const p2 = await pos();
   if (!(p2.z < p1.z - 0.5)) throw new Error(`alt bölgedeki joystick çalışmadı: ${JSON.stringify([p1, p2])}`);
+
+  // Mantar eve gir, Nane Nine ile konuş, ilk görevi kabul et.
+  await enterHouse();
+  await shot('01c-inside');
+  await talkToNine();
+  let s = await state();
+  if (s.quest.index !== 0 || s.quest.status !== 'active') throw new Error(`ilk görev kabul edilmedi: ${JSON.stringify(s.quest)}`);
+  await shot('01d-quest-accepted');
+  await exitHouse();
 
   // Butonlar tarlanın üstünde çıkmalı; ilk ekimi gerçek butona tıklayarak yap.
   {
@@ -73,8 +122,9 @@ async function run(name, viewport, isMobile) {
   }
   await page.waitForTimeout(400);
   await shot('02-planted');
-  let s = await state();
+  s = await state();
   if (s.coins !== 14) throw new Error(`ekimden sonra 14 altın bekleniyordu: ${s.coins}`);
+  if (s.quest.status !== 'ready') throw new Error(`3 ekimden sonra görev hazır olmalıydı: ${JSON.stringify(s.quest)}`);
 
   await page.evaluate(() => window.__farm.skip(12));
   await page.waitForTimeout(600);
@@ -115,8 +165,40 @@ async function run(name, viewport, isMobile) {
   if (s.upgrades.basket !== 1) throw new Error('sepet güçlendirmesi alınamadı');
   await shot('09-bought');
 
-  // Efektler dinlenme durumuna dönmeli (game-feel): tween kalmamalı, sarsıntı bitmeli, ölçekler 1.
   await page.click('.close');
+  await page.waitForTimeout(300);
+
+  // Ağaç kes: baltayla 3 vuruş → devrilir, 3 odun.
+  {
+    const t = await f(() => window.__farm.trees[0]);
+    await walk(t.x + 1.4, t.z + 0.3);
+    const tg = await f(() => window.__farm.target());
+    if (tg?.kind !== 'tree') throw new Error(`ağaç hedeflenmedi: ${JSON.stringify(tg)}`);
+    await page.locator('[data-action="chop0"]').waitFor();
+    await shot('10a-tree');
+    // Yavaş (yazılımsal) GPU'da kare süresi uzar; vuruşlar arası bekleme süresi oyun zamanıyla işler.
+    for (let k = 0; k < 12 && !(await f(() => window.__farm.game.state.trees[0].choppedAt)); k++) {
+      await act();
+      await page.waitForTimeout(500);
+    }
+    await page.waitForTimeout(500);
+    await shot('10b-felled');
+    s = await state();
+    if (s.wood !== 3 || !s.trees[0].choppedAt) throw new Error(`ağaç kesilemedi: wood=${s.wood} ${JSON.stringify(s.trees[0])}`);
+    await page.waitForTimeout(1200);
+  }
+
+  // Nine'ye dön: ödülü al, sıradaki görevi kabul et.
+  await enterHouse();
+  await talkToNine();
+  s = await state();
+  if (s.quest.index !== 1 || s.quest.status !== 'active' || s.hearts !== 1 || s.coins !== 16 + 15) {
+    throw new Error(`görev ödülü alınamadı: ${JSON.stringify({ q: s.quest, hearts: s.hearts, coins: s.coins })}`);
+  }
+  await shot('10c-reward');
+  await exitHouse();
+
+  // Efektler dinlenme durumuna dönmeli (game-feel): tween kalmamalı, sarsıntı bitmeli, ölçekler 1.
   await page.waitForTimeout(1500);
   const rest = await page.evaluate(() => {
     const f = window.__farm;
@@ -143,7 +225,7 @@ async function run(name, viewport, isMobile) {
   await page.goto(url + '?debug');
   await page.waitForFunction(() => window.__farm);
   s = await state();
-  if (s.upgrades.basket !== 1 || s.level < 1) throw new Error('kayıt yüklenmedi');
+  if (s.upgrades.basket !== 1 || s.level < 1 || s.wood !== 3 || s.quest.index !== 1) throw new Error('kayıt yüklenmedi');
   const dbg = await page.textContent('.debug');
   console.log(`${name}: OK  coins=${s.coins} level=${s.level} xp=${s.xp}  [${(dbg ?? '').replace(/\n/g, ' ')}]`);
   await ctx.close();

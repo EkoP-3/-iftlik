@@ -1,21 +1,12 @@
 import * as THREE from 'three';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
-
-export const ISLAND_RADIUS = 21;
-/** Oyuncunun yürüyebileceği alan yarıçapı. */
-export const WALK_RADIUS = 19.3;
+import {
+  BARN_POS, isReserved, ISLAND_RADIUS, MARKET_FRONT, MARKET_POS, pathStones, SHOP_FRONT, SHOP_POS, WALK_RADIUS,
+} from './layout';
 
 export interface Obstacle { x: number; z: number; r: number }
-
-export const MARKET_POS = new THREE.Vector3(7.6, 0, 4);
-export const SHOP_POS = new THREE.Vector3(-7.6, 0, 4);
-/** Tezgâhlar kameraya (güneye) ve biraz içeri bakar. */
-const faceAt = (p: THREE.Vector3) => new THREE.Vector3(p.x * 0.55, 0, p.z + 10);
-const front = (p: THREE.Vector3) => p.clone().add(faceAt(p).sub(p).normalize().multiplyScalar(2));
-/** Etkileşim noktası: tezgâhın önü. */
-export const MARKET_FRONT = front(MARKET_POS);
-export const SHOP_FRONT = front(SHOP_POS);
+export { ISLAND_RADIUS, WALK_RADIUS, MARKET_POS, SHOP_POS, MARKET_FRONT, SHOP_FRONT };
 
 const vc = () => toon(0xffffff, { vertexColors: true });
 
@@ -94,20 +85,6 @@ function tree(r: () => number): THREE.BufferGeometry {
   return merge(parts);
 }
 
-function house(): THREE.BufferGeometry {
-  return merge([
-    part(G.rboxSoft, 0xfff1d6, [0, 1.3, 0], [0, 0, 0], [4.4, 2.6, 3.4]),
-    part(G.cylinder, 0xff7b6b, [0, 3.1, 0], [0, 0, Math.PI / 2], [1.6, 4.9, 2.2]),
-    part(G.rboxSoft, 0xa8703f, [0, 0.85, 1.72], [0, 0, 0], [0.95, 1.6, 0.12]),
-    part(G.sphereLow, 0xffd45c, [0.3, 0.85, 1.8], [0, 0, 0], 0.06),
-    part(G.rboxSoft, 0x8fd3ff, [-1.4, 1.6, 1.72], [0, 0, 0], [0.8, 0.8, 0.1]),
-    part(G.rboxSoft, 0x8fd3ff, [1.4, 1.6, 1.72], [0, 0, 0], [0.8, 0.8, 0.1]),
-    part(G.rboxSoft, 0xffffff, [-1.4, 1.6, 1.76], [0, 0, 0], [0.9, 0.1, 0.06]),
-    part(G.rboxSoft, 0xffffff, [1.4, 1.6, 1.76], [0, 0, 0], [0.9, 0.1, 0.06]),
-    part(G.rbox, 0xb96a4a, [1.3, 3.9, -0.4], [0, 0, 0], [0.5, 1.2, 0.5]),
-  ]);
-}
-
 function barn(): THREE.BufferGeometry {
   return merge([
     part(G.rboxSoft, 0xe8594f, [0, 1.6, 0], [0, 0, 0], [4, 3.2, 4.4]),
@@ -165,9 +142,7 @@ export function buildEnvironment(): Environment {
 
   // Patika: pazar ve dükkâna giden yumuşak taş yollar
   const pathParts: THREE.BufferGeometry[] = [];
-  const pathPoints: [number, number][] = [];
-  for (let i = 0; i <= 10; i++) pathPoints.push([-5.6 + i * 1.12, 6.3 + Math.sin(i * 0.6) * 0.2]);
-  for (let i = 0; i < 6; i++) pathPoints.push([0 + Math.sin(i) * 0.2, 9 + i * 1.3]);
+  const pathPoints = pathStones();
   for (const [x, z] of pathPoints) {
     pathParts.push(part(G.cylinder, 0xf3e2b8, [x, 0.02, z], [0, r() * 3, 0], [0.55 + r() * 0.15, 0.05, 0.45 + r() * 0.15]));
   }
@@ -182,7 +157,7 @@ export function buildEnvironment(): Environment {
   ms.position.set(0, 3.55, 0.75);
   market.add(ms);
   market.position.copy(MARKET_POS);
-  market.lookAt(faceAt(MARKET_POS));
+  market.lookAt(MARKET_POS.clone().setZ(MARKET_POS.z + 10));
   group.add(market);
   obstacles.push({ x: MARKET_POS.x, z: MARKET_POS.z, r: 1.7 });
 
@@ -193,20 +168,31 @@ export function buildEnvironment(): Environment {
   ss.position.set(0, 3.55, 0.75);
   shop.add(ss);
   shop.position.copy(SHOP_POS);
-  shop.lookAt(faceAt(SHOP_POS));
+  shop.lookAt(SHOP_POS.clone().setZ(SHOP_POS.z + 10));
   group.add(shop);
   obstacles.push({ x: SHOP_POS.x, z: SHOP_POS.z, r: 1.7 });
 
-  // Ev ve ahır (dekor; Faz 3'te ahır hayvanlara ev olacak)
-  const h = vcMesh(house(), vc());
-  h.position.set(0, 0, -16);
-  group.add(h);
-  obstacles.push({ x: 0, z: -16, r: 2.8 });
+  // Ahır (dekor; Faz 3'te hayvanlara ev olacak)
   const b = vcMesh(barn(), vc());
-  b.position.set(-11.5, 0, -8.5);
-  b.rotation.y = 0.7;
+  b.position.copy(BARN_POS);
+  b.rotation.y = -0.25;
   group.add(b);
-  obstacles.push({ x: -11.5, z: -8.5, r: 2.8 });
+  obstacles.push({ x: BARN_POS.x, z: BARN_POS.z, r: 2.8 });
+
+  // Tarla çiti: alçak, yuvarlak direkli
+  const fence: THREE.BufferGeometry[] = [];
+  const fx0 = 3.7, fx1 = 15.3, fz0 = -8.9, fz1 = 2.7;
+  const post = (x: number, z: number) => fence.push(part(G.cylinderLow, 0xd9a066, [x, 0.35, z], [0, 0, 0], [0.09, 0.7, 0.09]), part(G.sphereLow, 0xe8b47a, [x, 0.72, z], [0, 0, 0], 0.11));
+  const rail = (x: number, z: number, len: number, alongX: boolean) => fence.push(part(G.rbox, 0xe8b47a, [x, 0.48, z], [0, 0, 0], alongX ? [len, 0.1, 0.08] : [0.08, 0.1, len]));
+  for (let x = fx0; x <= fx1 + 0.01; x += (fx1 - fx0) / 8) { post(x, fz0); }
+  for (let z = fz0; z <= fz1 + 0.01; z += (fz1 - fz0) / 8) { post(fx1, z); }
+  rail((fx0 + fx1) / 2, fz0, fx1 - fx0, true);
+  rail(fx1, (fz0 + fz1) / 2, fz1 - fz0, false);
+  const fm = vcMesh(merge(fence), vc());
+  fm.receiveShadow = false;
+  group.add(fm);
+  obstacles.push(...Array.from({ length: 9 }, (_, i) => ({ x: fx0 + (i * (fx1 - fx0)) / 8, z: fz0 - 0.3, r: 0.5 })));
+  obstacles.push(...Array.from({ length: 9 }, (_, i) => ({ x: fx1 + 0.3, z: fz0 + (i * (fz1 - fz0)) / 8, r: 0.5 })));
 
   // Ağaçlar: kenarlar boyunca
   const treeGeos = [tree(r), tree(r), tree(r)];
@@ -216,9 +202,10 @@ export function buildEnvironment(): Environment {
     const d = 16.5 + r() * 2.2;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (Math.abs(x) < 3.2 && z > 8) continue; // giriş yolunu açık bırak
+    if (isReserved(x, z, 1)) continue;
     spots.push([x, z]);
   }
-  spots.push([12.5, -9], [6.5, -14.5], [-6, -14.5], [14, -3]);
+  spots.push([16.8, -4], [11, -12.5], [-2.5, -13.8], [16.2, 4.5]);
   for (const [x, z] of spots) {
     const t = vcMesh(treeGeos[Math.floor(r() * 3)], vc());
     const s = 0.8 + r() * 0.5;
@@ -242,8 +229,8 @@ export function buildEnvironment(): Environment {
   while (fi < 140) {
     const a = r() * Math.PI * 2, d = 4 + r() * 15;
     const x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (x > -6.5 && x < 6.5 && z < 1.6 && z > -10) continue; // tarla alanı
-    if (Math.abs(z - 6.3) < 1 && Math.abs(x) < 7) continue; // patika
+    if (isReserved(x, z, 0.4)) continue; // tarla, ev, tezgâhlar, ağaçlar
+    if (pathPoints.some(([px, pz]) => Math.hypot(px - x, pz - z) < 0.8)) continue; // patika
     m4.makeScale(1, 1, 1).setPosition(x, 0, z);
     flowers.setMatrixAt(fi, m4);
     flowers.setColorAt(fi, col.setHex(flowerColors[fi % flowerColors.length]));
@@ -257,11 +244,13 @@ export function buildEnvironment(): Environment {
     part(G.sphereLow, 0x6cc65a, [-0.3, 0.2, -0.1], [0, 0, 0], 0.3),
   ]);
   const bushes = new THREE.InstancedMesh(bushGeo, vc(), 24);
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 24;) {
     const a = r() * Math.PI * 2, d = 12 + r() * 6;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (isReserved(x, z, 0.8) || (Math.abs(x) < 3 && z > 8)) continue;
     const s = 0.7 + r() * 0.6;
-    m4.makeRotationY(r() * 6).scale(new THREE.Vector3(s, s, s)).setPosition(Math.cos(a) * d, 0, Math.sin(a) * d);
-    bushes.setMatrixAt(i, m4);
+    m4.makeRotationY(r() * 6).scale(new THREE.Vector3(s, s, s)).setPosition(x, 0, z);
+    bushes.setMatrixAt(i++, m4);
   }
   bushes.castShadow = true;
   group.add(bushes);

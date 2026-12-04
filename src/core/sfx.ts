@@ -39,4 +39,13 @@ export const sfx = {
   error: () => blip(200, 120, 0.18, 'sawtooth', 0.06),
   levelUp: () => [523, 659, 784, 1047].forEach((f, i) => blip(f, f, 0.18, 'triangle', 0.12, i * 0.1)),
   tap: () => blip(600, 500, 0.05, 'sine', 0.08),
+  /** Balta vuruşu: tok bir "tak". */
+  chop: () => { blip(180, 90, 0.09, 'square', 0.09); blip(900, 300, 0.05, 'triangle', 0.06); },
+  /** Ağaç devrilişi: alçalan gürültü + yere düşme. */
+  fell: () => { blip(420, 80, 0.45, 'sawtooth', 0.05); blip(110, 50, 0.3, 'sine', 0.22, 0.35); },
+  /** Konuşma baloncuğu: yazı aktıkça tatlı, rastgele perdeli minik sesler. */
+  talk: () => { const f = 520 + Math.random() * 180; blip(f, f * 1.08, 0.05, 'sine', 0.05); },
+  door: () => { blip(260, 380, 0.15, 'triangle', 0.08); blip(520, 700, 0.12, 'sine', 0.06, 0.1); },
+  reward: () => [659, 784, 988, 1319, 1568].forEach((f, i) => blip(f, f, 0.2, 'triangle', 0.1, i * 0.08)),
+  heart: () => { blip(700, 1100, 0.14, 'sine', 0.1); blip(900, 1400, 0.16, 'sine', 0.08, 0.1); },
 };

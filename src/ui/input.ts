@@ -48,7 +48,7 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       this.firstTouch();
       const k = e.key.toLowerCase();
-      if ((k === 'e' || k === ' ') && !e.repeat) this.actionPressed = true;
+      if ((k === 'e' || k === ' ' || k === 'enter') && !e.repeat) this.actionPressed = true;
       this.keys.add(k);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));

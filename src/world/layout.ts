@@ -1,0 +1,63 @@
+import * as THREE from 'three';
+
+/**
+ * Ada haritası. Kamera güneyden kuzeye bakar (+z ekrana doğru, -z ekranın üstü).
+ *
+ *            ahır            (kuzey)
+ *   koru   [mantar ev]    tarlalar
+ *   (ağaç)     oyuncu       3x3
+ *     dükkân          pazar  (güney)
+ */
+export const v = (x: number, z: number) => new THREE.Vector3(x, 0, z);
+
+export const HOUSE_POS = v(0, -6.2);
+export const HOUSE_RADIUS = 2.6;
+/** Kapının önü: "Gir" butonunun çıktığı nokta. */
+export const DOOR_FRONT = v(0, -3.1);
+export const SPAWN = v(0, 2.4);
+
+const FIELD_X = [5.8, 9.5, 13.2];
+const FIELD_Z = [0.6, -3.1, -6.8];
+/** 3x3 tarla; 0-2 oyuncuya (güneye) en yakın sıra. */
+export const PLOT_POSITIONS: THREE.Vector3[] = Array.from({ length: 9 }, (_, i) =>
+  v(FIELD_X[i % 3], FIELD_Z[Math.floor(i / 3)]),
+);
+export const FIELD_BOUNDS = { minX: 4.0, maxX: 15.0, minZ: -8.6, maxZ: 2.4 };
+
+export const MARKET_POS = v(6.6, 8.6);
+export const SHOP_POS = v(-6.6, 8.6);
+/** Tezgâhlar güneye (kameraya) bakar; etkileşim noktası önleri. */
+export const MARKET_FRONT = v(6.6, 10.6);
+export const SHOP_FRONT = v(-6.6, 10.6);
+
+/** Kesilebilir ağaçların yeri (batıdaki koru). */
+export const TREE_SPOTS: THREE.Vector3[] = [
+  v(-7.4, -1.2), v(-10.4, -3.2), v(-8.2, -6.4), v(-12.2, -7.6), v(-13.6, -1.6),
+  v(-10.2, -10.6), v(-6.6, -10.2), v(-14.6, -11.0), v(-15.2, 2.2),
+];
+
+export const BARN_POS = v(5.5, -14.2);
+
+/** Dekorun (çiçek, süs ağacı) giremeyeceği alanlar. */
+export function isReserved(x: number, z: number, pad = 0): boolean {
+  const f = FIELD_BOUNDS;
+  if (x > f.minX - pad && x < f.maxX + pad && z > f.minZ - pad && z < f.maxZ + pad) return true;
+  if (Math.hypot(x - HOUSE_POS.x, z - HOUSE_POS.z) < HOUSE_RADIUS + 1.8 + pad) return true;
+  for (const p of [MARKET_POS, SHOP_POS]) if (Math.hypot(x - p.x, z - p.z) < 2.6 + pad) return true;
+  for (const t of TREE_SPOTS) if (Math.hypot(x - t.x, z - t.z) < 1.6 + pad) return true;
+  if (Math.hypot(x - BARN_POS.x, z - BARN_POS.z) < 3.2 + pad) return true;
+  return false;
+}
+
+/** Patika taşları: oyuncunun başlangıcından her yere giden yumuşak yollar. */
+export function pathStones(): [number, number][] {
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= 10; i++) pts.push([-6 + i * 1.2, 10.0 + Math.sin(i * 0.7) * 0.2]); // pazar ↔ dükkân
+  for (let i = 0; i < 7; i++) pts.push([0.15 * Math.sin(i), -0.4 + i * 1.45]); // ev → güney
+  for (let i = 0; i < 3; i++) pts.push([1.6 + i * 1.1, 1.2 - i * 0.2]); // → tarla
+  for (let i = 0; i < 4; i++) pts.push([-1.6 - i * 1.25, 0.6 - i * 0.45]); // → koru
+  return pts;
+}
+
+export const ISLAND_RADIUS = 21;
+export const WALK_RADIUS = 19.3;

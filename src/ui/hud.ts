@@ -1,13 +1,17 @@
 import { UPGRADES } from '../data/upgrades';
 import type { Game } from '../game/game';
 import { basketCapacity, basketCount, upgradeCost, xpToNext } from '../game/rules';
+import { ninePortrait } from './dialog';
+import { ICONS, type IconName } from './icons';
+
+const UP_ICONS: Record<string, IconName> = { speed: 'bolt', basket: 'basket', growth: 'sprout', yield: 'star' };
 
 export interface Action {
   id: string;
   icon: string;
   label: string;
   sub?: string;
-  style?: 'green' | 'gold' | 'blue';
+  style?: 'green' | 'gold' | 'blue' | 'pink';
   disabled?: boolean;
   run(): void;
 }
@@ -20,7 +24,8 @@ export class Hud {
   private el: Record<string, HTMLElement> = {};
   private actionsSig = '';
   private actions: Action[] = [];
-  private last = { coins: -1, gems: -1, basket: -1, level: -1 };
+  private last = { coins: -1, gems: -1, basket: -1, level: -1, wood: -1 };
+  private questSig = '';
   shopOpen = false;
   onShopChange: (() => void) | null = null;
 
@@ -28,16 +33,21 @@ export class Hud {
     this.root = root;
     root.innerHTML = `
       <div class="top">
-        <div class="level">
-          <div class="level-badge" data-k="level">1</div>
-          <div class="xp-bar"><div class="xp-fill" data-k="xpFill"></div><div class="xp-text" data-k="xpText"></div></div>
+        <div class="left-col">
+          <div class="level">
+            <div class="level-badge" data-k="level">1</div>
+            <div class="xp-bar"><div class="xp-fill" data-k="xpFill"></div><div class="xp-text" data-k="xpText"></div></div>
+          </div>
+          <div class="quest-card" data-k="quest"></div>
         </div>
         <div class="pills">
-          <div class="pill" data-k="coins"><span class="ic">🪙</span><span data-k="coinsV">0</span></div>
-          <div class="pill" data-k="gems"><span class="ic">💎</span><span data-k="gemsV">0</span></div>
-          <div class="pill" data-k="basket"><span class="ic">🧺</span><span data-k="basketV">0</span></div>
+          <div class="pill" data-k="coins"><span class="ic">${ICONS.coin}</span><span data-k="coinsV">0</span></div>
+          <div class="pill" data-k="gems"><span class="ic">${ICONS.gem}</span><span data-k="gemsV">0</span></div>
+          <div class="pill" data-k="wood"><span class="ic">${ICONS.wood}</span><span data-k="woodV">0</span></div>
+          <div class="pill" data-k="basket"><span class="ic">${ICONS.basket}</span><span data-k="basketV">0</span></div>
         </div>
       </div>
+      <div class="fade" data-k="fade"></div>
       <div class="toast-wrap" data-k="toasts"></div>
       <div class="hint" data-k="hint"></div>
       <div class="actions" data-k="actions"></div>
@@ -69,6 +79,12 @@ export class Hud {
       if (this.last.basket >= 0) this.bump(this.el.basket);
       this.last.basket = bsig;
     }
+    if (s.wood !== this.last.wood) {
+      this.el.woodV.textContent = fmt(s.wood);
+      if (this.last.wood >= 0) this.bump(this.el.wood);
+      this.last.wood = s.wood;
+    }
+    this.updateQuest();
     const need = xpToNext(s.level);
     this.el.level.textContent = String(s.level);
     this.el.xpFill.style.width = `${Math.min(100, (s.xp / need) * 100)}%`;
@@ -76,6 +92,81 @@ export class Hud {
     if (s.level !== this.last.level) {
       if (this.last.level >= 0) this.bump(this.el.level);
       this.last.level = s.level;
+    }
+  }
+
+  /** Sol üstteki görev kartı: Nine'nin minik portresi, görev ve ilerleme çubuğu. */
+  private updateQuest(): void {
+    const g = this.game;
+    const st = g.state.quest;
+    const q = g.quest();
+    const { progress, count } = g.questProgress();
+    const locked = st.status === 'new' && g.questLocked();
+    const sig = `${q.id}|${st.status}|${progress}|${locked}`;
+    if (sig === this.questSig) return;
+    const first = this.questSig === '';
+    this.questSig = sig;
+    const card = this.el.quest;
+    let title: string, extra = '', cls = '';
+    if (locked) {
+      title = `Seviye ${q.minLevel} olunca Nine'ye uğra`;
+      cls = 'wait';
+    } else if (st.status === 'new') {
+      title = 'Nane Nine seni çağırıyor';
+      extra = '<b class="q-badge">!</b>';
+      cls = 'new';
+    } else if (st.status === 'ready') {
+      title = 'Tamam! Ödül için Nine\'ye dön';
+      extra = `<b class="q-badge gift">${ICONS.gift}</b>`;
+      cls = 'ready';
+    } else {
+      title = q.title;
+    }
+    const bar = st.status === 'active'
+      ? `<div class="q-bar"><i style="width:${Math.round((progress / count) * 100)}%"></i><span>${progress}/${count}</span></div>` : '';
+    card.className = `quest-card ${cls}`;
+    card.innerHTML = `<div class="q-face">${ninePortrait(st.status === 'ready' ? 'love' : 'happy')}</div>
+      <div class="q-body"><div class="q-title">${title}</div>${bar}</div>${extra}`;
+    if (!first) this.bump(card);
+  }
+
+  /** Ekranı kısa süre karartıp ortada bir iş yapar (sahne geçişi). */
+  fade(mid: () => void): Promise<void> {
+    const f = this.el.fade;
+    return new Promise((res) => {
+      f.classList.add('on');
+      setTimeout(() => {
+        mid();
+        requestAnimationFrame(() => {
+          f.classList.remove('on');
+          setTimeout(res, 260);
+        });
+      }, 260);
+    });
+  }
+
+  /** Ekrandaki bir noktadan sağ üstteki göstergeye simge uçurur (ör. odun tahtaları). */
+  flyToPill(pill: 'wood' | 'coins' | 'gems', x: number, y: number, count: number): void {
+    const target = this.el[pill].querySelector('.ic')!.getBoundingClientRect();
+    const tx = target.left + target.width / 2, ty = target.top + target.height / 2;
+    const icon = pill === 'wood' ? ICONS.wood : pill === 'coins' ? ICONS.coin : ICONS.gem;
+    for (let i = 0; i < count; i++) {
+      const d = document.createElement('div');
+      d.className = 'flyer';
+      d.innerHTML = icon;
+      d.style.left = `${x}px`;
+      d.style.top = `${y}px`;
+      this.el.floaters.appendChild(d);
+      const ox = (Math.random() - 0.5) * 70, oy = -30 - Math.random() * 50;
+      const anim = d.animate([
+        { transform: 'translate(-50%,-50%) scale(0.4)', opacity: 0 },
+        { transform: `translate(calc(-50% + ${ox}px), calc(-50% + ${oy}px)) scale(1.25) rotate(${ox / 3}deg)`, opacity: 1, offset: 0.3 },
+        { transform: `translate(calc(-50% + ${tx - x}px), calc(-50% + ${ty - y}px)) scale(0.7)`, opacity: 1 },
+      ], { duration: 750, delay: i * 90, easing: 'cubic-bezier(.5,0,.6,1)', fill: 'both' });
+      anim.onfinish = () => {
+        d.remove();
+        this.bump(this.el[pill]);
+      };
     }
   }
 
@@ -104,7 +195,9 @@ export class Hud {
       const b = document.createElement('button');
       b.className = `act ${a.style ?? ''} ${i < actions.length - 1 ? 'small' : ''} ${a.disabled ? 'disabled' : ''}`;
       b.dataset.action = a.id;
-      b.innerHTML = `<span class="ic">${a.icon}</span><span>${a.label}</span>${a.sub ? `<span class="sub">${a.sub}</span>` : ''}`;
+      b.setAttribute('aria-label', a.label);
+      b.title = a.label;
+      b.innerHTML = `<span class="ic">${a.icon}</span>${a.sub ? `<span class="chip">${a.sub}</span>` : ''}`;
       b.style.animationDelay = `${i * 0.05}s`;
       b.addEventListener('click', () => this.actions.find((x) => x.id === a.id)?.run());
       row.appendChild(b);
@@ -139,7 +232,7 @@ export class Hud {
   toast(text: string, big = false): void {
     const t = document.createElement('div');
     t.className = `toast ${big ? 'big' : ''}`;
-    t.textContent = text;
+    t.innerHTML = text;
     this.el.toasts.appendChild(t);
     while (this.el.toasts.children.length > 3) this.el.toasts.firstChild!.remove();
     setTimeout(() => t.remove(), 2300);
@@ -148,7 +241,7 @@ export class Hud {
   floater(x: number, y: number, text: string): void {
     const f = document.createElement('div');
     f.className = 'floater';
-    f.textContent = text;
+    f.innerHTML = text;
     f.style.left = `${x}px`;
     f.style.top = `${y}px`;
     this.el.floaters.appendChild(f);
@@ -184,13 +277,13 @@ export class Hud {
         const cls = max ? 'max' : s.coins >= cost ? '' : 'cant';
         const dots = Array.from({ length: u.maxLevel }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
         return `<div class="up-row">
-          <div class="up-ic">${u.icon}</div>
+          <div class="up-ic">${ICONS[UP_ICONS[u.id] ?? 'star']}</div>
           <div class="up-info"><div class="up-name">${u.name}</div><div class="up-desc">${u.desc}</div><div class="dots">${dots}</div></div>
-          <button class="buy ${cls}" data-up="${u.id}">${max ? 'MAKS' : `🪙 ${fmt(cost)}`}</button>
+          <button class="buy ${cls}" data-up="${u.id}">${max ? 'MAKS' : `${ICONS.coin}${fmt(cost)}`}</button>
         </div>`;
       }).join('');
       this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive">
-        <div class="panel-head"><span style="width:42px"></span><h2>🛠️ Dükkan</h2><button class="close">✕</button></div>
+        <div class="panel-head"><span style="width:42px"></span><h2>Dükkan</h2><button class="close">✕</button></div>
         ${rows}
       </div></div>`;
       this.el.modal.querySelector('.close')!.addEventListener('click', () => this.closeShop());

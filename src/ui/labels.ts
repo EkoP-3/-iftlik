@@ -32,6 +32,11 @@ export class WorldLabels {
     this.items.delete(id);
   }
 
+  clear(): void {
+    for (const it of this.items.values()) it.el.remove();
+    this.items.clear();
+  }
+
   update(camera: THREE.Camera, w: number, h: number): void {
     for (const it of this.items.values()) {
       this.v.copy(it.pos).project(camera);

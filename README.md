@@ -21,13 +21,19 @@ npm run e2e
 URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?reset` kaydı siler.
 
 ## Kontroller
-- **Telefon:** sol yarıda sürükle = yürü, sağ yarıda sürükle = kamerayı çevir, iki parmak = yakınlaştır, sağ alttaki butonlar = eylem.
-- **Bilgisayar:** WASD / ok tuşları = yürü, fareyle sürükle = kamera, tekerlek = yakınlaştır, E / Boşluk = eylem.
+- **Telefon:** ekranın alt %40'ında sürükle = yürü, iki parmak = yakınlaştır, hedefin üstünde çıkan butonlar = eylem.
+- **Bilgisayar:** WASD / ok tuşları = yürü, tekerlek = yakınlaştır, E / Boşluk / Enter = eylem ve diyaloğu ilerlet.
+
+## Oyunda neler var
+- **Mantar ev:** başlangıçta karşında duran ev. Kapıya yaklaşınca "Gir" butonu çıkar; içeride küçük bir sera var.
+- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (12 görevlik hikâye, ardından giderek zorlaşan tekrar eden ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve +1 kalp (dostluk) verir.
+- **Ağaç kesme:** batıdaki koruda ağacın yanına gidince balta butonu çıkar; 3 vuruşta ağaç devrilir, 3 odun verir. Kütükten 60 saniyede yeni ağaç biter. Odun sağ üstte birikir ve ileride bina inşası için kullanılacak.
+- **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir.
 
 ## Yapı
 - `src/game/` — oyun kuralları (Three.js'ten bağımsız, test edilir)
 - `src/data/` — ekin, güçlendirme ve fiyat tabloları (denge ayarı buradan)
-- `src/world/` — 3D dünya: ada, tarlalar, karakter, kamera
+- `src/world/` — 3D dünya: ada, harita (`layout.ts`), tarlalar, ağaçlar, mantar ev, iç mekân, Nane Nine, karakter, kamera
 - `src/render/` — toon materyal, parçacıklar, yer tutucu model yardımcıları
-- `src/ui/` — arayüz, joystick, dükkân paneli
+- `src/ui/` — arayüz, SVG ikonlar, diyalog, joystick, dükkân paneli
 - `PLAN.md` — yol haritası

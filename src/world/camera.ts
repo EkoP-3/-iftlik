@@ -17,11 +17,18 @@ export class CameraRig {
   /** Sarsıntı (0..1). Sarsıntı = trauma²; küçük olaylar zar zor, büyükler belirgin sallar. */
   private trauma = 0;
   private shakeT = 0;
+  /** Hedefin bu kadar kuzeyine bak (oyuncu ekranda biraz aşağıda kalır, ilerisi görünür). */
+  lookAhead = 0;
   /** Oyuncu ayarı / hareket azaltma tercihi (0 = kapalı). */
   shakeStrength = 1;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(40, aspect, 0.5, 200);
+  }
+
+  /** Bir sonraki karede yumuşatmadan doğrudan hedefe geç (sahne değişimi). */
+  snap(): void {
+    this.first = true;
   }
 
   addTrauma(amount: number): void {
@@ -45,7 +52,7 @@ export class CameraRig {
   }
 
   update(dt: number, follow: THREE.Vector3): void {
-    this.target.set(follow.x, follow.y + 0.6, follow.z);
+    this.target.set(follow.x, follow.y + 0.6, follow.z - this.lookAhead);
     if (this.first) {
       this.smoothTarget.copy(this.target);
       this.first = false;
