@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { clearSave, loadState, saveState } from './core/save';
 import { sfx, unlockAudio } from './core/sfx';
 import { formatDuration, now, skipTime } from './core/time';
-import { ease, tween, updateTweens } from './core/tween';
+import { activeTweenCount, ease, tween, updateTweens } from './core/tween';
 import { CROP_BY_ID } from './data/crops';
 import { PLOT_UNLOCK_COSTS, UPGRADE_BY_ID } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason } from './game/game';
@@ -54,7 +54,8 @@ async function boot(): Promise<void> {
 
   // --- Görüntü ---
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // 2x ekranda 2 kat çözünürlük = 4 kat piksel; telefonlar için 1.5 ile başla (performance-optimization).
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -84,6 +85,8 @@ async function boot(): Promise<void> {
   scene.add(player.root);
 
   const rig = new CameraRig(window.innerWidth / window.innerHeight);
+  // Hareket azaltma tercihi olanlarda kamera sarsıntısı kapalı.
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) rig.shakeStrength = 0;
   const particles = new Particles(scene);
 
   // --- Arayüz ---
@@ -132,6 +135,11 @@ async function boot(): Promise<void> {
     });
   };
 
+  /** Olay geri bildirim kademeleri (game-feel): küçük / orta / büyük. Hepsi tek yerden ayarlanır. */
+  const feedback = (tier: 'small' | 'medium' | 'large') => {
+    rig.addTrauma({ small: 0.12, medium: 0.3, large: 0.6 }[tier]);
+  };
+
   const fail = (reason: FailReason) => {
     sfx.error();
     hud.toast(FAIL_TEXT[reason]);
@@ -149,6 +157,7 @@ async function boot(): Promise<void> {
     plots[i].plantFx();
     particles.burst(PLOT_POSITIONS[i].clone().setY(0.4), { color: 0x9b6a43, count: 10, speed: 2.2, up: 2.5 });
     sfx.plant();
+    feedback('small');
     const s = toScreen(PLOT_POSITIONS[i].clone().setY(1));
     hud.floater(s.x, s.y, `-${CROP_BY_ID[cropId].seedCost} 🪙`);
   };
@@ -165,6 +174,7 @@ async function boot(): Promise<void> {
       player.bounceBasket();
     });
     sfx.harvest();
+    feedback('medium');
     const s = toScreen(PLOT_POSITIONS[i].clone().setY(1.4));
     hud.floater(s.x, s.y, `+${r.amount} ${CROP_BY_ID[r.cropId].icon}`);
   };
@@ -178,6 +188,7 @@ async function boot(): Promise<void> {
     const stall = MARKET_POS.clone().setY(1.4);
     flyItems(player.position.clone().setY(1), () => stall, colors.slice(0, 10), () => {
       sfx.coin();
+      feedback('medium');
       particles.burst(stall, { color: 0xffc93c, count: 14, speed: 3, up: 4, size: 0.12 });
       const s = toScreen(stall.clone().setY(2.6));
       hud.floater(s.x, s.y, `+${r.coins} 🪙`);
@@ -214,6 +225,7 @@ async function boot(): Promise<void> {
 
   game.events.on('levelUp', (e) => {
     sfx.levelUp();
+    feedback('large');
     hud.toast(`🎉 Seviye ${e.level}! +1 💎`, true);
     for (const id of e.unlocked) hud.toast(`Yeni ekin açıldı: ${CROP_BY_ID[id].icon} ${CROP_BY_ID[id].name}`);
     player.celebrate();
@@ -352,10 +364,16 @@ async function boot(): Promise<void> {
     target: () => findTarget(),
     screenOf: (v: { x: number; y?: number; z: number }) => toScreen(new THREE.Vector3(v.x, v.y ?? 0, v.z)),
     save,
+    renderer,
+    scene,
+    tweens: () => activeTweenCount(),
+    shaking: () => rig.shaking,
   };
 
   // --- Döngü ---
-  const clock = new THREE.Clock();
+  // THREE.Clock r183'ten beri kullanımdan kalktı; Timer + sayfa görünürlüğü (sekme dönüşünde dev dt yok).
+  const timer = new THREE.Timer();
+  timer.connect(document);
   let time = 0;
   let fpsAcc = 0, fpsFrames = 0, fps = 0;
   const move = new THREE.Vector3();
@@ -373,7 +391,8 @@ async function boot(): Promise<void> {
   resize();
 
   const frame = () => {
-    const dt = Math.min(clock.getDelta(), 0.05);
+    timer.update();
+    const dt = Math.min(Math.max(timer.getDelta(), 0), 0.05);
     time += dt;
     const nowMs = now();
 
@@ -456,9 +475,8 @@ async function boot(): Promise<void> {
       const info = renderer.info.render;
       debugEl.textContent = `FPS ${fps.toFixed(0)}\ndraw ${info.calls}\ntris ${(info.triangles / 1000).toFixed(1)}k`;
     }
-    requestAnimationFrame(frame);
   };
-  requestAnimationFrame(frame);
+  renderer.setAnimationLoop(frame);
 }
 
 boot();

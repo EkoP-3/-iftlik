@@ -14,9 +14,18 @@ export class CameraRig {
   private readonly target = new THREE.Vector3();
   private smoothTarget = new THREE.Vector3();
   private first = true;
+  /** Sarsıntı (0..1). Sarsıntı = trauma²; küçük olaylar zar zor, büyükler belirgin sallar. */
+  private trauma = 0;
+  private shakeT = 0;
+  /** Oyuncu ayarı / hareket azaltma tercihi (0 = kapalı). */
+  shakeStrength = 1;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(40, aspect, 0.5, 200);
+  }
+
+  addTrauma(amount: number): void {
+    this.trauma = Math.min(1, this.trauma + amount);
   }
 
   zoom(factor: number): void {
@@ -29,6 +38,10 @@ export class CameraRig {
       forward: new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)),
       right: new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)),
     };
+  }
+
+  get shaking(): boolean {
+    return this.trauma > 0;
   }
 
   update(dt: number, follow: THREE.Vector3): void {
@@ -47,5 +60,15 @@ export class CameraRig {
     );
     this.camera.position.copy(this.smoothTarget).add(off);
     this.camera.lookAt(this.smoothTarget);
+
+    // Sarsıntı yalnızca görüntüyü oynatır (oyun konumu değişmez); farklı hızlardaki sinüsler = titreşimsiz.
+    if (this.trauma > 0) {
+      this.trauma = Math.max(0, this.trauma - 1.6 * dt);
+      const k = this.trauma * this.trauma * this.shakeStrength;
+      this.shakeT += dt * 30;
+      this.camera.translateX(0.35 * k * Math.sin(this.shakeT * 1.7));
+      this.camera.translateY(0.25 * k * Math.sin(this.shakeT * 2.3));
+      this.camera.rotateZ(0.02 * k * Math.sin(this.shakeT * 1.1));
+    }
   }
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ease, squash, tween } from '../core/tween';
+import { ease, squash, tweenOn } from '../core/tween';
 import type { PlotPhase } from '../game/rules';
 import { G, merge, part, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
@@ -117,7 +117,7 @@ export class PlotView {
   pop(): void {
     this.animating = true;
     this.crop.scale.setScalar(0.4);
-    tween(0.55, (v) => this.crop.scale.setScalar(0.4 + 0.6 * v), {
+    tweenOn(this.crop, 0.55, (v) => this.crop.scale.setScalar(0.4 + 0.6 * v), {
       ease: ease.outElastic,
       done: () => { this.animating = false; this.crop.scale.setScalar(1); },
     });
@@ -133,7 +133,7 @@ export class PlotView {
   harvestFx(): void {
     this.animating = true;
     this.crop.visible = true;
-    tween(0.25, (v) => this.crop.scale.set(1 + v * 0.2, 1 - v, 1 + v * 0.2), {
+    tweenOn(this.crop, 0.25, (v) => this.crop.scale.set(1 + v * 0.2, 1 - v, 1 + v * 0.2), {
       ease: ease.inQuad,
       done: () => { this.animating = false; this.crop.visible = false; this.crop.scale.setScalar(1); },
     });

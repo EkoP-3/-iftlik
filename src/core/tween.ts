@@ -17,6 +17,7 @@ export const ease = {
 };
 
 interface Active {
+  cancelled?: boolean;
   elapsed: number;
   duration: number;
   delay: number;
@@ -27,17 +28,47 @@ interface Active {
 
 const active: Active[] = [];
 
+export interface TweenHandle {
+  /** Tween'i durdurur; `done` çağrılmaz. */
+  cancel(): void;
+}
+
 export function tween(
   duration: number,
   update: (v: number) => void,
   opts: { ease?: Ease; delay?: number; done?: () => void } = {},
-): void {
-  active.push({ elapsed: 0, duration, delay: opts.delay ?? 0, ease: opts.ease ?? ease.outQuad, update, done: opts.done });
+): TweenHandle {
+  const a: Active = { elapsed: 0, duration, delay: opts.delay ?? 0, ease: opts.ease ?? ease.outQuad, update, done: opts.done };
+  active.push(a);
+  return { cancel: () => { a.cancelled = true; } };
+}
+
+/** Aynı anahtarlı eski tween'i iptal edip yenisini başlatır (tekrar tetiklenen efektler çakışmasın). */
+const keyed = new WeakMap<object, TweenHandle>();
+export function tweenOn(
+  key: object,
+  duration: number,
+  update: (v: number) => void,
+  opts: { ease?: Ease; delay?: number; done?: () => void } = {},
+): TweenHandle {
+  keyed.get(key)?.cancel();
+  const h = tween(duration, update, opts);
+  keyed.set(key, h);
+  return h;
+}
+
+/** Test/debug: çalışan tween sayısı. */
+export function activeTweenCount(): number {
+  return active.filter((a) => !a.cancelled).length;
 }
 
 export function updateTweens(dt: number): void {
   for (let i = active.length - 1; i >= 0; i--) {
     const a = active[i];
+    if (a.cancelled) {
+      active.splice(i, 1);
+      continue;
+    }
     if (a.delay > 0) {
       a.delay -= dt;
       continue;
@@ -59,7 +90,8 @@ export function squash(
   amount = 0.25,
   duration = 0.45,
 ): void {
-  tween(duration, (v) => {
+  // Aynı nesneye üst üste gelen efektler birbirini bozmasın: eskisini iptal et, dinlenme ölçeğine dön.
+  tweenOn(target, duration, (v) => {
     const k = Math.sin(v * Math.PI * 2.5) * (1 - v) * amount;
     target.scale.set(base * (1 + k * 0.6), base * (1 - k), base * (1 + k * 0.6));
   }, { ease: ease.linear, done: () => target.scale.set(base, base, base) });

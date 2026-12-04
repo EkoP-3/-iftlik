@@ -115,6 +115,29 @@ async function run(name, viewport, isMobile) {
   if (s.upgrades.basket !== 1) throw new Error('sepet güçlendirmesi alınamadı');
   await shot('09-bought');
 
+  // Efektler dinlenme durumuna dönmeli (game-feel): tween kalmamalı, sarsıntı bitmeli, ölçekler 1.
+  await page.click('.close');
+  await page.waitForTimeout(1500);
+  const rest = await page.evaluate(() => {
+    const f = window.__farm;
+    return { tweens: f.tweens(), shaking: f.shaking(), hop: f.player.root.children[0].scale.toArray() };
+  });
+  if (rest.tweens !== 0 || rest.shaking || rest.hop.some((v) => Math.abs(v - 1) > 1e-6)) {
+    throw new Error(`efektler dinlenmeye dönmedi: ${JSON.stringify(rest)}`);
+  }
+
+  // GPU bağlamı kaybolup geri gelince sahne yeniden çizilmeli (threejs-scene-setup).
+  await page.evaluate(async () => {
+    const r = window.__farm.renderer;
+    r.forceContextLoss();
+    await new Promise((res) => setTimeout(res, 300));
+    r.forceContextRestore();
+    await new Promise((res) => setTimeout(res, 800));
+  });
+  const calls = await page.evaluate(() => window.__farm.renderer.info.render.calls);
+  if (!(calls > 0)) throw new Error('bağlam geri gelince çizim yapılmadı');
+  await shot('10-context-restored');
+
   // Kayıt: sayfayı yenileyince ilerleme kalmalı
   await page.evaluate(() => window.__farm.save());
   await page.goto(url + '?debug');

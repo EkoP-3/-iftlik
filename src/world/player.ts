@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ease, squash, tween } from '../core/tween';
+import { ease, squash, tweenOn } from '../core/tween';
 import { G, merge, part, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
 import { cropFruitColor } from './crops3d';
@@ -116,7 +116,7 @@ export class Player {
 
   /** Eğilip toplama hareketi. */
   doAction(): void {
-    tween(0.35, (v) => {
+    tweenOn(this.body, 0.35, (v) => {
       const k = Math.sin(v * Math.PI);
       this.body.rotation.x = k * 0.35;
       this.armL.rotation.x = -k * 1.2;
@@ -125,7 +125,7 @@ export class Player {
   }
 
   celebrate(): void {
-    tween(0.6, (v) => {
+    tweenOn(this.armL, 0.6, (v) => {
       this.hop.position.y = Math.sin(v * Math.PI) * 0.5;
       this.armL.rotation.z = 0.25 + Math.sin(v * Math.PI) * 2.2;
       this.armR.rotation.z = -0.25 - Math.sin(v * Math.PI) * 2.2;
