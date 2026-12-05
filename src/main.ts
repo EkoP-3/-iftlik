@@ -4,12 +4,14 @@ import { clearSave, loadState, saveState } from './core/save';
 import { sfx, unlockAudio } from './core/sfx';
 import { formatDuration, now, skipTime } from './core/time';
 import { activeTweenCount, ease, tween, updateTweens } from './core/tween';
+import { COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL } from './data/animals';
 import { CROP_BY_ID } from './data/crops';
 import type { Line, QuestDef, Reward } from './data/quests';
 import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason } from './game/game';
 import {
-  basketCapacity, basketCount, CHOP_HITS, moveSpeed, plotPhase, treePhase, upgradeCost, type PlotPhase, type TreePhase,
+  basketCapacity, basketCount, CHOP_HITS, coopPhase, itemName, itemPrice, moveSpeed, plotPhase, treePhase, upgradeCost,
+  type CoopPhase, type PlotPhase, type TreePhase,
 } from './game/rules';
 import { G } from './render/build';
 import { Particles } from './render/particles';
@@ -21,11 +23,12 @@ import { Input } from './ui/input';
 import { WorldLabels } from './ui/labels';
 import { CameraRig } from './world/camera';
 import { Compass } from './world/compass';
+import { CoopView } from './world/coop';
 import { cropFruitColor } from './world/crops3d';
 import { buildEnvironment } from './world/environment';
 import { buildInterior, EXIT_POS, INTERIOR_ENTRY, NINE_POS, ROOM_WALK_R, TALK_SPOT } from './world/interior';
 import {
-  DOOR_FRONT, HOUSE_POS, MARKET_FRONT, MARKET_POS, PLOT_POSITIONS, SHOP_FRONT, SHOP_POS, SPAWN, TREE_SPOTS, WALK_RADIUS,
+  COOP_FRONT, COOP_POS, DOOR_FRONT, HOUSE_POS, MARKET_FRONT, MARKET_POS, PLOT_POSITIONS, SHOP_FRONT, SHOP_POS, SPAWN, TREE_SPOTS, WALK_RADIUS,
 } from './world/layout';
 import { buildMushroomHouse } from './world/mushroomHouse';
 import { Player } from './world/player';
@@ -37,6 +40,7 @@ type Target =
   | { kind: 'tree'; index: number }
   | { kind: 'market' }
   | { kind: 'shop' }
+  | { kind: 'coop' }
   | { kind: 'door' }
   | { kind: 'exit' }
   | { kind: 'nine' }
@@ -105,8 +109,11 @@ async function boot(): Promise<void> {
   plots.forEach((p) => scene.add(p.group));
   const trees = TREE_SPOTS.map((_, i) => new TreeView(i));
   trees.forEach((t) => scene.add(t.group));
+  const coop = new CoopView();
+  coop.setLevel(game.state.coop.level);
+  scene.add(coop.group);
   const outsideObstacles = [
-    ...env.obstacles, ...house.obstacles,
+    ...env.obstacles, ...house.obstacles, ...coop.obstacles,
     ...TREE_SPOTS.map((p) => ({ x: p.x, z: p.z, r: 0.55 })),
   ];
 
@@ -275,6 +282,50 @@ async function boot(): Promise<void> {
     });
   };
 
+  // --- Tavuk kümesi ---
+  const openCoop = () => {
+    sfx.tap();
+    hud.openCoop(() => {
+      const r = game.upgradeCoop();
+      if (!r.ok) return fail(r.reason);
+      hud.closeShop();
+      const built = r.level === 1;
+      coop.setLevel(r.level, true);
+      sfx.levelUp();
+      setTimeout(() => sfx.cluck(), 450);
+      feedback('large');
+      player.celebrate();
+      coop.celebrate();
+      const top = COOP_POS.clone().setY(2.2);
+      for (let k = 0; k < 4; k++) {
+        particlesOut.burst(top, { color: [0xff8fa3, 0xffc93c, 0xffffff, 0x7be07c][k], count: 10, speed: 3.5, up: 5, size: 0.11, life: 1.3 });
+      }
+      const d = COOP_LEVELS[r.level - 1];
+      hud.toast(built
+        ? `${ICONS.coop} <b>Kümes kuruldu!</b> ${d.chickens} tavuk geldi`
+        : `${ICONS.coop} <b>Kümes seviye ${r.level}!</b> ${ICONS.egg}${d.eggs} · ${d.cycleSeconds} sn${r.level === COOP_MAX_LEVEL ? ' · MAKS' : ''}`, true);
+    });
+  };
+
+  const collectEggs = () => {
+    const r = game.collectEggs();
+    if (!r.ok) return fail(r.reason);
+    player.faceTo(COOP_POS);
+    player.doAction();
+    coop.collectFx();
+    sfx.cluck();
+    const from = coop.nestWorld();
+    flyItems(from, basketWorld, Array(Math.min(r.amount, 8)).fill(0xfff1dc), () => {
+      sfx.harvest();
+      refreshBasket();
+      player.bounceBasket();
+    });
+    feedback('medium');
+    const sp = toScreen(from.clone().setY(1.4));
+    hud.floater(sp.x, sp.y, `+${r.amount} ${ICONS.egg}`);
+    if (r.left > 0) hud.toast(`Sepetin doldu! ${r.left} ${ICONS.egg} yuvada bekliyor`);
+  };
+
   // --- Ağaç kesme ---
   let chopCooldown = 0;
   let talkWalk = false;
@@ -399,6 +450,8 @@ async function boot(): Promise<void> {
       upgrade: 'Mavi tenteli dükkâna uğra.',
       deliver: 'Sepetinde yeterince olunca bana getir.',
       deliverWood: 'Ağaç kesip odun biriktir, sonra bana getir.',
+      build: 'Tarlanın kuzeyindeki boş yere git. Altın ve odunla kümesi kurabilirsin.',
+      collect: 'Kümesin önündeki yuvada yumurta belirince topla.',
     };
     return { who: 'nine', mood: left <= Math.ceil(count / 3) ? 'happy' : 'neutral', text: `${q.title}: ${progress}/${count}. ${tips[g.type]}` };
   };
@@ -445,7 +498,7 @@ async function boot(): Promise<void> {
         const g = q.goal;
         const deliverable = (g.type === 'deliver' || g.type === 'deliverWood') && game.questProgress().progress >= g.count;
         if (deliverable) {
-          const what = g.type === 'deliverWood' ? `${g.count} odun` : `${g.count} ${CROP_BY_ID[g.crop].name.toLowerCase()}`;
+          const what = g.type === 'deliverWood' ? `${g.count} odun` : `${g.count} ${itemName(g.crop).toLowerCase()}`;
           const pick = await dialog.play([{ who: 'nine', mood: 'surprised', text: `Aa, ${what} mı getirdin? Ver bakalım evladım!` }], {
             hearts: hearts(),
             choices: [{ label: 'Buyur Nine', icon: g.type === 'deliverWood' ? ICONS.wood : cropIcon(g.type === 'deliver' ? g.crop : ''), style: 'gold' }, { label: 'Sonra', style: 'ghost' }],
@@ -474,6 +527,9 @@ async function boot(): Promise<void> {
     feedback('large');
     hud.toast(`Seviye ${e.level}! +1 ${ICONS.gem}`, true);
     for (const id of e.unlocked) hud.toast(`Yeni ekin açıldı: ${cropIcon(id)} ${CROP_BY_ID[id].name}`);
+    const c = game.state.coop.level;
+    if (e.level === COOP_UNLOCK_LEVEL && c === 0) hud.toast(`${ICONS.coop} Tavuk kümesi açıldı! Tarlanın kuzeyine bak`, true);
+    else if (c > 0 && c < COOP_MAX_LEVEL && COOP_LEVELS[c].minLevel === e.level) hud.toast(`${ICONS.coop} Kümesi seviye ${c + 1}'e geliştirebilirsin`);
     player.celebrate();
     for (let k = 0; k < 4; k++) {
       fx().burst(player.position.clone().setY(2), {
@@ -516,22 +572,38 @@ async function boot(): Promise<void> {
     });
     if (best) return best;
     if (p.distanceTo(DOOR_FRONT) < 1.6) return { kind: 'door' };
+    if (p.distanceTo(COOP_FRONT) < 2.0) return { kind: 'coop' };
     if (p.distanceTo(MARKET_FRONT) < 2.4) return { kind: 'market' };
     if (p.distanceTo(SHOP_FRONT) < 2.4) return { kind: 'shop' };
     return null;
   };
 
-  const actionsFor = (t: Target, plotPh: PlotPhase | null, treePh: TreePhase | null): { title: string; actions: Action[] } => {
+  const coopActions = (ph: CoopPhase): { title: string; actions: Action[] } => {
+    if (ph.kind === 'unbuilt') {
+      if (!game.coopUnlocked()) return { title: `Tavuk Kümesi · Seviye ${COOP_UNLOCK_LEVEL}'te açılır`, actions: [] };
+      return { title: 'Tavuk Kümesi', actions: [{ id: 'coop-panel', icon: ICONS.coop, label: 'Kümesi kur', style: 'pink', run: openCoop }] };
+    }
+    const lvl = game.state.coop.level;
+    const panel: Action = { id: 'coop-panel', icon: ICONS.coop, label: 'Kümesi geliştir', sub: lvl >= COOP_MAX_LEVEL ? 'MAKS' : `Sv ${lvl}`, style: 'pink', run: openCoop };
+    if (ph.kind === 'ready') {
+      return { title: '', actions: [panel, { id: 'collect', icon: ICONS.egg, label: 'Yumurtaları topla', sub: `${ph.eggs}`, style: 'gold', run: collectEggs }] };
+    }
+    return { title: `${ph.eggs} yumurta · ${formatDuration(ph.secondsLeft)}`, actions: [panel] };
+  };
+
+  const actionsFor = (t: Target, plotPh: PlotPhase | null, treePh: TreePhase | null, coopPh: CoopPhase): { title: string; actions: Action[] } => {
     const s = game.state;
     if (!t) return { title: '', actions: [] };
     switch (t.kind) {
       case 'market': {
-        const value = Object.entries(s.basket).reduce((a, [id, n]) => a + n * (CROP_BY_ID[id]?.sellPrice ?? 0), 0);
+        const value = Object.entries(s.basket).reduce((a, [id, n]) => a + n * itemPrice(id), 0);
         return {
           title: `Pazar · ${basketCount(s)} ürün`,
           actions: [{ id: 'sell', icon: ICONS.coin, label: 'Sat', sub: value ? `+${value}` : undefined, style: 'gold', disabled: value === 0, run: sell }],
         };
       }
+      case 'coop':
+        return coopActions(coopPh);
       case 'shop':
         return { title: 'Güçlendirme Dükkanı', actions: [{ id: 'shop', icon: ICONS.shop, label: 'Dükkanı aç', style: 'blue', run: openShop }] };
       case 'door':
@@ -646,6 +718,15 @@ async function boot(): Promise<void> {
         else dest = plotTarget;
         break;
       }
+      case 'build': {
+        const need = COOP_LEVELS[0];
+        if (s.coop.level > 0) break;
+        if (s.wood < need.wood) { dest = nearestTree(treePh); y = 3.9; }
+        else if (s.coins < need.coins) dest = basketCount(s) > 0 && ripe < 0 ? MARKET_POS : plotTarget;
+        else { dest = COOP_FRONT; y = 4.4; }
+        break;
+      }
+      case 'collect': dest = COOP_FRONT; y = 4.4; break;
       case 'upgrade': {
         const cheapest = Math.min(...UPGRADES.map((u) => upgradeCost(u.id, s.upgrades[u.id])));
         if (s.coins >= cheapest) { dest = SHOP_POS; y = 4.6; } else dest = basketCount(s) > 0 ? MARKET_POS : plotTarget;
@@ -682,6 +763,7 @@ async function boot(): Promise<void> {
     trees: TREE_SPOTS,
     market: MARKET_FRONT,
     shop: SHOP_FRONT,
+    coop: COOP_FRONT,
     door: DOOR_FRONT,
     exit: EXIT_POS,
     ninePos: NINE_POS,
@@ -785,6 +867,7 @@ async function boot(): Promise<void> {
     const plotPh = game.state.plots.map((pl) => plotPhase(game.state, pl, nowMs));
     const treePh = game.state.trees.map((t) => treePhase(t, nowMs));
     const target = frozen ? null : findTarget();
+    const coopPh = coopPhase(game.state.coop, nowMs);
 
     if (!inside) {
       plotPh.forEach((ph, i) => {
@@ -798,6 +881,15 @@ async function boot(): Promise<void> {
         else if (ph.kind === 'locked' && game.nextLockedPlot() === i) labels.set(`p${i}`, PLOT_POSITIONS[i].clone().setY(1.6), `<div class="bubble">${ICONS.lock}${ICONS.coin}${PLOT_UNLOCK_COSTS[i]} ${ICONS.wood}${PLOT_UNLOCK_WOOD[i]}</div>`, 'lock');
         else labels.remove(`p${i}`);
       });
+      coop.setLevel(game.state.coop.level);
+      coop.update(coopPh, time, dt, p);
+      coop.setHighlighted(target?.kind === 'coop', time);
+      const coopTop = COOP_POS.clone().setY(4.1);
+      if (target?.kind === 'coop') labels.remove('coop');
+      else if (coopPh.kind === 'ready') labels.set('coop', coopTop, `<div class="bubble icon-bubble">${ICONS.egg}</div>`, 'ripe');
+      else if (coopPh.kind === 'producing') labels.set('coop', coopTop, `<div class="bubble">${ICONS.egg}<span class="timer-bar"><i style="width:${(coopPh.progress * 100).toFixed(0)}%"></i></span></div>`, 'timer');
+      else if (!game.coopUnlocked()) labels.set('coop', COOP_POS.clone().setY(2.2), `<div class="bubble">${ICONS.lock}Sv ${COOP_UNLOCK_LEVEL}</div>`, 'lock');
+      else labels.set('coop', COOP_POS.clone().setY(2.2), `<div class="bubble icon-bubble">${ICONS.coop}</div>`, 'ripe');
       treePh.forEach((ph, i) => {
         trees[i].update(ph, time);
         trees[i].setHighlighted(target?.kind === 'tree' && target.index === i && ph.kind === 'standing', time);
@@ -823,6 +915,7 @@ async function boot(): Promise<void> {
       target,
       target?.kind === 'plot' ? plotPh[target.index] : null,
       target?.kind === 'tree' ? treePh[target.index] : null,
+      coopPh,
     );
     hud.setActions(frozen ? '' : ctx.title, frozen ? [] : ctx.actions);
     if (target) {
@@ -832,6 +925,7 @@ async function boot(): Promise<void> {
         case 'tree': anchor = TREE_SPOTS[target.index].clone().setY(treePh[target.index].kind === 'standing' ? 3.9 : 1.4); break;
         case 'market': anchor = MARKET_POS.clone().setY(4.4); break;
         case 'shop': anchor = SHOP_POS.clone().setY(4.4); break;
+        case 'coop': anchor = COOP_POS.clone().setY(3.9); break;
         case 'door': anchor = HOUSE_POS.clone().setZ(HOUSE_POS.z + 2.4).setY(3.0); break;
         case 'exit': anchor = EXIT_POS.clone().setY(1.8); break;
         case 'nine': anchor = NINE_POS.clone().setY(2.2); break;

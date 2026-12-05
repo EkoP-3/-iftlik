@@ -47,5 +47,7 @@ export const sfx = {
   talk: () => { const f = 520 + Math.random() * 180; blip(f, f * 1.08, 0.05, 'sine', 0.05); },
   door: () => { blip(260, 380, 0.15, 'triangle', 0.08); blip(520, 700, 0.12, 'sine', 0.06, 0.1); },
   reward: () => [659, 784, 988, 1319, 1568].forEach((f, i) => blip(f, f, 0.2, 'triangle', 0.1, i * 0.08)),
+  /** Tavuk gıdaklaması: iki kısa, kırık "gıt-gıdak". */
+  cluck: () => { blip(880, 620, 0.07, 'square', 0.035); blip(1050, 700, 0.1, 'square', 0.035, 0.09); blip(760, 560, 0.08, 'square', 0.03, 0.22); },
   heart: () => { blip(700, 1100, 0.14, 'sine', 0.1); blip(900, 1400, 0.16, 'sine', 0.08, 0.1); },
 };

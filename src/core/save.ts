@@ -1,6 +1,9 @@
+import { COOP_MAX_LEVEL } from '../data/animals';
 import { createNewState, PLACES, SAVE_VERSION, type GameState, type Place } from '../game/state';
 
 const KEY = 'ciftlik.save';
+/** Kümes görevlerinin hikâyedeki yeri (v2 → v3 geçişi). */
+const COOP_QUEST_INDEX = 8;
 
 /** Kayıt yükler; bozuk ya da eski kayıtlarda eksik alanları varsayılanlarla tamamlar. */
 export function loadState(nowMs: number, storage: Storage | undefined = safeStorage()): GameState {
@@ -47,6 +50,13 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
   merged.plots = fresh.plots.map((p, i) => ({ ...p, ...(data.plots?.[i] ?? {}) }));
   merged.trees = fresh.trees.map((t, i) => ({ ...t, ...(data.trees?.[i] ?? {}) }));
   merged.quest = { ...fresh.quest, ...(data.quest ?? {}) };
+  // v3: hikâyeye 8. görevden sonra iki kümes görevi eklendi; eski kayıtların sırası kaymasın.
+  if ((data.version ?? 1) < 3 && merged.quest.index >= COOP_QUEST_INDEX) merged.quest.index += 2;
+  merged.coop = { ...fresh.coop, ...(data.coop ?? {}) };
+  for (const k of ['level', 'startedAt', 'waiting'] as const) {
+    if (typeof merged.coop[k] !== 'number' || !Number.isFinite(merged.coop[k])) merged.coop[k] = 0;
+  }
+  merged.coop.level = Math.max(0, Math.min(COOP_MAX_LEVEL, Math.floor(merged.coop.level)));
   if (typeof merged.wood !== 'number' || !Number.isFinite(merged.wood)) merged.wood = 0;
   if (typeof merged.hearts !== 'number' || !Number.isFinite(merged.hearts)) merged.hearts = 0;
   if (Array.isArray(data.learned)) {
@@ -59,6 +69,7 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
     if (Object.values(merged.upgrades).some((v) => v > 0)) l.push('shop');
     if (merged.quest.index > 0 || merged.quest.status !== 'new') l.push('house');
     if (merged.stats.chopped > 0) l.push('grove');
+    if (merged.coop.level > 0) l.push('coop');
     merged.learned = l;
   }
   return merged;

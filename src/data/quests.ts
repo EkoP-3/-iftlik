@@ -23,7 +23,11 @@ export type Goal =
   /** Sepetten Nine'ye ürün teslim et (konuşunca alınır). */
   | { type: 'deliver'; count: number; crop: string }
   /** Odun teslim et (konuşunca alınır). */
-  | { type: 'deliverWood'; count: number };
+  | { type: 'deliverWood'; count: number }
+  /** Kümesi kur. */
+  | { type: 'build'; count: number }
+  /** Kümesten yumurta topla. */
+  | { type: 'collect'; count: number };
 
 export interface Reward {
   coins?: number;
@@ -144,6 +148,31 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
     outro: [
       { who: 'nine', mood: 'happy', text: 'Ne kadar da güçlüsün! Dedene çekmişsin, o da baltayı tüy gibi sallardı.' },
+    ],
+  },
+  {
+    id: 'c1', title: 'Tavuk kümesini kur', goal: { type: 'build', count: 1 }, minLevel: 3,
+    reward: { coins: 40, xp: 10, gems: 1 },
+    intro: [
+      { who: 'nine', mood: 'surprised', text: 'Evladım, bugün komşu köyden iki tombul tavuk geldi! Deden onları hep çok severdi.' },
+      { who: 'nine', mood: 'sad', text: 'Ama zavallıcıkların başını sokacak bir yuvası yok...' },
+      { who: 'nine', mood: 'happy', text: 'Tarlanın kuzeyinde eski kümesin yeri duruyor. Biraz altın, biraz odunla oraya yeni bir kümes kuralım mı?' },
+    ],
+    accept: 'Kümesi kuruyorum!',
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Duydun mu? Gıt gıt gıdak! Mutlu oldular, belli!' },
+      { who: 'nine', mood: 'wink', text: 'Kümesi geliştirdikçe tavuk da yumurta da çoğalır, söylemedi deme.' },
+    ],
+  },
+  {
+    id: 'c2', title: '6 yumurta topla', goal: { type: 'collect', count: 6 },
+    reward: { coins: 50, xp: 10 },
+    intro: [
+      { who: 'nine', mood: 'happy', text: 'Tavuklar her biraz da bir yumurtlar. Kümesin üstünde yumurta görünce git, topla.' },
+      { who: 'nine', mood: 'wink', text: 'Altı yumurta toplarsan sana Dede\'nin meşhur kekinin tarifini anlatırım!' },
+    ],
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Ne taze yumurtalar! Pazarda da iyi para eder, sakla birkaçını.' },
     ],
   },
   {

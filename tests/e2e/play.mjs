@@ -228,6 +228,35 @@ async function run(name, viewport, isMobile) {
   await page.waitForFunction(() => window.__farm);
   s = await state();
   if (s.upgrades.basket !== 1 || s.level < 1 || s.wood !== 3 || s.quest.index !== 1) throw new Error('kayıt yüklenmedi');
+
+  // Tavuk kümesi: seviye 3'te açılır, kurulur, yumurta verir, toplanır.
+  {
+    await page.waitForTimeout(500);
+    const c = await f(() => window.__farm.coop);
+    await walk(c.x, c.z);
+    const tg = await f(() => window.__farm.target());
+    if (tg?.kind !== 'coop') throw new Error(`kümes hedeflenmedi: ${JSON.stringify(tg)}`);
+    if (await page.locator('[data-action="coop-panel"]').count()) throw new Error('kümes seviye 3 olmadan açılmamalı');
+    await f(() => { const s = window.__farm.game.state; s.level = 3; s.coins += 200; s.wood += 20; });
+    await page.locator('[data-action="coop-panel"]').click();
+    await page.locator('[data-coop]').click();
+    await page.waitForTimeout(1200);
+    s = await state();
+    if (s.coop.level !== 1) throw new Error(`kümes kurulamadı: ${JSON.stringify(s.coop)}`);
+    await shot('11-coop-built');
+    await f(() => window.__farm.skip(95));
+    await page.waitForTimeout(500);
+    await page.locator('[data-action="collect"]').click();
+    await page.waitForTimeout(900);
+    await shot('12-eggs');
+    s = await state();
+    if (s.basket.egg !== 2) throw new Error(`2 yumurta bekleniyordu: ${JSON.stringify(s.basket)}`);
+    await f(() => window.__farm.save());
+    await page.goto(url + '?debug');
+    await page.waitForFunction(() => window.__farm);
+    s = await state();
+    if (s.coop.level !== 1 || s.basket.egg !== 2) throw new Error('kümes kaydı yüklenmedi');
+  }
   const dbg = await page.textContent('.debug');
   console.log(`${name}: OK  coins=${s.coins} level=${s.level} xp=${s.xp}  [${(dbg ?? '').replace(/\n/g, ' ')}]`);
   await ctx.close();

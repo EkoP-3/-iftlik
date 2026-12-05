@@ -1,3 +1,4 @@
+import { PRODUCTS } from '../data/animals';
 import * as THREE from 'three';
 import { CROP_BY_ID } from '../data/crops';
 import { G, merge, part, seeded } from '../render/build';
@@ -125,5 +126,5 @@ export function plotCropGeometry(cropId: string, stage: VisualStage, plotSize: n
 }
 
 export function cropFruitColor(cropId: string): number {
-  return CROP_BY_ID[cropId]?.colors.fruit ?? 0xffd45c;
+  return CROP_BY_ID[cropId]?.colors.fruit ?? PRODUCTS[cropId]?.color ?? 0xffd45c;
 }

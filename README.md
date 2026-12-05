@@ -26,9 +26,20 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?re
 
 ## Oyunda neler var
 - **Mantar ev:** başlangıçta karşında duran ev. Kapıya yaklaşınca "Gir" butonu çıkar; içeride küçük bir sera var.
-- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (12 görevlik hikâye, ardından giderek zorlaşan tekrar eden ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve +1 kalp (dostluk) verir.
-- **Ağaç kesme ve odun:** batıdaki koruda ağacın yanına gidince balta butonu çıkar; 3 vuruşta ağaç devrilir, 3 odun verir. Kütükten 60 saniyede yeni ağaç biter. Odun sağ üstte birikir; Nine'nin odun görevlerinde (eldeki odun da sayılır, teslimde düşer) ve yeni tarlaların çitinde harcanır. İleride bina inşası için de kullanılacak.
-- **Yön oku:** yeni oyuncunun karakterinin yanında, gidilecek yeri (mantar ev, tarla, koru, pazar, dükkân) gösteren küçük altın bir ok döner. Bu beş yerin hepsi bir kez kullanılınca ok kaybolur.
+- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (14 görevlik hikâye, ardından giderek zorlaşan tekrar eden ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve +1 kalp (dostluk) verir.
+- **Ağaç kesme ve odun:** batıdaki koruda ağacın yanına gidince balta butonu çıkar; 3 vuruşta ağaç devrilir, 3 odun verir. Kütükten 60 saniyede yeni ağaç biter. Odun sağ üstte birikir; Nine'nin odun görevlerinde (eldeki odun da sayılır, teslimde düşer), yeni tarlaların çitinde ve kümesin kurulup geliştirilmesinde harcanır.
+- **Tavuk kümesi:** tarlanın kuzeyinde. Oyuncu seviye 3 olunca açılır; altın + odunla kurulur. Tavuklar kümesin önündeki bahçede gezer (yaklaşınca telaşla kaçarlar), düzenli aralıklarla yumurtlar. Yumurtalar yuvada belirince "Topla" ile sepete alınır, pazarda satılır; sepete sığmayan yumurtalar yuvada bekler. Kümes 5 seviyedir:
+
+  | Seviye | Oyuncu sv. | Bedel | Tavuk | Yumurta / tur | Süre |
+  |---|---|---|---|---|---|
+  | 1 (kurulum) | 3 | 60 altın, 8 odun | 2 | 2 | 90 sn |
+  | 2 | 4 | 160 altın, 12 odun | 3 | 3 | 75 sn |
+  | 3 | 5 | 340 altın, 18 odun | 4 | 4 | 60 sn |
+  | 4 | 6 | 650 altın, 26 odun, 2 elmas | 5 | 6 | 45 sn |
+  | 5 (MAKS) | 7 | 1200 altın, 40 odun, 5 elmas | 6 | 8 | 30 sn |
+
+  Değerler `src/data/animals.ts` içinde. Bina her seviyede görsel olarak da büyür (çiçek kutusu, yuva kulübeleri, horozlu rüzgârgülü, fener, altın yıldız).
+- **Yön oku:** yeni oyuncunun karakterinin yanında, gidilecek yeri (mantar ev, tarla, koru, pazar, dükkân, kümes) gösteren küçük altın bir ok döner. Bu yerlerin hepsi bir kez kullanılınca ok kaybolur (kümes, açıldıktan sonra listeye girer).
 - **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir.
 
 ## Yapı

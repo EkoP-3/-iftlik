@@ -36,7 +36,13 @@ export const TREE_SPOTS: THREE.Vector3[] = [
   v(-10.2, -10.6), v(-6.6, -10.2), v(-14.6, -11.0), v(-15.2, 2.2),
 ];
 
-export const BARN_POS = v(5.5, -14.2);
+/** Tavuk kümesi tarlanın kuzeyinde; tavuklar önündeki bahçede, oyuncunun ayaklarının dibinde gezer. */
+export const COOP_POS = v(5.4, -14.4);
+/** Kümesin önü: "Topla / Geliştir" butonlarının çıktığı nokta. */
+export const COOP_FRONT = v(5.4, -11.9);
+export const YARD = { minX: 2.9, maxX: 8.6, minZ: -12.5, maxZ: -9.9 };
+
+export const BARN_POS = v(-4.6, -15.4);
 
 /** Dekorun (çiçek, süs ağacı) giremeyeceği alanlar. */
 export function isReserved(x: number, z: number, pad = 0): boolean {
@@ -46,6 +52,9 @@ export function isReserved(x: number, z: number, pad = 0): boolean {
   for (const p of [MARKET_POS, SHOP_POS]) if (Math.hypot(x - p.x, z - p.z) < 2.6 + pad) return true;
   for (const t of TREE_SPOTS) if (Math.hypot(x - t.x, z - t.z) < 1.6 + pad) return true;
   if (Math.hypot(x - BARN_POS.x, z - BARN_POS.z) < 3.2 + pad) return true;
+  if (Math.hypot(x - COOP_POS.x, z - COOP_POS.z) < 2.8 + pad) return true;
+  if (Math.hypot(x - COOP_FRONT.x, z - COOP_FRONT.z) < 1.4 + pad) return true;
+  if (x > YARD.minX - 0.3 - pad && x < YARD.maxX + 0.9 + pad && z > YARD.minZ - 0.3 - pad && z < YARD.maxZ + 0.3 + pad) return true;
   return false;
 }
 
@@ -56,6 +65,8 @@ export function pathStones(): [number, number][] {
   for (let i = 0; i < 7; i++) pts.push([0.15 * Math.sin(i), -0.4 + i * 1.45]); // ev → güney
   for (let i = 0; i < 3; i++) pts.push([1.6 + i * 1.1, 1.2 - i * 0.2]); // → tarla
   for (let i = 0; i < 4; i++) pts.push([-1.6 - i * 1.25, 0.6 - i * 0.45]); // → koru
+  for (let i = 0; i < 5; i++) pts.push([3.05 + Math.sin(i) * 0.1, -4.2 - i * 1.45]); // ev yanından kuzeye
+  for (let i = 0; i < 2; i++) pts.push([3.9 + i * 1.0, -10.6 - i * 0.7]); // → kümes
   return pts;
 }
 

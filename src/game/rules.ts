@@ -1,6 +1,7 @@
+import { COOP_LEVELS, PRODUCTS } from '../data/animals';
 import { CROP_BY_ID } from '../data/crops';
 import { UPGRADE_BY_ID, type UpgradeId } from '../data/upgrades';
-import type { GameState, PlotState, TreeState } from './state';
+import type { CoopState, GameState, PlotState, TreeState } from './state';
 
 /** Bir sonraki seviyeye gereken XP. */
 export function xpToNext(level: number): number {
@@ -65,4 +66,30 @@ export function treePhase(tree: TreeState, nowMs: number): TreePhase {
   if (t >= total) return { kind: 'standing', hits: 0 };
   const progress = Math.max(0, t / total);
   return { kind: 'stump', progress, secondsLeft: (total - t) / 1000 };
+}
+
+/** Sepetteki bir ürünün (ekin ya da hayvan ürünü) satış fiyatı. */
+export function itemPrice(id: string): number {
+  return CROP_BY_ID[id]?.sellPrice ?? PRODUCTS[id]?.sellPrice ?? 0;
+}
+
+export function itemName(id: string): string {
+  return CROP_BY_ID[id]?.name ?? PRODUCTS[id]?.name ?? id;
+}
+
+export type CoopPhase =
+  | { kind: 'unbuilt' }
+  | { kind: 'producing'; eggs: number; progress: number; secondsLeft: number }
+  | { kind: 'ready'; eggs: number };
+
+/** Kümesin durumu: tur bitince bir parti yumurta hazır olur, toplanınca yeni tur başlar. */
+export function coopPhase(coop: CoopState, nowMs: number): CoopPhase {
+  if (coop.level <= 0) return { kind: 'unbuilt' };
+  const def = COOP_LEVELS[Math.min(coop.level, COOP_LEVELS.length) - 1];
+  if (coop.waiting > 0) return { kind: 'ready', eggs: coop.waiting };
+  const total = def.cycleSeconds * 1000;
+  const t = nowMs - coop.startedAt;
+  if (t >= total) return { kind: 'ready', eggs: def.eggs };
+  const progress = Math.max(0, t / total);
+  return { kind: 'producing', eggs: def.eggs, progress, secondsLeft: (total - Math.max(0, t)) / 1000 };
 }

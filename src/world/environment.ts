@@ -172,10 +172,10 @@ export function buildEnvironment(): Environment {
   group.add(shop);
   obstacles.push({ x: SHOP_POS.x, z: SHOP_POS.z, r: 1.7 });
 
-  // Ahır (dekor; Faz 3'te hayvanlara ev olacak)
+  // Ahır (dekor; ileride inek/koyun bölümü olacak)
   const b = vcMesh(barn(), vc());
   b.position.copy(BARN_POS);
-  b.rotation.y = -0.25;
+  b.rotation.y = 0.35;
   group.add(b);
   obstacles.push({ x: BARN_POS.x, z: BARN_POS.z, r: 2.8 });
 
@@ -205,7 +205,7 @@ export function buildEnvironment(): Environment {
     if (isReserved(x, z, 1)) continue;
     spots.push([x, z]);
   }
-  spots.push([16.8, -4], [11, -12.5], [-2.5, -13.8], [16.2, 4.5]);
+  spots.push([16.8, -4], [13.2, -12.4], [-1.2, -13.6], [16.2, 4.5]);
   for (const [x, z] of spots) {
     const t = vcMesh(treeGeos[Math.floor(r() * 3)], vc());
     const s = 0.8 + r() * 0.5;

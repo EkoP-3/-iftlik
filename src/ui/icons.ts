@@ -97,6 +97,24 @@ export const ICONS = {
     <rect x="6" y="4" width="20" height="25" rx="4" fill="#fff3e0"/>
     <path d="M11 4V2.5h10V4" fill="#d39a62"/>
     <path d="M10.5 12l2 2 3.5-4M18.5 12.5h3.5M10.5 20l2 2 3.5-4M18.5 20.5h3.5" stroke-width="1.8"/>`),
+  egg: svg(`
+    <path d="M16 4c5 0 9.5 8 9.5 14S21.5 28.5 16 28.5 6.5 24 6.5 18 11 4 16 4z" fill="#fff1dc"/>
+    <path d="M11 14c.8-2.5 2.2-4.5 3.6-5.3" stroke="#fff" stroke-width="2"/>
+    <circle cx="20" cy="21" r="1" fill="#f0d3a8" stroke="none"/><circle cx="17.5" cy="24" r=".7" fill="#f0d3a8" stroke="none"/>`),
+  chicken: svg(`
+    <path d="M13 6.5c0-2 1.5-3 2.5-2 .5-1.6 2.6-1.4 2.6.3 1.5-.6 2.6 1 1.4 2.2" fill="#ff6b6b" stroke-width="1.6"/>
+    <path d="M16 7c-4.5 0-7 3.6-7 7.5 0 .6 0 1.2.2 1.8C6.5 15.5 4 17 4 19.5 4 25 9.5 28 16 28s12-3 12-8.5c0-3-2.5-4.5-4.5-4.5-.5-4.5-3-8-7.5-8z" fill="#fff"/>
+    <path d="M9.2 15.2c1 1.5 1.5 3.5 1.1 5.5" stroke-width="1.6"/>
+    <path d="M10.5 11.5l-3.5 1.3 3.5 1.2z" fill="#ffb03a" stroke-width="1.4"/>
+    <circle cx="13.5" cy="11" r="1.3" fill="${O}" stroke="none"/>
+    <path d="M17 19c2 2.5 5 2.5 7 .5" fill="#f3ead8" stroke-width="1.6"/>
+    <circle cx="11.5" cy="14.5" r="1.3" fill="#ffb3c7" stroke="none"/>`),
+  coop: svg(`
+    <path d="M4 15L16 5l12 10" fill="#ff8fa3" stroke-width="2.4"/>
+    <path d="M7 14v13h18V14" fill="#ffe7b3"/>
+    <path d="M12.5 27v-5a3.5 3.5 0 017 0v5" fill="#a8703f"/>
+    <circle cx="16" cy="14" r="2.6" fill="#fff3e0" stroke-width="1.6"/>
+    <path d="M2 27h28" />`),
 } as const;
 
 export type IconName = keyof typeof ICONS;

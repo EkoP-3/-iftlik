@@ -1,3 +1,4 @@
+import { COOP_LEVELS, COOP_MAX_LEVEL } from '../data/animals';
 import { UPGRADES } from '../data/upgrades';
 import type { Game } from '../game/game';
 import { basketCapacity, basketCount, upgradeCost, xpToNext } from '../game/rules';
@@ -296,6 +297,73 @@ export class Hud {
           render();
         }),
       );
+    };
+    render();
+    this.onShopChange?.();
+  }
+
+  /**
+   * Kümes paneli: 5 seviyelik merdiven, şu anki ve sonraki seviyenin farkı, geliştirme butonu.
+   * onUpgrade true dönerse panel yeniden çizilir.
+   */
+  openCoop(onUpgrade: () => void): void {
+    this.shopOpen = true;
+    const sec = (n: number) => `${n} sn`;
+    const render = () => {
+      const s = this.game.state;
+      const lvl = s.coop.level;
+      const cur = lvl > 0 ? COOP_LEVELS[lvl - 1] : null;
+      const next = lvl < COOP_MAX_LEVEL ? COOP_LEVELS[lvl] : null;
+      const stars = Array.from({ length: COOP_MAX_LEVEL }, (_, i) => `<span class="cstar ${i < lvl ? 'on' : ''}">${ICONS.star}</span>`).join('');
+      const stat = (icon: string, label: string, a: string | null, b: string | null) => `<div class="cstat">
+          <span class="cs-ic">${icon}</span><span class="cs-label">${label}</span>
+          <span class="cs-val">${a ?? '–'}${b && b !== a ? ` <b class="cs-arrow">→</b> <b class="cs-next">${b}</b>` : ''}</span>
+        </div>`;
+      const stats = [
+        stat(ICONS.chicken, 'Tavuk', cur ? String(cur.chickens) : null, next ? String(next.chickens) : null),
+        stat(ICONS.egg, 'Her turda yumurta', cur ? String(cur.eggs) : null, next ? String(next.eggs) : null),
+        stat(ICONS.bolt, 'Bekleme süresi', cur ? sec(cur.cycleSeconds) : null, next ? sec(next.cycleSeconds) : null),
+      ].join('');
+      let btn: string;
+      let why = '';
+      if (!next) {
+        btn = `<button class="buy max wide" disabled><span>${ICONS.star} En yüksek seviye!</span></button>`;
+      } else {
+        const lacks: string[] = [];
+        if (s.level < next.minLevel) lacks.push(`Seviye ${next.minLevel} olmalısın`);
+        else {
+          if (s.coins < next.coins) lacks.push('Altın yetmiyor');
+          if (s.wood < next.wood) lacks.push('Odun yetmiyor');
+          if (s.gems < next.gems) lacks.push('Elmas yetmiyor');
+        }
+        why = lacks.length ? `<div class="c-why">${lacks.join(' · ')}</div>` : '';
+        const cost = `${ICONS.coin}${fmt(next.coins)} ${ICONS.wood}${next.wood}${next.gems ? ` ${ICONS.gem}${next.gems}` : ''}`;
+        btn = `<button class="buy wide ${lacks.length ? 'cant' : ''}" data-coop>${lvl === 0 ? 'Kümesi kur' : `Seviye ${lvl + 1}'e geliştir`}<span class="c-cost">${cost}</span></button>`;
+      }
+      const ladder = COOP_LEVELS.map((d, i) => {
+        const n = i + 1;
+        const cls = n === lvl ? 'cur' : n < lvl ? 'done' : '';
+        return `<div class="c-step ${cls}">
+          <b class="c-n">${n}</b>
+          <span>${ICONS.chicken}${d.chickens}</span><span>${ICONS.egg}${d.eggs}</span><span class="c-t">${sec(d.cycleSeconds)}</span>
+          <span class="c-price">${n <= lvl ? '✓' : `${ICONS.coin}${fmt(d.coins)}`}</span>
+        </div>`;
+      }).join('');
+      this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive coop-panel">
+        <div class="panel-head"><span style="width:42px"></span><h2>Tavuk Kümesi</h2><button class="close">✕</button></div>
+        <div class="c-hero"><div class="c-big">${ICONS.coop}</div><div><div class="c-lv">${lvl ? `Seviye ${lvl}${lvl === COOP_MAX_LEVEL ? ' · MAKS' : ''}` : 'Henüz kurulmadı'}</div><div class="cstars">${stars}</div></div></div>
+        <div class="cstats">${stats}</div>
+        ${btn}${why}
+        <div class="c-ladder">${ladder}</div>
+      </div></div>`;
+      this.el.modal.querySelector('.close')!.addEventListener('click', () => this.closeShop());
+      this.el.modal.querySelector('.modal-back')!.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) this.closeShop();
+      });
+      this.el.modal.querySelector<HTMLButtonElement>('[data-coop]')?.addEventListener('click', () => {
+        onUpgrade();
+        if (this.shopOpen) render();
+      });
     };
     render();
     this.onShopChange?.();

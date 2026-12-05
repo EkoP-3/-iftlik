@@ -135,7 +135,7 @@ describe('Nane Nine görevleri', () => {
 
   it('seviye isteyen görev kilitli kalır', () => {
     const s = createNewState(now());
-    s.quest = { index: 10, status: 'new', progress: 0 }; // mısır, seviye 4
+    s.quest = { index: 12, status: 'new', progress: 0 }; // mısır, seviye 4
     const g = new Game(s);
     expect(g.questLocked()).toBe(true);
     expect(g.acceptQuest()).toEqual({ ok: false, reason: 'locked' });

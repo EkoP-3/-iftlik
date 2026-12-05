@@ -1,7 +1,7 @@
 import type { UpgradeId } from '../data/upgrades';
 import { PLOT_UNLOCK_COSTS } from '../data/upgrades';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const TREE_COUNT = 9;
 
 export interface PlotState {
@@ -31,8 +31,17 @@ export interface QuestState {
 }
 
 /** Yön okunun öğrettiği yerler; hepsi öğrenilince ok kaybolur. */
-export const PLACES = ['house', 'field', 'grove', 'market', 'shop'] as const;
+export const PLACES = ['house', 'field', 'grove', 'market', 'shop', 'coop'] as const;
 export type Place = (typeof PLACES)[number];
+
+/** Tavuk kümesi. level 0 = henüz kurulmadı. */
+export interface CoopState {
+  level: number;
+  /** Şu anki yumurtlama turunun başladığı an (Unix ms). */
+  startedAt: number;
+  /** Sepete sığmadığı için yuvada bekleyen yumurtalar. */
+  waiting: number;
+}
 
 export interface GameState {
   version: number;
@@ -48,8 +57,9 @@ export interface GameState {
   plots: PlotState[];
   trees: TreeState[];
   quest: QuestState;
+  coop: CoopState;
   upgrades: Record<UpgradeId, number>;
-  stats: { harvested: number; sold: number; earned: number; chopped: number };
+  stats: { harvested: number; sold: number; earned: number; chopped: number; eggs: number };
   /** Oyuncunun en az bir kez kullandığı yerler. */
   learned: Place[];
   /** Eski rehber adımı (geriye uyum). */
@@ -70,8 +80,9 @@ export function createNewState(nowMs: number): GameState {
     plots: PLOT_UNLOCK_COSTS.map((cost) => ({ unlocked: cost === 0, cropId: null, plantedAt: 0 })),
     trees: Array.from({ length: TREE_COUNT }, () => ({ choppedAt: 0, hits: 0 })),
     quest: { index: 0, status: 'new', progress: 0 },
+    coop: { level: 0, startedAt: 0, waiting: 0 },
     upgrades: { speed: 0, basket: 0, growth: 0, yield: 0 },
-    stats: { harvested: 0, sold: 0, earned: 0, chopped: 0 },
+    stats: { harvested: 0, sold: 0, earned: 0, chopped: 0, eggs: 0 },
     learned: [],
     tutorialStep: 0,
     createdAt: nowMs,
