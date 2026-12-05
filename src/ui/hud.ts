@@ -1,11 +1,13 @@
+import { formatDuration, now } from '../core/time';
 import { COOP_LEVELS, COOP_MAX_LEVEL } from '../data/animals';
 import { GUEST_BY_ID } from '../data/guests';
-import { dative } from '../data/quests';
+import { CUSTOMERS, DAILY_ORDER_GOAL, KIND_INFO, ORDER_NOTES, chestReward } from '../data/orders';
+import { dative, itemLabel } from '../data/quests';
 import { UPGRADES } from '../data/upgrades';
 import type { Game, GiverId } from '../game/game';
 import { basketCapacity, basketCount, upgradeCost, xpToNext } from '../game/rules';
 import { critterPortrait, ninePortrait } from './dialog';
-import { ICONS, type IconName } from './icons';
+import { cropIcon, ICONS, type IconName } from './icons';
 
 const UP_ICONS: Record<string, IconName> = { speed: 'bolt', basket: 'basket', growth: 'sprout', yield: 'star' };
 
@@ -31,6 +33,9 @@ export class Hud {
   private questSig = '';
   private questsVisible = true;
   shopOpen = false;
+  /** Sipariş panosu açıkken: değişince yeniden çizilir, sayaçlar her karede güncellenir. */
+  private boardRender: (() => void) | null = null;
+  private boardSig = '';
   onShopChange: (() => void) | null = null;
 
   constructor(root: HTMLElement, private game: Game) {
@@ -89,6 +94,10 @@ export class Hud {
       this.last.wood = s.wood;
     }
     this.updateQuest();
+    this.updateTimers();
+    if (this.boardRender) {
+      if (this.boardSignature() !== this.boardSig) this.boardRender();
+    }
     const need = xpToNext(s.level);
     this.el.level.textContent = String(s.level);
     this.el.xpFill.style.width = `${Math.min(100, (s.xp / need) * 100)}%`;
@@ -148,16 +157,25 @@ export class Hud {
       } else {
         title = q.title;
       }
+      // Seçmeli görevde çubuk, daha çok dolan seçeneği gösterir.
+      let label = `${progress}/${count}`;
+      if (q.goal.type === 'deliver' && q.goal.alt && status === 'active') {
+        const b = game.state.basket, a = q.goal.alt;
+        const haveA = b[q.goal.crop] ?? 0, haveB = b[a.crop] ?? 0;
+        label = haveB / a.count > haveA / q.goal.count ? `${Math.min(haveB, a.count)}/${a.count} ${itemLabel(a.crop)}` : `${Math.min(haveA, q.goal.count)}/${q.goal.count} ${itemLabel(q.goal.crop)}`;
+      }
       const bar = status === 'active'
-        ? `<div class="q-bar"><i style="width:${Math.round((progress / count) * 100)}%"></i><span>${progress}/${count}</span></div>` : '';
+        ? `<div class="q-bar"><i style="width:${Math.round((progress / count) * 100)}%"></i><span>${label}</span></div>` : '';
+      const bonus = status === 'active' && game.bonusLeft(g) !== null;
+      const timer = bonus ? `<div class="q-timer" data-timer="${g}">${ICONS.clock}<b></b><span>${q.bonus!.reward.gems ? ICONS.gem : ICONS.coin}</span></div>` : '';
       const st = nine ? game.questState('nine') : null;
       const limit = game.dailyLimit(g);
       const dots = st && status !== 'locked'
         ? `<div class="q-day" title="Bugünkü ricalar">${Array.from({ length: limit }, (_, i) => `<i class="${i < st.done ? 'on' : ''}"></i>`).join('')}</div>` : '';
       cards.push({
-        sig: `${g}:${q.id}:${status}:${progress}:${deliver}:${early}:${st?.done ?? ''}`,
+        sig: `${g}:${q.id}:${status}:${label}:${deliver}:${early}:${st?.done ?? ''}:${bonus}`,
         html: `<div class="quest-card ${cls} ${nine ? '' : 'mini'}" data-giver="${g}"><div class="q-face">${face}</div>
-          <div class="q-body"><div class="q-title">${title}</div>${bar}${dots}</div>${extra}</div>`,
+          <div class="q-body"><div class="q-title">${title}</div>${bar}${timer}${dots}</div>${extra}</div>`,
       });
     }
     // Ekran kalabalık olmasın: telefonda en fazla 3, geniş ekranda 4 kart.
@@ -174,6 +192,24 @@ export class Hud {
       const el = this.el.quest.querySelector<HTMLElement>(`[data-giver="${c.sig.split(':')[0]}"]`);
       if (el) this.bump(el);
     });
+  }
+
+  /** Süreli bonus sayaçları ve paneldeki geri sayımlar (kart yeniden çizilmeden). */
+  private updateTimers(): void {
+    this.el.quest.querySelectorAll<HTMLElement>('[data-timer]').forEach((el) => {
+      const left = this.game.bonusLeft(el.dataset.timer!);
+      const b = el.querySelector('b')!;
+      const txt = left === null ? '' : formatDuration(left);
+      if (b.textContent !== txt) b.textContent = txt;
+      el.classList.toggle('hurry', left !== null && left < 60);
+    });
+    if (this.boardRender) {
+      const t = now();
+      this.el.modal.querySelectorAll<HTMLElement>('[data-at]').forEach((el) => {
+        const txt = formatDuration(Math.max(0, (+el.dataset.at! - t) / 1000));
+        if (el.textContent !== txt) el.textContent = txt;
+      });
+    }
   }
 
   /** Ekranı kısa süre karartıp ortada bir iş yapar (sahne geçişi). */
@@ -414,8 +450,99 @@ export class Hud {
     this.onShopChange?.();
   }
 
+  private boardSignature(): string {
+    const game = this.game;
+    const b = game.board();
+    return `${b.done}:${b.chest}:` + b.slots.map((sl, i) => (sl.order ? `${b.seq}-${i}-${sl.order.customer}-${Object.entries(sl.order.items).join('.')}-${game.orderLines(sl.order).map((l) => Math.min(l.have, l.need)).join('.')}` : 'x')).join('|');
+  }
+
+  /**
+   * Sipariş panosu: üç kart (hızlı / büyük / karışık), her birinde müşteri, istenenler (elde / istenen),
+   * ödül, "Teslim et" ve "Değiştir". Altta günlük sandık hedefi.
+   */
+  openBoard(onDeliver: (slot: number) => void, onDiscard: (slot: number) => void): void {
+    this.shopOpen = true;
+    const game = this.game;
+    let confirm = -1;
+    let confirmTimer = 0;
+    const render = () => {
+      const b = game.board();
+      this.boardSig = this.boardSignature();
+      const cards = b.slots.map((sl, i) => {
+        const o = sl.order;
+        if (!o) {
+          return `<div class="ord empty"><div class="ord-wait"><span class="ow-ic">${ICONS.clock}</span><span>Yeni sipariş geliyor</span><b data-at="${sl.readyAt}">${formatDuration(Math.max(0, (sl.readyAt - now()) / 1000))}</b></div></div>`;
+        }
+        const c = CUSTOMERS[o.customer] ?? CUSTOMERS[0];
+        const lines = game.orderLines(o);
+        const ok = lines.every((l) => l.have >= l.need);
+        const notes = ORDER_NOTES[o.until ? 'urgent' : o.kind];
+        const items = lines.map((l) => `<div class="oi ${l.have >= l.need ? 'ok' : ''}"><span class="oi-ic">${l.id === 'wood' ? ICONS.wood : cropIcon(l.id)}</span><span class="oi-n">${Math.min(l.have, l.need)}/${l.need}</span></div>`).join('');
+        const urgent = o.until ? `<span class="ord-urgent">${ICONS.clock}<b data-at="${o.until}">${formatDuration(Math.max(0, (o.until - now()) / 1000))}</b></span>` : '';
+        return `<div class="ord k-${o.kind} ${o.until ? 'urgent' : ''} ${ok ? 'ready' : ''}" data-slot="${i}">
+          <div class="ord-head"><span class="ord-kind">${o.until ? 'Acil' : KIND_INFO[o.kind].name}</span>${urgent}</div>
+          <div class="ord-who"><div class="ord-face">${critterPortrait(c.look, ok ? 'love' : 'happy')}</div><div class="ord-txt"><div class="ord-name">${c.name}</div><div class="ord-note">${notes[o.note] ?? ''}</div></div></div>
+          <div class="ord-items">${items}</div>
+          <div class="ord-reward">${ICONS.coin}<b>${o.coins}</b>${o.gems ? ` ${ICONS.gem}<b>${o.gems}</b>` : ''}<span>+${o.xp} XP</span></div>
+          <div class="ord-btns">
+            <button class="ord-swap ${confirm === i ? 'confirm' : ''}" data-swap="${i}" aria-label="Siparişi değiştir">${ICONS.swap}<span>${confirm === i ? 'Emin misin?' : ''}</span></button>
+            <button class="buy ${ok ? '' : 'cant'}" data-deliver="${i}">Teslim et</button>
+          </div>
+        </div>`;
+      }).join('');
+      const done = Math.min(b.done, DAILY_ORDER_GOAL);
+      const chest = chestReward(game.state.level);
+      const pips = Array.from({ length: DAILY_ORDER_GOAL }, (_, k) => `<i class="${k < done ? 'on' : ''}"></i>`).join('');
+      this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive board-panel">
+        <div class="panel-head"><span style="width:42px"></span><h2>Sipariş Panosu</h2><button class="close">✕</button></div>
+        <div class="ord-row">${cards}</div>
+        <div class="ord-daily ${b.chest ? 'got' : ''}">
+          <span class="od-chest">${ICONS.chest}</span>
+          <div class="od-body"><div class="od-title">${b.chest ? 'Bugünün sandığı alındı! Yarın yenisi' : `Bugün ${DAILY_ORDER_GOAL} sipariş: sandık hediye`}</div><div class="od-pips">${pips}</div></div>
+          <span class="od-reward">${b.chest ? '✓' : `${ICONS.coin}${chest.coins} ${ICONS.gem}${chest.gems}`}</span>
+        </div>
+      </div></div>`;
+      this.el.modal.querySelector('.close')!.addEventListener('click', () => this.closeShop());
+      this.el.modal.querySelector('.modal-back')!.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) this.closeShop();
+      });
+      this.el.modal.querySelectorAll<HTMLButtonElement>('[data-deliver]').forEach((btn) => btn.addEventListener('click', () => {
+        confirm = -1;
+        onDeliver(+btn.dataset.deliver!);
+        if (this.boardRender) render();
+      }));
+      this.el.modal.querySelectorAll<HTMLButtonElement>('[data-swap]').forEach((btn) => btn.addEventListener('click', () => {
+        const i = +btn.dataset.swap!;
+        clearTimeout(confirmTimer);
+        if (confirm !== i) {
+          // İlk dokunuş onay ister: yanlışlıkla sipariş kaybolmasın.
+          confirm = i;
+          confirmTimer = window.setTimeout(() => { confirm = -1; if (this.boardRender) render(); }, 2500);
+        } else {
+          confirm = -1;
+          onDiscard(i);
+        }
+        if (this.boardRender) render();
+      }));
+    };
+    this.boardRender = render;
+    render();
+    this.onShopChange?.();
+  }
+
+  /** Panodaki bir kartı zıplatır (teslimde). */
+  bumpOrder(slot: number): void {
+    const el = this.el.modal.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+    if (el) this.bump(el);
+  }
+
+  get boardOpen(): boolean {
+    return this.boardRender !== null;
+  }
+
   closeShop(): void {
     this.shopOpen = false;
+    this.boardRender = null;
     this.el.modal.innerHTML = '';
     this.onShopChange?.();
   }

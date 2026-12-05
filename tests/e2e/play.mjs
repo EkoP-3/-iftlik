@@ -290,6 +290,41 @@ async function run(name, viewport, isMobile) {
     await page.waitForFunction(() => window.__farm.where === 'out' && !window.__farm.switching, null, { timeout: 5000 });
   }
 
+  // Sipariş panosu: seviye 3'te açılır; teslim edilen siparişin yerine biraz sonra yenisi gelir.
+  {
+    const b = await f(() => window.__farm.board);
+    // Bot düz yürür: mantar evin batısından dolaşıp panonun önüne güneyden gel.
+    await walk(-4.0, 0.5);
+    await walk(0.8, 11.2);
+    await walk(b.x, b.z);
+    const tg = await f(() => window.__farm.target());
+    if (tg?.kind !== 'board') throw new Error(`pano hedeflenmedi: ${JSON.stringify(tg)}`);
+    await f(() => {
+      const g = window.__farm.game;
+      const o = g.board().slots[0].order;
+      for (const [id, n] of Object.entries(o.items)) {
+        if (id === 'wood') g.state.wood += n;
+        else g.state.basket[id] = (g.state.basket[id] ?? 0) + n;
+      }
+    });
+    await page.locator('[data-action="board"]').click();
+    await page.waitForFunction(() => window.__farm.boardOpen, null, { timeout: 5000 });
+    await page.waitForTimeout(400);
+    await shot('14b-board');
+    const before = (await state()).coins;
+    await page.locator('[data-deliver="0"]').click();
+    await page.waitForTimeout(900);
+    s = await state();
+    if (s.stats.orders !== 1 || s.board.slots[0].order || s.board.done !== 1 || !(s.coins > before)) {
+      throw new Error(`sipariş teslim edilemedi: ${JSON.stringify({ stats: s.stats, slot: s.board.slots[0], coins: s.coins })}`);
+    }
+    await shot('14c-board-delivered');
+    await page.locator('.modal-back .close').click();
+    await page.waitForTimeout(300);
+    if (await f(() => window.__farm.boardOpen)) throw new Error('pano kapanmadı');
+    await walk(0.8, 11.2);
+  }
+
   // Mantar evde sol üstteki görev kartları gizlenir, dışarıda geri gelir.
   {
     if (await f(() => window.__farm.questsHidden)) throw new Error('dışarıda görev kartları gizli olmamalı');

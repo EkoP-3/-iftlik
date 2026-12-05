@@ -1,7 +1,9 @@
+import { ORDER_KINDS, type OrderState } from '../data/orders';
+import type { QuestGen } from '../data/quests';
 import type { UpgradeId } from '../data/upgrades';
 import { PLOT_UNLOCK_COSTS } from '../data/upgrades';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const TREE_COUNT = 9;
 
 export interface PlotState {
@@ -34,14 +36,38 @@ export interface QuestState {
   /** Günlük sayımın günü (yerel tarih) ve o gün tamamlanan görev sayısı. */
   day: string;
   done: number;
-  /** Hikâye dışı görevin tarifi (şablon, adet, ürün). */
-  gen?: { tpl: number; count: number; item?: string };
+  /** Hikâye dışı görevin tarifi (şablon, adet, ürün, zincir adımı...). */
+  gen?: QuestGen;
   /** Misafirle tanışıldı mı (selam sözleri bir kez söylenir). */
   met?: boolean;
+  /** Görevin kabul edildiği an (süreli bonus için). */
+  acceptedAt?: number;
+  /** Görev süreli bonusun süresi içinde bitti mi? */
+  bonusOk?: boolean;
 }
 
 export const newQuestState = (base: Record<string, number> = {}): QuestState => ({
   index: 0, status: 'new', progress: 0, base: { ...base }, day: '', done: 0,
+});
+
+/** Sipariş panosundaki bir yuva: sipariş ya da boşsa yenisinin geleceği an. */
+export interface BoardSlot {
+  order: OrderState | null;
+  readyAt: number;
+}
+
+export interface BoardState {
+  slots: BoardSlot[];
+  /** Günlük sayım: gün, bugün tamamlanan sipariş, sandık alındı mı. */
+  day: string;
+  done: number;
+  chest: boolean;
+  /** Sipariş üretimi için sayaç (her siparişte bir artar). */
+  seq: number;
+}
+
+export const newBoard = (): BoardState => ({
+  slots: ORDER_KINDS.map(() => ({ order: null, readyAt: 0 })), day: '', done: 0, chest: false, seq: 1,
 });
 
 export interface CowState {
@@ -52,7 +78,7 @@ export interface CowState {
 }
 
 /** Yön okunun öğrettiği yerler; hepsi öğrenilince ok kaybolur. */
-export const PLACES = ['house', 'field', 'grove', 'market', 'shop', 'coop', 'dairy'] as const;
+export const PLACES = ['house', 'field', 'grove', 'market', 'shop', 'coop', 'dairy', 'board'] as const;
 export type Place = (typeof PLACES)[number];
 
 /** Tavuk kümesi. level 0 = henüz kurulmadı. */
@@ -85,8 +111,10 @@ export interface GameState {
   counters: Record<string, number>;
   coop: CoopState;
   dairy: { cows: CowState[] };
+  /** Pazarın yanındaki sipariş panosu. */
+  board: BoardState;
   upgrades: Record<UpgradeId, number>;
-  stats: { harvested: number; sold: number; earned: number; chopped: number; eggs: number; milk: number };
+  stats: { harvested: number; sold: number; earned: number; chopped: number; eggs: number; milk: number; orders: number };
   /** Oyuncunun en az bir kez kullandığı yerler. */
   learned: Place[];
   /** Eski rehber adımı (geriye uyum). */
@@ -111,8 +139,9 @@ export function createNewState(nowMs: number): GameState {
     counters: {},
     coop: { level: 0, startedAt: 0, waiting: 0 },
     dairy: { cows: [] },
+    board: newBoard(),
     upgrades: { speed: 0, basket: 0, growth: 0, yield: 0 },
-    stats: { harvested: 0, sold: 0, earned: 0, chopped: 0, eggs: 0, milk: 0 },
+    stats: { harvested: 0, sold: 0, earned: 0, chopped: 0, eggs: 0, milk: 0, orders: 0 },
     learned: [],
     tutorialStep: 0,
     createdAt: nowMs,

@@ -139,6 +139,24 @@ export const ICONS = {
   moon: svg(`
     <path d="M21 4.5A11.5 11.5 0 1027.5 20 9 9 0 0121 4.5z" fill="#ffe08a"/>
     <circle cx="13" cy="17" r="1.2" fill="#f0c860" stroke="none"/><circle cx="17" cy="23" r="1.6" fill="#f0c860" stroke="none"/>`),
+  board: svg(`
+    <path d="M6 28V9M26 28V9" stroke-width="2.4"/>
+    <path d="M3 9.5L16 4l13 5.5" fill="#ff6b6b" stroke-width="2.2"/>
+    <rect x="5" y="10" width="22" height="14" rx="3" fill="#f0c98e"/>
+    <path d="M8.5 12.5h6v8h-6z" fill="#fff3a8" stroke-width="1.5"/><path d="M17.5 12.5h6v8h-6z" fill="#ffd0e6" stroke-width="1.5"/>
+    <circle cx="11.5" cy="12.5" r="1.1" fill="#e8594f" stroke="none"/><circle cx="20.5" cy="12.5" r="1.1" fill="#e8594f" stroke="none"/>`),
+  clock: svg(`
+    <circle cx="16" cy="17" r="11" fill="#fff3e0"/>
+    <path d="M16 10v7l4.5 3" stroke-width="2.4"/>
+    <path d="M12 3.5h8M16 3.5V6" stroke-width="2.4"/>`),
+  swap: svg(`
+    <path d="M7 13a9 9 0 0116-4l2 2" stroke-width="2.6"/><path d="M25.5 5v6.5H19" stroke-width="2.6"/>
+    <path d="M25 19a9 9 0 01-16 4l-2-2" stroke-width="2.6"/><path d="M6.5 27v-6.5H13" stroke-width="2.6"/>`),
+  chest: svg(`
+    <path d="M4 14c0-5 5-8 12-8s12 3 12 8z" fill="#ffb35c"/>
+    <rect x="4" y="14" width="24" height="13" rx="2.5" fill="#d9874a"/>
+    <path d="M4 18h24M10 7.5V27M22 7.5V27" stroke-width="1.8"/>
+    <rect x="13.5" y="15" width="5" height="6" rx="1.5" fill="#ffd45c"/>`),
 } as const;
 
 export type IconName = keyof typeof ICONS;

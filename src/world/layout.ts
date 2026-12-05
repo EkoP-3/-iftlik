@@ -7,7 +7,7 @@ import { GUESTS } from '../data/guests';
  *   mandıra    kümes         (kuzey)
  *   koru   [mantar ev]    tarlalar
  *   (ağaç)     oyuncu       3x3
- *     dükkân          pazar  (güney)
+ *     dükkân     pano  pazar  (güney)
  */
 export const v = (x: number, z: number) => new THREE.Vector3(x, 0, z);
 
@@ -31,6 +31,10 @@ export const SHOP_POS = v(-6.6, 8.6);
 export const MARKET_FRONT = v(6.6, 10.6);
 export const SHOP_FRONT = v(-6.6, 10.6);
 
+/** Sipariş panosu: pazarın batısında, patikanın kenarında; önü güneye bakar. */
+export const BOARD_POS = v(3.0, 8.2);
+export const BOARD_FRONT = v(3.0, 10.1);
+
 /** Kesilebilir ağaçların yeri (batıdaki koru). */
 export const TREE_SPOTS: THREE.Vector3[] = [
   v(-7.4, -1.2), v(-10.4, -3.2), v(-8.2, -6.4), v(-12.2, -7.6), v(-13.6, -1.6),
@@ -53,6 +57,7 @@ export function isReserved(x: number, z: number, pad = 0): boolean {
   if (x > f.minX - pad && x < f.maxX + pad && z > f.minZ - pad && z < f.maxZ + pad) return true;
   if (Math.hypot(x - HOUSE_POS.x, z - HOUSE_POS.z) < HOUSE_RADIUS + 1.8 + pad) return true;
   for (const p of [MARKET_POS, SHOP_POS]) if (Math.hypot(x - p.x, z - p.z) < 2.6 + pad) return true;
+  if (Math.hypot(x - BOARD_POS.x, z - BOARD_POS.z) < 1.9 + pad) return true;
   for (const t of TREE_SPOTS) if (Math.hypot(x - t.x, z - t.z) < 1.6 + pad) return true;
   if (Math.hypot(x - BARN_POS.x, z - BARN_POS.z) < 3.2 + pad) return true;
   if (Math.hypot(x - DAIRY_FRONT.x, z - DAIRY_FRONT.z) < 1.4 + pad) return true;

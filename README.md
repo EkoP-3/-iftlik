@@ -28,21 +28,28 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?re
 
 ## Oyunda neler var
 - **Mantar ev:** başlangıçta karşında duran ev. Kapıya yaklaşınca "Gir" butonu çıkar; içeride küçük bir sera var.
-- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (16 görevlik hikâye, ardından giderek zorlaşan ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve Nine'ninkiler +1 kalp (dostluk) verir.
+- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (17 görevlik hikâye, ardından giderek zorlaşan ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve Nine'ninkiler +1 kalp (dostluk) verir.
   - **Günde 3 rica:** Nine günde en fazla 3 görev verir (hikâye dahil); sonra "yarın yine gel" der ve oyuncu özgürce çiftliğiyle uğraşır. Yeni gün yerel gece yarısında başlar. Test döneminde Nine'nin "dinleniyor" konuşmasında **"Yarına atla (test)"** seçeneği vardır.
   - **Teslim görevleri** ("Nine'ye 9 buğday getir") sepetteki ürünü sayar: pazarda satılan ürün görev çubuğundan düşer. Yeterince olunca Nine'ye konuşup verilir.
   - **Sayaç görevleri** (ek, kazan, kes, aç, güçlendir) bir önceki görevin bittiği andan itibaren sayılır. Görev verilmeden önce zaten yapılmışsa Nine ekstra bir cümleyle ("Sana ... diyecektim ama sen çoktan halletmişsin!") ödülü doğrudan verir.
   - Sol üstteki görev kartları (Nine + istekte bulunan misafirler, telefonda en fazla 3 kart) mantar evin içinde gizlenir.
+  - **Görev çeşitleri** (hepsi `src/data/quests.ts` içinde, Nine'nin ve misafirlerin rastgele ricalarında karışık gelir):
+    - **Seçmeli:** "6 havuç *ya da* 4 süt getir": hangisi sepette varsa o teslim edilir; kart en yakın seçeneği gösterir.
+    - **Süreli bonus:** kabul edildiği andan itibaren süre işler (kartta saat). Süre dolmadan bitirilirse "Tam zamanında!" ile ek ödül; dolarsa görev yine geçerlidir, yalnızca bonus kaçar. Hikâyede q3 (odun) böyledir.
+    - **Zincir:** "Kahvaltı Sofrası" gibi 3 adımlı ricalar; adımlar sırayla gelir, son adım 2 elmas verir.
+    - **Bilmece:** Nine ürünü söylemez, bilmeceyle anlatır ("Turuncu burunlu, yeşil saçlı; toprağın altında saklanır..."). Hikâyede q7 böyledir; yön oku tarlayı gösterir ama cevabı vermez.
+    - **İyilik / ziyaret:** "Pamuk Teyze'ye reçel götür": oyuncu hediyeyi götürür, karşıdaki karakter teşekkür eder; sonra ödül için görevi verene dönülür.
+    - **Pano:** "Panodan N sipariş tamamla" (hikâyede o1: ilk sipariş).
 - **Misafirler:** seviye 9'dan itibaren her 2 seviyede biri gelir; her biri günde 1 rica verir, ilk karşılaşmada kendini tanıtır.
 
   | Seviye | Misafir | Nerede | Ricaları |
   |---|---|---|---|
-  | 9 | Postacı Diken (kirpi) | evin batısı | yumurta, buğday |
-  | 11 | Pamuk Teyze (tavşan) | mantar evde, taburede | çilek / havuç, süt |
-  | 13 | Gezgin Vırak (kurbağa) | pazarın yanı | pazarda kazanç, mısır |
-  | 15 | Oduncu Fındık (ayı) | koru | ağaç kesme, odun |
-  | 17 | Bilge Baykuş | mantar evde, koltukta | ekim, güçlendirme |
-  | 19 | Mırnav (kedi) | kümesle mandıra arası | süt / yumurta, ekim |
+  | 9 | Postacı Diken (kirpi) | evin batısı | yumurta, buğday, mektup götürme, süreli yumurta |
+  | 11 | Pamuk Teyze (tavşan) | mantar evde, taburede | çilek / havuç, süt, örgü götürme, seçmeli |
+  | 13 | Gezgin Vırak (kurbağa) | pazarın yanı | pazarda kazanç, mısır, seçmeli, süreli kazanç |
+  | 15 | Oduncu Fındık (ayı) | koru | ağaç kesme, odun, süreli kesim |
+  | 17 | Bilge Baykuş | mantar evde, koltukta | ekim, güçlendirme, bilmece |
+  | 19 | Mırnav (kedi) | kümesle mandıra arası | süt / yumurta, ekim, seçmeli |
 
   Tanımlar `src/data/guests.ts` içinde; 3B figürler ve portreler aynı görünüş tanımından kodla çizilir.
 - **Ağaç kesme ve odun:** batıdaki koruda ağacın yanına gidince balta butonu çıkar; 3 vuruşta ağaç devrilir, 3 odun verir. Kütükten 60 saniyede yeni ağaç biter. Odun sağ üstte birikir; Nine'nin odun görevlerinde (eldeki odun da sayılır, teslimde düşer), yeni tarlaların çitinde ve kümesin kurulup geliştirilmesinde harcanır.
@@ -67,13 +74,25 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?re
   | 4 | Sütlaç | 360 | 7 |
   | 5 | Pamukçuk | 480 | 8 |
   | 6 | Kakao | 640 | 9 |
-- **Yön oku:** yeni oyuncunun karakterinin yanında, gidilecek yeri (mantar ev, tarla, koru, pazar, dükkân, kümes, mandıra) gösteren küçük altın bir ok döner. Bu yerlerin hepsi bir kez kullanılınca ok kaybolur (kümes ve mandıra, açıldıktan sonra listeye girer).
+- **Sipariş panosu:** pazarın batısında kırmızı çatılı pano; oyuncu seviye 3 olunca açılır. Panoda köylülerin (Fırıncı Lale, Değirmenci Kemal, Aşçı Pofuduk...) 3 siparişi asılı durur; teslim edilen her siparişin yerine biraz sonra yenisi gelir. Değerler `src/data/orders.ts` içinde.
+
+  | Yuva | Tür | İstek | Ödül |
+  |---|---|---|---|
+  | 1 | Hızlı | tek çeşit, az ürün ya da odun; bazen **Acil** (5 dk içinde teslim, ×1,5 altın; süre dolarsa müşteri gider) | ürün değeri ×1,3 |
+  | 2 | Büyük | sepetin yarısından fazlası, 1–2 çeşit | ×1,5, çoğunlukla 1 elmas |
+  | 3 | Karışık | 2–3 çeşit, varsa yumurta/süt | ×1,7, bazen 1 elmas |
+
+  - Gün ilerledikçe siparişler büyür ve yenilenme süresi uzar (ilk sipariş 15 sn'de, sonra +20 sn, en fazla 4 dk).
+  - Beğenilmeyen sipariş **iki dokunuşla değiştirilir** (30 sn sonra yenisi gelir).
+  - Günde **5 sipariş** tamamlanınca sandık açılır (seviyeyle büyüyen altın + 2 elmas + XP). Sayaç her gün sıfırlanır.
+  - Siparişlerin sepete girecek kısmı her zaman sepet kapasitesine sığar.
+- **Yön oku:** yeni oyuncunun karakterinin yanında, gidilecek yeri (mantar ev, tarla, koru, pazar, dükkân, kümes, mandıra, pano) gösteren küçük altın bir ok döner. Bu yerlerin hepsi bir kez kullanılınca ok kaybolur (kümes, mandıra ve pano, açıldıktan sonra listeye girer).
 - **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir.
 
 ## Yapı
 - `src/game/` — oyun kuralları (Three.js'ten bağımsız, test edilir)
 - `src/data/` — ekin, güçlendirme ve fiyat tabloları (denge ayarı buradan)
-- `src/world/` — 3D dünya: ada, harita (`layout.ts`), tarlalar, ağaçlar, mantar ev, iç mekân, Nane Nine, kümes, mandıra ve inekler (`dairy.ts`), misafir figürleri (`critter.ts`), karakter, kamera
+- `src/world/` — 3D dünya: ada, harita (`layout.ts`), tarlalar, ağaçlar, mantar ev, iç mekân, Nane Nine, kümes, mandıra ve inekler (`dairy.ts`), sipariş panosu (`board.ts`), misafir figürleri (`critter.ts`), karakter, kamera
 - `src/render/` — toon materyal, parçacıklar, yer tutucu model yardımcıları
-- `src/ui/` — arayüz, SVG ikonlar, diyalog, joystick, dükkân paneli
+- `src/ui/` — arayüz, SVG ikonlar, diyalog, joystick, dükkân ve pano panelleri
 - `PLAN.md` — yol haritası

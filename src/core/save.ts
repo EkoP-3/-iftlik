@@ -1,11 +1,14 @@
 import { COOP_MAX_LEVEL } from '../data/animals';
-import { createNewState, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState } from '../game/state';
+import { ORDER_KINDS } from '../data/orders';
+import { createNewState, newBoard, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState } from '../game/state';
 
 const KEY = 'ciftlik.save';
 /** Kümes görevlerinin hikâyedeki yeri (v2 → v3 geçişi). */
 const COOP_QUEST_INDEX = 8;
 /** Mandıra görevlerinin hikâyedeki yeri (v3 → v4 geçişi). */
 const DAIRY_QUEST_INDEX = 13;
+/** Sipariş panosu görevinin hikâyedeki yeri (v4 → v5 geçişi). */
+const BOARD_QUEST_INDEX = 10;
 
 /** Kayıt yükler; bozuk ya da eski kayıtlarda eksik alanları varsayılanlarla tamamlar. */
 export function loadState(nowMs: number, storage: Storage | undefined = safeStorage()): GameState {
@@ -83,9 +86,27 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
   if ((data.version ?? 1) < 3 && merged.quest.index >= COOP_QUEST_INDEX) merged.quest.index += 2;
   // v4: 11. görevden sonra iki mandıra görevi eklendi.
   if ((data.version ?? 1) < 4 && merged.quest.index >= DAIRY_QUEST_INDEX) merged.quest.index += 2;
+  // v5: kümes görevlerinden sonra sipariş panosu görevi eklendi.
+  if ((data.version ?? 1) < 5 && merged.quest.index >= BOARD_QUEST_INDEX) merged.quest.index += 1;
   merged.guests = Object.fromEntries(Object.entries(data.guests ?? {}).map(([k, q]) => [k, fixQuest(q)]));
   merged.counters = { ...(data.counters ?? {}) };
   merged.dairy = { cows: Array.isArray(data.dairy?.cows) ? data.dairy.cows.map((c) => ({ startedAt: +c.startedAt || 0, waiting: +c.waiting || 0 })) : [] };
+  const b = data.board;
+  merged.board = newBoard();
+  if (b && Array.isArray(b.slots)) {
+    merged.board = {
+      slots: ORDER_KINDS.map((kind, i) => {
+        const sl = b.slots[i];
+        const o = sl?.order;
+        const valid = o && o.kind === kind && o.items && typeof o.items === 'object';
+        return { order: valid ? o : null, readyAt: +(sl?.readyAt ?? 0) || 0 };
+      }),
+      day: typeof b.day === 'string' ? b.day : '',
+      done: +b.done || 0,
+      chest: !!b.chest,
+      seq: +b.seq || 1,
+    };
+  }
   merged.coop = { ...fresh.coop, ...(data.coop ?? {}) };
   for (const k of ['level', 'startedAt', 'waiting'] as const) {
     if (typeof merged.coop[k] !== 'number' || !Number.isFinite(merged.coop[k])) merged.coop[k] = 0;
@@ -105,6 +126,7 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
     if (merged.stats.chopped > 0) l.push('grove');
     if (merged.coop.level > 0) l.push('coop');
     if (merged.dairy.cows.length > 0) l.push('dairy');
+    if (merged.stats.orders > 0) l.push('board');
     merged.learned = l;
   }
   return merged;

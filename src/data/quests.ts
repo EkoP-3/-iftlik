@@ -27,14 +27,21 @@ export type Goal =
   | { type: 'chop'; count: number }
   | { type: 'unlock'; count: number }
   | { type: 'upgrade'; count: number }
-  /** Sepetten ürün teslim et (ekin, yumurta, süt). Konuşunca alınır. */
-  | { type: 'deliver'; count: number; crop: string }
+  /**
+   * Sepetten ürün teslim et (ekin, yumurta, süt). Konuşunca alınır.
+   * alt: seçmeli görev; ya count tane crop ya da alt.count tane alt.crop.
+   */
+  | { type: 'deliver'; count: number; crop: string; alt?: { crop: string; count: number } }
   /** Odun teslim et (konuşunca alınır). */
   | { type: 'deliverWood'; count: number }
   /** Kümesi kur (kümes seviyesi en az count). */
   | { type: 'build'; count: number }
   /** Mandırada en az count inek olsun. */
-  | { type: 'cows'; count: number };
+  | { type: 'cows'; count: number }
+  /** İyilik: hediyeyi başka birine (who) götür, sonra görev verene dön. */
+  | { type: 'visit'; count: 1; who: string; gift: string }
+  /** Sipariş panosundan count sipariş tamamla (sayaç). */
+  | { type: 'orders'; count: number };
 
 export const isDeliver = (g: Goal): g is Extract<Goal, { type: 'deliver' | 'deliverWood' }> =>
   g.type === 'deliver' || g.type === 'deliverWood';
@@ -59,10 +66,19 @@ export interface QuestDef {
   minLevel?: number;
   /** Kabul butonunun yazısı (varsayılan: "Hallederim!"). */
   accept?: string;
+  /** Bilmece: istenen ürünün adı söylenmez; text bilmecedir, hint ikinci ipucu. */
+  riddle?: { text: string; hint: string };
+  /** Süreli bonus: kabul edildikten sonra bu sürede bitirilirse ek ödül. */
+  bonus?: { seconds: number; reward: Reward };
+  /** Zincir görevin adımı (0'dan) ve toplam adım sayısı. */
+  chain?: { step: number; of: number; name: string };
+  /** İyilik görevi: hediye verilirken söylenenler (genelde alan kişi konuşur). */
+  handover?: Line[];
 }
 
 import { PRODUCTS } from './animals';
 import { CROP_BY_ID } from './crops';
+import { giverName } from './names';
 
 export const NPC_NAME = 'Nane Nine';
 /** Nine günde en fazla bu kadar görev verir; gerisi misafirlerden. */
@@ -75,6 +91,42 @@ export function itemLabel(id: string): string {
   return (CROP_BY_ID[id]?.name ?? PRODUCTS[id]?.name ?? id).toLocaleLowerCase('tr-TR');
 }
 export const PLAYER_NAME = 'Sen';
+
+/** Ürünün birim değeri (seçmeli görevlerde adetleri dengelemek için). */
+export function unitValue(id: string): number {
+  return CROP_BY_ID[id]?.sellPrice ?? PRODUCTS[id]?.sellPrice ?? 4;
+}
+
+/** Ödülü düz yazıyla söyler: "30 altın ve 1 elmas". */
+export function rewardWords(r: Reward): string {
+  const parts = [r.coins ? `${r.coins} altın` : '', r.gems ? `${r.gems} elmas` : '', r.wood ? `${r.wood} odun` : '', r.xp ? `${r.xp} XP` : ''].filter(Boolean);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} ve ${parts[parts.length - 1]}` : parts[0] ?? '';
+}
+
+/** Süreyi konuşma diliyle söyler: "6 dakika", "1,5 dakika", "45 saniye". */
+export function durationWords(sec: number): string {
+  if (sec < 90) return `${Math.round(sec)} saniye`;
+  const m = Math.round((sec / 60) * 2) / 2;
+  return `${String(m).replace('.', ',')} dakika`;
+}
+
+/** İki ödülü toplar (süreli bonus için). */
+export function addReward(a: Reward, b: Reward | undefined): Reward {
+  if (!b) return a;
+  const out: Reward = { ...a };
+  for (const k of ['coins', 'gems', 'xp', 'wood'] as const) if (b[k]) out[k] = (out[k] ?? 0) + b[k]!;
+  return out;
+}
+
+/** Bilmeceler: istenen ürünün adı söylenmez. */
+export const RIDDLES: Record<string, { text: string; hint: string }> = {
+  wheat: { text: 'Altın saçlı, ince belli; rüzgârda dalga dalga sallanır. Ekmeğin annesidir!', hint: 'Tarlaya ilk ektiğin tohumu hatırla.' },
+  carrot: { text: 'Turuncu burunlu, yeşil saçlı; toprağın altında saklanır. Tavşanlar ona bayılır!', hint: 'Gözlere iyi gelir derler.' },
+  corn: { text: 'Yeşil ceketli, sarı dişli, püsküllü saçlı. Ateşte pıt pıt patlar!', hint: 'Koçan koçan toplanır.' },
+  strawberry: { text: 'Kırmızı yanaklı, minik benekli; yeşil şapkasını hiç çıkarmaz.', hint: 'Pastaların en tatlı süsüdür.' },
+  egg: { text: 'Kapısı yok, penceresi yok; içinde sapsarı bir güneş saklı.', hint: 'Gıt gıdak diyenlerden gelir.' },
+  milk: { text: 'Bembeyazdır, şişede durur; möö diyenden gelir, kemiklere güç verir.', hint: 'Mandıraya bir uğra.' },
+};
 
 const VOWELS = 'aeıioöuüAEIİOÖUÜ';
 /** Türkçe yönelme eki: "Nane Nine" → "Nane Nine'ye", "Gezgin Vırak" → "Gezgin Vırak'a". */
@@ -115,10 +167,12 @@ export const STORY_QUESTS: QuestDef[] = [
   {
     id: 'q3', title: "Nine'ye 6 odun getir", goal: { type: 'deliverWood', count: 6 },
     reward: { coins: 25, xp: 6, gems: 1 },
+    bonus: { seconds: 240, reward: { coins: 15 } },
     intro: [
       { who: 'nine', mood: 'sad', text: 'Sobamız soğudu evladım. Bana 6 odun getirir misin?' },
       { who: 'nine', mood: 'neutral', text: 'Batıdaki koruya git. Dedenin baltasıyla her ağaçtan 3 odun çıkar.' },
       { who: 'nine', mood: 'wink', text: 'Merak etme, kestiğin ağacın yerine yenisi biter. Bu ada cömerttir.' },
+      { who: 'nine', mood: 'happy', text: 'Bir de: çay soğumadan dönersen sana fazladan harçlık var!' },
     ],
     outro: [
       { who: 'nine', mood: 'happy', text: 'Oh, sobaya attım bile, sıcacık oldu! Fazla odunun olursa yeni tarlaların çitine kullan.' },
@@ -160,14 +214,17 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'q7', title: "Nine'ye 6 havuç getir", goal: { type: 'deliver', count: 6, crop: 'carrot' }, minLevel: 2,
+    id: 'q7', title: 'Bilmece: 6 tane ne?', goal: { type: 'deliver', count: 6, crop: 'carrot' }, minLevel: 2,
     reward: { coins: 60, xp: 12 },
+    riddle: { text: 'Turuncu burunlu, yeşil saçlı; toprağın altında saklanır. Tavşanlar ona bayılır!', hint: 'Gözlere iyi gelir derler. Seviye 2\'de açılan tohuma bak.' },
     intro: [
-      { who: 'nine', mood: 'wink', text: 'Bana bak, havuç ekmeyi biliyor musun? Gözlere iyi gelir. Bak bana, gözlüğe rağmen her şeyi görüyorum!' },
-      { who: 'nine', mood: 'happy', text: 'Altı turuncu havuç getir, akşama çorba yapalım.' },
+      { who: 'nine', mood: 'wink', text: 'Akşama çorba yapacağım ama ne koyacağımı söylemeyeceğim. Bir bilmecem var!' },
+      { who: 'nine', mood: 'happy', text: 'Turuncu burunlu, yeşil saçlı; toprağın altında saklanır. Tavşanlar ona bayılır! Bundan bana 6 tane getir.' },
+      { who: 'nine', mood: 'neutral', text: 'İpucu: yeni seviyede açılan tohumlara bir bak.' },
     ],
+    accept: 'Buldum galiba!',
     outro: [
-      { who: 'nine', mood: 'love', text: 'Ne güzel havuçlar! Çorbanın en güzel yeri, seninle içmek olacak.' },
+      { who: 'nine', mood: 'love', text: 'Bildin! Tabii ki havuç! Çorbanın en güzel yeri, seninle içmek olacak.' },
     ],
   },
   {
@@ -204,6 +261,19 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
     outro: [
       { who: 'nine', mood: 'love', text: 'Ne taze yumurtalar! Kek fırında. Fazlası olursa pazarda da iyi para eder.' },
+    ],
+  },
+  {
+    id: 'o1', title: 'Panodan 1 sipariş tamamla', goal: { type: 'orders', count: 1 }, minLevel: 3,
+    reward: { coins: 50, xp: 12, gems: 1 },
+    intro: [
+      { who: 'nine', mood: 'surprised', text: 'Haber duydun mu? Köylüler pazarın yanındaki panoya sipariş asmaya başlamış!' },
+      { who: 'nine', mood: 'happy', text: 'Panoda üç kâğıt olur: hızlı, büyük ve karışık siparişler. Pazardan daha iyi para verirler.' },
+      { who: 'nine', mood: 'wink', text: 'Beğenmediğin siparişi değiştirebilirsin de. Hadi, bir tanesini yetiştir bakalım!' },
+    ],
+    accept: 'Panoya bakıyorum!',
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Köyde herkes "Nane Nine\'nin torunu ne becerikli!" diyor. Günde beş sipariş yetiştirirsen bir de sandık hediye ediyorlarmış!' },
     ],
   },
   {
@@ -290,6 +360,10 @@ export interface QuestCtx {
   upgradesLeft: number;
   /** Açılmamış tarla sayısı. */
   plotsLocked: number;
+  /** Görev verenler (Nine ve gelmiş misafirler): iyilik görevlerinin alıcıları. */
+  givers?: string[];
+  /** Sipariş panosu açık mı? */
+  board?: boolean;
 }
 
 /** Hikâye dışı (günlük) bir görevin kaydedilen tarifi. */
@@ -297,21 +371,121 @@ export interface QuestGen {
   tpl: number;
   count: number;
   item?: string;
+  /** Seçmeli görevin ikinci seçeneği. */
+  alt?: { item: string; count: number };
+  /** Zincir görevin adımı. */
+  step?: number;
+  /** İyilik görevinin alıcısı. */
+  who?: string;
 }
 
 export interface QuestTemplate {
   feasible(ctx: QuestCtx): boolean;
-  /** n: kaçıncı kez (zorluk), r: rastgele 0..1 */
-  pick(n: number, ctx: QuestCtx, r: () => number): { count: number; item?: string };
-  make(count: number, item: string | undefined): Omit<QuestDef, 'id'>;
+  /** n: kaçıncı kez (zorluk), r: rastgele 0..1, step: zincir adımı */
+  pick(n: number, ctx: QuestCtx, r: () => number, step?: number): Omit<QuestGen, 'tpl' | 'step'>;
+  make(count: number, item: string | undefined, g?: QuestGen): Omit<QuestDef, 'id'>;
+  /** Zincir görev: art arda verilen adım sayısı. */
+  steps?: number;
+  /** Adet zorlukla büyümez (ör. iyilik görevi). */
+  fixed?: boolean;
 }
 
 /** Sepete sığacak teslim adedi. */
 export const fitBasket = (want: number, ctx: QuestCtx) => Math.max(2, Math.min(want, ctx.basketCap));
-const choose = <T,>(arr: T[], r: () => number): T => arr[Math.floor(r() * arr.length) % arr.length];
-const animalItems = (ctx: QuestCtx) => [...(ctx.coop > 0 ? ['egg'] : []), ...(ctx.cows > 0 ? ['milk'] : [])];
+export const choose = <T,>(arr: T[], r: () => number): T => arr[Math.floor(r() * arr.length) % arr.length];
+export const animalItems = (ctx: QuestCtx) => [...(ctx.coop > 0 ? ['egg'] : []), ...(ctx.cows > 0 ? ['milk'] : [])];
+/** Teslim edilebilecek her şey: ekinler + hayvan ürünleri. */
+export const itemPool = (ctx: QuestCtx) => [...ctx.crops, ...animalItems(ctx)];
+/** Tercih sırasına göre ekilebilen ilk ekin. */
+export const prefer = (ctx: QuestCtx, pref: string[]) => pref.find((c) => ctx.crops.includes(c)) ?? 'wheat';
 
-/** Hikâye bittikten sonra Nine'nin her gün verdiği (günde 3) ricalar. */
+// --- Şablon kalıpları: Nine ve misafirler aynı kalıpları kendi sözleriyle kullanır ---
+
+/** Seçmeli görev: iki üründen biri (adetler değerce dengelenir). */
+export function choiceTemplate(say: {
+  title?: (a: string, b: string) => string;
+  intro: (a: string, b: string) => Line[];
+  outro: Line[];
+  reward?: (count: number) => Reward;
+  pool?: (ctx: QuestCtx) => string[];
+}): QuestTemplate {
+  const pool = say.pool ?? itemPool;
+  return {
+    feasible: (ctx) => pool(ctx).length >= 2,
+    pick: (n, ctx, r) => {
+      const p = pool(ctx);
+      const a = choose(p, r);
+      const b = choose(p.filter((x) => x !== a), r);
+      const count = fitBasket(4 + n, ctx);
+      return { item: a, count, alt: { item: b, count: fitBasket(Math.max(2, Math.round((count * unitValue(a)) / unitValue(b))), ctx) } };
+    },
+    make: (count, item = 'wheat', g) => {
+      const alt = g?.alt ?? { item: item === 'carrot' ? 'wheat' : 'carrot', count: Math.max(2, count - 2) };
+      const a = `${count} ${itemLabel(item)}`, b = `${alt.count} ${itemLabel(alt.item)}`;
+      return {
+        title: say.title?.(a, b) ?? `${a} ya da ${b} getir`,
+        goal: { type: 'deliver', count, crop: item, alt: { crop: alt.item, count: alt.count } },
+        reward: say.reward?.(count) ?? { coins: 45 + count * 9, xp: 9 + count },
+        intro: say.intro(a, b),
+        outro: say.outro,
+        accept: 'Seçimi bana bırak!',
+      };
+    },
+  };
+}
+
+/** Bilmece görevi: ürünün adı söylenmez. */
+export function riddleTemplate(who: string, say: { intro: string; outro: (item: string) => string }, reward = (count: number): Reward => ({ coins: 50 + count * 10, xp: 10 + count, gems: 1 })): QuestTemplate {
+  return {
+    feasible: () => true,
+    pick: (n, ctx, r) => ({ item: choose(itemPool(ctx).filter((id) => RIDDLES[id]), r), count: fitBasket(3 + n, ctx) }),
+    make: (count, item = 'wheat') => {
+      const rd = RIDDLES[item] ?? RIDDLES.wheat;
+      return {
+        title: `Bilmece: ${count} tane ne?`,
+        goal: { type: 'deliver', count, crop: item },
+        riddle: rd,
+        reward: reward(count),
+        intro: [{ who, mood: 'wink', text: say.intro }, { who, mood: 'happy', text: `${rd.text} Bundan bana ${count} tane getir!` }],
+        outro: [{ who, mood: 'love', text: say.outro(itemLabel(item)) }],
+        accept: 'Bildim galiba!',
+      };
+    },
+  };
+}
+
+/** İyilik görevi: bir hediyeyi başka birine götür. */
+export function visitTemplate(from: string, say: {
+  gifts: string[];
+  targets?: (ctx: QuestCtx) => string[];
+  title: (to: string, gift: string) => string;
+  intro: (to: string, gift: string) => Line[];
+  handover: (to: string, gift: string) => Line[];
+  outro: Line[];
+  reward: Reward;
+}): QuestTemplate {
+  const targets = say.targets ?? ((ctx: QuestCtx) => (ctx.givers ?? []).filter((g) => g !== from));
+  return {
+    fixed: true,
+    feasible: (ctx) => targets(ctx).length > 0,
+    pick: (_n, ctx, r) => ({ count: 1, who: choose(targets(ctx), r), item: choose(say.gifts, r) }),
+    make: (_count, gift = say.gifts[0], g) => {
+      const who = g?.who ?? (from === 'nine' ? 'diken' : 'nine');
+      const to = giverName(who);
+      return {
+        title: say.title(to, gift),
+        goal: { type: 'visit', count: 1, who, gift },
+        reward: say.reward,
+        intro: say.intro(to, gift),
+        handover: say.handover(who, gift),
+        outro: say.outro,
+        accept: 'Hemen götürürüm!',
+      };
+    },
+  };
+}
+
+/** Hikâye bittikten sonra Nine'nin her gün verdiği (günde 3) ricalar. Yeni şablonlar sona eklenir (kayıttaki sıra bozulmasın). */
 export const NINE_TEMPLATES: QuestTemplate[] = [
   {
     feasible: () => true,
@@ -366,6 +540,106 @@ export const NINE_TEMPLATES: QuestTemplate[] = [
       outro: [{ who: 'nine', mood: 'love', text: 'Tarlalar yemyeşil! Deden görse ağlardı sevinçten.' }],
     }),
   },
+  // 5: seçmeli
+  choiceTemplate({
+    intro: (a, b) => [
+      { who: 'nine', mood: 'neutral', text: `Bu akşam ne pişireceğime karar veremedim! ${a} getirirsen börek, ${b} getirirsen tatlı yaparım.` },
+      { who: 'nine', mood: 'wink', text: 'Hangisi kolayına gelirse, seçim senin!' },
+    ],
+    outro: [{ who: 'nine', mood: 'love', text: 'Güzel seçim! Sofrayı kurunca ilk tabak senin.' }],
+  }),
+  // 6: bilmece
+  riddleTemplate('nine', {
+    intro: 'Bir bilmecem var evladım! Bilirsen ödül benden.',
+    outro: (item) => `Bildin! Tabii ki ${item}! Akıllı torunum benim.`,
+  }),
+  // 7: süreli bonus
+  {
+    feasible: () => true,
+    pick: (n, ctx, r) => ({ item: choose(ctx.crops, r), count: fitBasket(3 + n, ctx) }),
+    make: (count, item = 'wheat') => ({
+      title: `Acele! ${count} ${itemLabel(item)} getir`,
+      goal: { type: 'deliver', count, crop: item },
+      reward: { coins: 35 + count * 8, xp: 8 + count },
+      bonus: { seconds: 360 + count * 20, reward: { coins: 20 + count * 3, gems: 1 } },
+      intro: [
+        { who: 'nine', mood: 'surprised', text: `Eyvah, fırını yaktım ama ${itemLabel(item)} bitmiş! Bana ${count} tane getirir misin?` },
+        { who: 'nine', mood: 'wink', text: 'Fırın soğumadan yetiştirirsen bir de sürprizim var!' },
+      ],
+      outro: [{ who: 'nine', mood: 'happy', text: 'Fırının kokusu bütün adaya yayıldı! Ellerine sağlık.' }],
+    }),
+  },
+  // 8: zincir (3 adım)
+  {
+    steps: 3,
+    feasible: () => true,
+    pick: (n, ctx, _r, step = 0) => {
+      const animal = animalItems(ctx);
+      const items = [
+        'wheat',
+        animal.includes('egg') ? 'egg' : prefer(ctx, ['carrot', 'wheat']),
+        animal.includes('milk') ? 'milk' : prefer(ctx, ['strawberry', 'corn', 'carrot']),
+      ];
+      return { item: items[step] ?? 'wheat', count: fitBasket(3 + Math.ceil(n / 2) + step, ctx) };
+    },
+    make: (count, item = 'wheat', g) => {
+      const step = g?.step ?? 0;
+      const what = `${count} ${itemLabel(item)}`;
+      const intro: Line[][] = [
+        [
+          { who: 'nine', mood: 'happy', text: 'Aklıma bir şey geldi: bütün adayı kahvaltıya çağıralım! Sofrayı üç adımda hazırlarız.' },
+          { who: 'nine', mood: 'wink', text: `İlk adım ekmek: bana ${what} getir.` },
+        ],
+        [{ who: 'nine', mood: 'happy', text: `Ekmek fırında! İkinci adım: sofraya renk katalım, bana ${what} getir.` }],
+        [{ who: 'nine', mood: 'surprised', text: `Son adım! ${what} getirirsen kahvaltı sofrası tamam.` }],
+      ];
+      const outro: Line[][] = [
+        [{ who: 'nine', mood: 'happy', text: 'Hamur mayalanıyor. Bir adım tamam, sıradakine hazır ol!' }],
+        [{ who: 'nine', mood: 'wink', text: 'Az kaldı! Bir adım daha.' }],
+        [
+          { who: 'nine', mood: 'love', text: 'Sofra kuruldu! Bütün ada burada, hepsi senin sayende evladım.' },
+          { who: 'nine', mood: 'happy', text: 'Bu da zincirin büyük ödülü, hak ettin!' },
+        ],
+      ];
+      return {
+        title: `Kahvaltı Sofrası ${step + 1}/3: ${what}`,
+        goal: { type: 'deliver', count, crop: item },
+        chain: { step, of: 3, name: 'Kahvaltı Sofrası' },
+        reward: step === 2 ? { coins: 90 + count * 12, xp: 18 + count, gems: 2 } : { coins: 30 + count * 8, xp: 8 + count },
+        intro: intro[step] ?? intro[0],
+        outro: outro[step] ?? outro[0],
+        accept: step === 0 ? 'Harika fikir!' : 'Devam!',
+      };
+    },
+  },
+  // 9: iyilik
+  visitTemplate('nine', {
+    gifts: ['kurabiye', 'reçel', 'örgü patik'],
+    targets: (ctx) => (ctx.givers ?? []).filter((g) => g !== 'nine'),
+    title: (to, gift) => `${dative(to)} ${gift} götür`,
+    intro: (to, gift) => [
+      { who: 'nine', mood: 'happy', text: `${to} adaya alıştı mı acaba? Ona bir ${gift} hazırladım.` },
+      { who: 'nine', mood: 'wink', text: `Götürür müsün evladım? Komşuluk böyle olur.` },
+    ],
+    handover: (to, gift) => [
+      { who: to, mood: 'surprised', text: `Nane Nine'den ${gift} mi? Ooo, hiç beklemiyordum!` },
+      { who: to, mood: 'love', text: 'Ona çok teşekkür ettiğimi söyle, olur mu?' },
+    ],
+    outro: [{ who: 'nine', mood: 'love', text: 'Sevindi mi? Ne güzel. İyilik yap, denize at; balık bilmezse Halik bilir.' }],
+    reward: { coins: 45, xp: 12, gems: 1 },
+  }),
+  // 10: sipariş panosu
+  {
+    feasible: (ctx) => !!ctx.board,
+    pick: (n) => ({ count: 2 + Math.min(Math.floor(n / 2), 3) }),
+    make: (count) => ({
+      title: `Panodan ${count} sipariş tamamla`,
+      goal: { type: 'orders', count },
+      reward: { coins: 40 + count * 20, xp: 10 + count * 3 },
+      intro: [{ who: 'nine', mood: 'happy', text: `Köylüler panoya yine sipariş asmış. ${count} tanesini yetiştirir misin? Herkes senden bahsediyor!` }],
+      outro: [{ who: 'nine', mood: 'love', text: 'Köyde herkes senin ürünlerini konuşuyor. Göğsüm kabardı!' }],
+    }),
+  },
 ];
 
 /** Sıradaki görevi döndürür: önce hikâye, sonra kaydedilmiş günlük görev tarifi. */
@@ -373,7 +647,7 @@ export function questAt(index: number, gen: QuestGen | undefined, templates: Que
   if (prefix === 'r' && index < STORY_QUESTS.length) return STORY_QUESTS[index];
   const g = gen ?? { tpl: 0, count: 3, item: 'wheat' };
   const t = templates[g.tpl % templates.length];
-  return { id: `${prefix}${index}`, ...t.make(g.count, g.item) };
+  return { id: `${prefix}${index}`, ...t.make(g.count, g.item, g) };
 }
 
 /** Yapılabilir şablonlardan birini seçip görev tarifi üretir (aynı şablon art arda gelmesin). */
@@ -382,5 +656,15 @@ export function genQuest(templates: QuestTemplate[], n: number, ctx: QuestCtx, r
   if (ok.length > 1) ok = ok.filter((i) => i !== avoid);
   if (!ok.length) ok = [0];
   const tpl = ok[Math.floor(r() * ok.length) % ok.length];
-  return { tpl, ...templates[tpl].pick(n, ctx, r) };
+  const t = templates[tpl];
+  return { tpl, ...(t.steps ? { step: 0 } : {}), ...t.pick(n, ctx, r, 0) };
+}
+
+/** Zincir görevin bir sonraki adımı (zincir bittiyse null). */
+export function nextInChain(templates: QuestTemplate[], prev: QuestGen | undefined, n: number, ctx: QuestCtx, r: () => number): QuestGen | null {
+  if (!prev) return null;
+  const t = templates[prev.tpl % templates.length];
+  const step = (prev.step ?? 0) + 1;
+  if (!t?.steps || step >= t.steps) return null;
+  return { tpl: prev.tpl, step, ...t.pick(n, ctx, r, step) };
 }

@@ -32,7 +32,7 @@ function signTexture(text: string, bg: string, fg: string): THREE.CanvasTexture 
   return t;
 }
 
-function sign(text: string, bg: string, fg = '#ffffff'): THREE.Mesh {
+export function sign(text: string, bg: string, fg = '#ffffff'): THREE.Mesh {
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(2.2, 0.69),
     new THREE.MeshBasicMaterial({ map: signTexture(text, bg, fg), transparent: true }),
