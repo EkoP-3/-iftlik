@@ -178,6 +178,8 @@ html, body {
 
 /* Sol üst sütun: seviye + görev kartı */
 .left-col { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.quest-list { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; transition: opacity 0.25s ease, transform 0.25s ease; }
+.quest-list.hidden { opacity: 0; transform: translateX(-24px); pointer-events: none; }
 .quest-card {
   position: relative; display: flex; align-items: center; gap: 6px; max-width: min(56vw, 230px);
   background: var(--cream); border: 3px solid #fff; border-radius: 16px; padding: 4px 10px 4px 4px; box-shadow: var(--shadow);
@@ -194,6 +196,15 @@ html, body {
 .q-badge.gift { background: #fff; padding: 2px; }
 .quest-card.ready { background: linear-gradient(#fff6c4, #ffe9a0); }
 .quest-card.wait { opacity: 0.85; }
+.quest-card.mini { max-width: min(52vw, 210px); padding: 3px 9px 3px 3px; border-width: 2.5px; }
+.quest-card.mini .q-face { width: 30px; height: 30px; }
+.quest-card.mini .q-title { font-size: 12px; }
+.quest-card.mini .q-bar { width: 104px; height: 12px; }
+.quest-card.mini .q-bar span { font-size: 10px; line-height: 12px; }
+.q-day { display: flex; gap: 3px; margin-top: 3px; }
+.q-day i { width: 9px; height: 9px; border-radius: 50%; background: #f0e2cf; border: 1.5px solid #d9c3a5; }
+.q-day i.on { background: var(--pink, #ff8fa3); border-color: #fff; box-shadow: 0 0 0 1px #e0738a; }
+.q-badge.moon { background: #4a4a8a; padding: 2px; }
 
 /* Sahne geçişi */
 .fade { position: absolute; inset: 0; background: #3b2a20; opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }

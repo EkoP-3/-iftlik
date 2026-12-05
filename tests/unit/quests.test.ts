@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { loadState } from '../../src/core/save';
 import { now, skipTime } from '../../src/core/time';
-import { questAt, STORY_QUESTS } from '../../src/data/quests';
+import { genQuest, NINE_DAILY, NINE_TEMPLATES, questAt, STORY_QUESTS, type QuestCtx } from '../../src/data/quests';
 import { Game } from '../../src/game/game';
 import { CHOP_HITS, TREE_RESPAWN_S, treePhase, WOOD_PER_TREE } from '../../src/game/rules';
-import { createNewState } from '../../src/game/state';
+import { createNewState, newQuestState } from '../../src/game/state';
 
 function chopDown(g: Game, i: number) {
   let r = g.chopHit(i);
@@ -54,23 +54,42 @@ describe('ağaç kesme', () => {
     expect(s.coins).toBe(77);
     expect(s.trees.length).toBe(9);
     expect(s.wood).toBe(0);
-    expect(s.quest).toEqual({ index: 0, status: 'new', progress: 0 });
+    expect(s.quest).toMatchObject({ index: 0, status: 'new', progress: 0, done: 0 });
   });
 });
 
+/** Nine'nin hikâyedeki n. görevinden başlayan oyun. */
+function atQuest(index: number) {
+  const s = createNewState(now());
+  s.quest = { ...newQuestState(), index };
+  return new Game(s);
+}
+
 describe('Nane Nine görevleri', () => {
-  it('kabul edilmeyen görev ilerlemez; kabul edince olaylardan sayılır', () => {
+  it('kabul edilen sayaç görevi olaylardan sayılır', () => {
     const g = new Game(createNewState(now()));
-    g.plant(0, 'wheat');
-    expect(g.questProgress()).toEqual({ progress: 0, count: 3 });
     expect(g.acceptQuest().ok).toBe(true);
+    g.plant(0, 'wheat');
     g.plant(1, 'wheat');
-    g.plant(2, 'wheat');
     expect(g.state.quest.status).toBe('active');
-    expect(g.questProgress().progress).toBe(2);
-    g.state.plots[3].unlocked = true;
-    g.plant(3, 'wheat');
+    expect(g.questProgress()).toEqual({ progress: 2, count: 3 });
+    g.plant(2, 'wheat');
     expect(g.state.quest.status).toBe('ready');
+  });
+
+  it('görev verilmeden önce yapılan iş erken bitirme sayılır, ödül doğrudan verilir', () => {
+    const g = new Game(createNewState(now()));
+    for (const i of [0, 1, 2]) g.plant(i, 'wheat');
+    expect(g.giverStatus()).toBe('new');
+    expect(g.doneEarly()).toBe(true);
+    const coins = g.state.coins;
+    const r = g.completeEarly();
+    expect(r.ok).toBe(true);
+    expect(g.state.coins).toBe(coins + STORY_QUESTS[0].reward.coins!);
+    expect(g.state.hearts).toBe(1);
+    expect(g.state.quest).toMatchObject({ index: 1, status: 'new', done: 1 });
+    // Sıradaki görevin sayaçları bu andan başlar: eski ekimler sayılmaz.
+    expect(g.completeEarly()).toEqual({ ok: false, reason: 'not_ready' });
   });
 
   it('ödül verir, kalp ekler ve sıradaki göreve geçer', () => {
@@ -82,14 +101,27 @@ describe('Nane Nine görevleri', () => {
     expect(r.ok).toBe(true);
     expect(g.state.coins).toBe(coins + STORY_QUESTS[0].reward.coins!);
     expect(g.state.hearts).toBe(1);
-    expect(g.state.quest).toEqual({ index: 1, status: 'new', progress: 0 });
+    expect(g.state.quest).toMatchObject({ index: 1, status: 'new', progress: 0 });
     expect(g.claimQuest()).toEqual({ ok: false, reason: 'not_ready' });
   });
 
+  it('teslim görevi sepettekini sayar: satılan ürün görevden düşer', () => {
+    const g = atQuest(1); // 9 buğday getir
+    const s = g.state;
+    g.acceptQuest();
+    s.basket.wheat = 9;
+    expect(g.questProgress()).toEqual({ progress: 9, count: 9 });
+    expect(g.deliverable()).toBe(true);
+    // Görev "hazır" sayılmaz: pazarda satılırsa ilerleme geri gider.
+    g.sellAll();
+    expect(s.quest.status).toBe('active');
+    expect(g.questProgress()).toEqual({ progress: 0, count: 9 });
+    expect(g.deliverable()).toBe(false);
+  });
+
   it('teslim görevi sepetten ürün alır', () => {
-    const s = createNewState(now());
-    s.quest = { index: 4, status: 'new', progress: 0 }; // 6 buğday getir
-    const g = new Game(s);
+    const g = atQuest(4); // 6 buğday getir
+    const s = g.state;
     g.acceptQuest();
     s.basket.wheat = 4;
     expect(g.deliverQuest()).toEqual({ ok: false, reason: 'not_enough' });
@@ -97,16 +129,15 @@ describe('Nane Nine görevleri', () => {
     s.basket.wheat = 7;
     expect(g.deliverQuest().ok).toBe(true);
     expect(s.basket.wheat).toBe(1);
-    const gems = s.gems;
+    const coins = s.coins;
     g.claimQuest();
-    expect(s.gems).toBe(gems + 2);
+    expect(s.coins).toBe(coins + STORY_QUESTS[4].reward.coins!);
   });
 
   it('odun görevi eldeki odunu sayar ve teslimde odunu alır', () => {
-    const s = createNewState(now());
-    s.wood = 4; // görevden önce kesilmiş odun da sayılır
-    s.quest = { index: 2, status: 'new', progress: 0 }; // 6 odun getir
-    const g = new Game(s);
+    const g = atQuest(2); // 6 odun getir
+    const s = g.state;
+    s.wood = 4;
     g.acceptQuest();
     expect(g.questProgress()).toEqual({ progress: 4, count: 6 });
     expect(g.deliverQuest()).toEqual({ ok: false, reason: 'not_enough' });
@@ -115,6 +146,31 @@ describe('Nane Nine görevleri', () => {
     expect(g.deliverQuest().ok).toBe(true);
     expect(s.wood).toBe(1);
     expect(s.quest.status).toBe('ready');
+  });
+
+  it('erken bitirilen teslim görevi ürünleri de alır', () => {
+    const g = atQuest(1);
+    g.state.basket.wheat = 10;
+    expect(g.doneEarly()).toBe(true);
+    expect(g.completeEarly().ok).toBe(true);
+    expect(g.state.basket.wheat).toBe(1);
+  });
+
+  it(`Nine günde ${NINE_DAILY} rica verir, ertesi gün yenileri gelir`, () => {
+    const g = atQuest(STORY_QUESTS.length);
+    g.state.level = 6;
+    for (let k = 0; k < NINE_DAILY; k++) {
+      expect(g.giverStatus()).toBe('new');
+      g.acceptQuest();
+      g.state.quest.status = 'ready';
+      expect(g.claimQuest().ok).toBe(true);
+    }
+    expect(g.giverStatus()).toBe('resting');
+    expect(g.acceptQuest()).toEqual({ ok: false, reason: 'locked' });
+    expect(g.needsVisit()).toBe(false);
+    skipTime(24 * 3600);
+    expect(g.giverStatus()).toBe('new');
+    expect(g.questState().done).toBe(0);
   });
 
   it('yön oku için öğrenilen yerler kaydedilir; eski kayıttan çıkarılır', () => {
@@ -134,20 +190,31 @@ describe('Nane Nine görevleri', () => {
   });
 
   it('seviye isteyen görev kilitli kalır', () => {
-    const s = createNewState(now());
-    s.quest = { index: 12, status: 'new', progress: 0 }; // mısır, seviye 4
-    const g = new Game(s);
+    const idx = STORY_QUESTS.findIndex((q) => q.id === 'q11'); // mısır, seviye 4
+    const g = atQuest(idx);
     expect(g.questLocked()).toBe(true);
+    expect(g.giverStatus()).toBe('locked');
     expect(g.acceptQuest()).toEqual({ ok: false, reason: 'locked' });
-    s.level = 4;
+    g.state.level = 4;
     expect(g.acceptQuest().ok).toBe(true);
   });
 
-  it('hikâyeden sonra görevler giderek zorlaşır', () => {
-    const a = questAt(STORY_QUESTS.length, 5);
-    const b = questAt(STORY_QUESTS.length + 4, 5);
-    expect(a.goal.type).toBe(b.goal.type);
-    expect(b.goal.count).toBeGreaterThan(a.goal.count);
-    expect((b.reward.coins ?? 0)).toBeGreaterThan(a.reward.coins ?? 0);
+  it('hikâyeden sonra görevler giderek zorlaşır ve kaydedilir', () => {
+    const ctx: QuestCtx = { level: 8, basketCap: 40, coop: 1, cows: 1, crops: ['wheat'], upgradesLeft: 3, plotsLocked: 0 };
+    const r = () => 0.3;
+    for (const [i, t] of NINE_TEMPLATES.entries()) {
+      const a = t.pick(1, ctx, r), b = t.pick(5, ctx, r);
+      expect(b.count, `şablon ${i}`).toBeGreaterThan(a.count);
+      expect(t.make(b.count, b.item).reward.coins!).toBeGreaterThan(t.make(a.count, a.item).reward.coins!);
+    }
+    const gen = genQuest(NINE_TEMPLATES, 2, ctx, r);
+    expect(questAt(STORY_QUESTS.length + 1, gen)).toEqual(questAt(STORY_QUESTS.length + 1, gen));
+    // Aynı şablon art arda gelmez
+    expect(genQuest(NINE_TEMPLATES, 2, ctx, r, gen.tpl).tpl).not.toBe(gen.tpl);
+
+    const g = atQuest(STORY_QUESTS.length);
+    const q = g.quest();
+    expect(g.state.quest.gen).toBeDefined();
+    expect(g.quest()).toEqual(q); // tarif saklandığı için görev değişmez
   });
 });

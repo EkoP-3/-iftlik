@@ -257,6 +257,63 @@ async function run(name, viewport, isMobile) {
     s = await state();
     if (s.coop.level !== 1 || s.basket.egg !== 2) throw new Error('kümes kaydı yüklenmedi');
   }
+
+  // Mandıra: seviye 5'te açılır; içeri girilir, inek başına ödenir, her inekten ayrı süt sağılır.
+  {
+    await page.waitForTimeout(400);
+    const d = await f(() => window.__farm.dairy);
+    await walk(d.x, d.z);
+    const tg = await f(() => window.__farm.target());
+    if (tg?.kind !== 'dairy') throw new Error(`mandıra hedeflenmedi: ${JSON.stringify(tg)}`);
+    if (await page.locator('[data-action="enter-dairy"]').count()) throw new Error('mandıra seviye 5 olmadan açılmamalı');
+    await f(() => { const s = window.__farm.game.state; s.level = 5; s.coins += 400; });
+    await page.locator('[data-action="enter-dairy"]').click();
+    await page.waitForFunction(() => window.__farm.where === 'dairy' && !window.__farm.switching, null, { timeout: 5000 });
+    await page.waitForTimeout(400);
+    await shot('13-dairy');
+    const cf = await f(() => window.__farm.cowFront);
+    await walk(cf[0].x, cf[0].z);
+    await page.locator('[data-action="buy-cow"]').click();
+    await page.waitForTimeout(900);
+    s = await state();
+    if (s.dairy.cows.length !== 1) throw new Error(`inek alınamadı: ${JSON.stringify(s.dairy)}`);
+    await f(() => window.__farm.skip(125));
+    await page.waitForTimeout(400);
+    await page.locator('[data-action="milk0"]').click();
+    await page.waitForTimeout(900);
+    await shot('14-milked');
+    s = await state();
+    if (s.basket.milk !== 2) throw new Error(`2 süt bekleniyordu: ${JSON.stringify(s.basket)}`);
+    const ex = await f(() => window.__farm.dairyExit);
+    await walk(ex.x, ex.z);
+    await act();
+    await page.waitForFunction(() => window.__farm.where === 'out' && !window.__farm.switching, null, { timeout: 5000 });
+  }
+
+  // Mantar evde sol üstteki görev kartları gizlenir, dışarıda geri gelir.
+  {
+    if (await f(() => window.__farm.questsHidden)) throw new Error('dışarıda görev kartları gizli olmamalı');
+    await enterHouse();
+    if (!(await f(() => window.__farm.questsHidden))) throw new Error('evde görev kartları gizlenmeli');
+    await exitHouse();
+    if (await f(() => window.__farm.questsHidden)) throw new Error('evden çıkınca görev kartları dönmeli');
+  }
+
+  // Misafir: seviye 9'da Postacı Diken gelir; tanışılır, ricası kabul edilir.
+  {
+    await f(() => { const g = window.__farm.game; g.state.level = 8; g.state.xp = 0; while (g.state.level < 9) g.addXp(5); });
+    await page.waitForTimeout(800);
+    if (!(await f(() => window.__farm.guests)).includes('diken')) throw new Error('Diken gelmedi');
+    const p = await f(() => window.__farm.guestPos('diken'));
+    await walk(p.x + 1.2, p.z + 1.2);
+    const tg = await f(() => window.__farm.target());
+    if (tg?.kind !== 'guest' || tg.id !== 'diken') throw new Error(`Diken hedeflenmedi: ${JSON.stringify(tg)}`);
+    await shot('15-guest');
+    await talkThrough();
+    s = await state();
+    if (!s.guests.diken?.met || s.guests.diken.status !== 'active') throw new Error(`Diken'in ricası alınmadı: ${JSON.stringify(s.guests.diken)}`);
+    await shot('16-guest-quest');
+  }
   const dbg = await page.textContent('.debug');
   console.log(`${name}: OK  coins=${s.coins} level=${s.level} xp=${s.xp}  [${(dbg ?? '').replace(/\n/g, ' ')}]`);
   await ctx.close();

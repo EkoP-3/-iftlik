@@ -50,4 +50,10 @@ export const sfx = {
   /** Tavuk gıdaklaması: iki kısa, kırık "gıt-gıdak". */
   cluck: () => { blip(880, 620, 0.07, 'square', 0.035); blip(1050, 700, 0.1, 'square', 0.035, 0.09); blip(760, 560, 0.08, 'square', 0.03, 0.22); },
   heart: () => { blip(700, 1100, 0.14, 'sine', 0.1); blip(900, 1400, 0.16, 'sine', 0.08, 0.1); },
+  /** İnek: alçak, yumuşak bir "möö". */
+  moo: () => { blip(150, 190, 0.22, 'sawtooth', 0.045); blip(190, 120, 0.45, 'sawtooth', 0.05, 0.2); blip(300, 240, 0.5, 'sine', 0.05, 0.2); },
+  /** Süt sağma: iki minik "fış". */
+  squirt: () => { blip(1400, 2200, 0.05, 'triangle', 0.04); blip(1300, 2000, 0.05, 'triangle', 0.035, 0.12); },
+  /** Misafir konuşması (Nine'den farklı tınıda). */
+  chirp: () => { const f = 760 + Math.random() * 260; blip(f, f * 1.15, 0.045, 'triangle', 0.04); },
 };

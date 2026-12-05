@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { GUESTS } from '../data/guests';
 
 /**
  * Ada haritası. Kamera güneyden kuzeye bakar (+z ekrana doğru, -z ekranın üstü).
  *
- *            ahır            (kuzey)
+ *   mandıra    kümes         (kuzey)
  *   koru   [mantar ev]    tarlalar
  *   (ağaç)     oyuncu       3x3
  *     dükkân          pazar  (güney)
@@ -42,7 +43,9 @@ export const COOP_POS = v(5.4, -14.4);
 export const COOP_FRONT = v(5.4, -11.9);
 export const YARD = { minX: 2.9, maxX: 8.6, minZ: -12.5, maxZ: -9.9 };
 
+/** Mandıra (kırmızı ahır): kapısı güneye bakar; içeri girilir. */
 export const BARN_POS = v(-4.6, -15.4);
+export const DAIRY_FRONT = v(-4.6, -12.0);
 
 /** Dekorun (çiçek, süs ağacı) giremeyeceği alanlar. */
 export function isReserved(x: number, z: number, pad = 0): boolean {
@@ -52,6 +55,8 @@ export function isReserved(x: number, z: number, pad = 0): boolean {
   for (const p of [MARKET_POS, SHOP_POS]) if (Math.hypot(x - p.x, z - p.z) < 2.6 + pad) return true;
   for (const t of TREE_SPOTS) if (Math.hypot(x - t.x, z - t.z) < 1.6 + pad) return true;
   if (Math.hypot(x - BARN_POS.x, z - BARN_POS.z) < 3.2 + pad) return true;
+  if (Math.hypot(x - DAIRY_FRONT.x, z - DAIRY_FRONT.z) < 1.4 + pad) return true;
+  for (const g of GUESTS) if (g.where === 'out' && Math.hypot(x - g.pos[0], z - g.pos[1]) < 1.0 + pad) return true;
   if (Math.hypot(x - COOP_POS.x, z - COOP_POS.z) < 2.8 + pad) return true;
   if (Math.hypot(x - COOP_FRONT.x, z - COOP_FRONT.z) < 1.4 + pad) return true;
   if (x > YARD.minX - 0.3 - pad && x < YARD.maxX + 0.9 + pad && z > YARD.minZ - 0.3 - pad && z < YARD.maxZ + 0.3 + pad) return true;
@@ -67,6 +72,7 @@ export function pathStones(): [number, number][] {
   for (let i = 0; i < 4; i++) pts.push([-1.6 - i * 1.25, 0.6 - i * 0.45]); // → koru
   for (let i = 0; i < 5; i++) pts.push([3.05 + Math.sin(i) * 0.1, -4.2 - i * 1.45]); // ev yanından kuzeye
   for (let i = 0; i < 2; i++) pts.push([3.9 + i * 1.0, -10.6 - i * 0.7]); // → kümes
+  for (let i = 0; i < 6; i++) pts.push([-2.75 - i * 0.36, -4.3 - i * 1.4]); // ev yanından → mandıra
   return pts;
 }
 

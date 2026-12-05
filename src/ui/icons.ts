@@ -115,6 +115,30 @@ export const ICONS = {
     <path d="M12.5 27v-5a3.5 3.5 0 017 0v5" fill="#a8703f"/>
     <circle cx="16" cy="14" r="2.6" fill="#fff3e0" stroke-width="1.6"/>
     <path d="M2 27h28" />`),
+  milk: svg(`
+    <path d="M12 3.5h8v3.2l3 4.3V27a2 2 0 01-2 2H11a2 2 0 01-2-2V11l3-4.3z" fill="#f4fbff"/>
+    <path d="M12 3.5h8v3.2h-8z" fill="#5aa8ff"/>
+    <path d="M9 15h14v7H9z" fill="#bfe3ff" stroke-width="1.6"/>
+    <path d="M13 17.5c1.2-1 2.6-1 3 .2.4-1.2 2-1.2 3 0" stroke-width="1.4"/>
+    <path d="M12.5 10.5v2.5" stroke="#fff" stroke-width="2"/>`),
+  cow: svg(`
+    <path d="M7 10.5c-2.5 0-4-1.5-4.5-3 2 .2 3.5-.4 5-1.2M25 10.5c2.5 0 4-1.5 4.5-3-2 .2-3.5-.4-5-1.2" fill="#fff"/>
+    <path d="M10 6.5c0-2 1-3 2-3M22 6.5c0-2-1-3-2-3" stroke="#e8c48a" stroke-width="2.4"/>
+    <path d="M16 5c6 0 9 3.5 9 8.5 0 3-1 5-2.5 6.2H9.5C8 18.5 7 16.5 7 13.5 7 8.5 10 5 16 5z" fill="#fff"/>
+    <path d="M18 5.4c2.5.6 4.6 2.6 4.6 5.1-1.8.4-3.6-.7-4.6-2.4z" fill="#5a4a6a" stroke="none"/>
+    <ellipse cx="16" cy="22" rx="8.5" ry="6.5" fill="#ffb3c7"/>
+    <ellipse cx="13" cy="22.5" rx="1.3" ry="1.8" fill="${O}" stroke="none"/><ellipse cx="19" cy="22.5" rx="1.3" ry="1.8" fill="${O}" stroke="none"/>
+    <circle cx="12" cy="12.5" r="1.4" fill="${O}" stroke="none"/><circle cx="20" cy="12.5" r="1.4" fill="${O}" stroke="none"/>`),
+  dairy: svg(`
+    <path d="M3 14L16 4l13 10" fill="#e8594f" stroke-width="2.4"/>
+    <path d="M6 13v14h20V13" fill="#ff8a7a"/>
+    <path d="M11 27v-8h10v8" fill="#fff1d6"/>
+    <path d="M11 19l10 8M21 19l-10 8" stroke="#e8594f" stroke-width="1.6"/>
+    <circle cx="16" cy="12.5" r="2.4" fill="#fff1d6" stroke-width="1.6"/>
+    <path d="M2 27h28" />`),
+  moon: svg(`
+    <path d="M21 4.5A11.5 11.5 0 1027.5 20 9 9 0 0121 4.5z" fill="#ffe08a"/>
+    <circle cx="13" cy="17" r="1.2" fill="#f0c860" stroke="none"/><circle cx="17" cy="23" r="1.6" fill="#f0c860" stroke="none"/>`),
 } as const;
 
 export type IconName = keyof typeof ICONS;

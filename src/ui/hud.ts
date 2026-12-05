@@ -1,8 +1,10 @@
 import { COOP_LEVELS, COOP_MAX_LEVEL } from '../data/animals';
+import { GUEST_BY_ID } from '../data/guests';
+import { dative } from '../data/quests';
 import { UPGRADES } from '../data/upgrades';
-import type { Game } from '../game/game';
+import type { Game, GiverId } from '../game/game';
 import { basketCapacity, basketCount, upgradeCost, xpToNext } from '../game/rules';
-import { ninePortrait } from './dialog';
+import { critterPortrait, ninePortrait } from './dialog';
 import { ICONS, type IconName } from './icons';
 
 const UP_ICONS: Record<string, IconName> = { speed: 'bolt', basket: 'basket', growth: 'sprout', yield: 'star' };
@@ -27,6 +29,7 @@ export class Hud {
   private actions: Action[] = [];
   private last = { coins: -1, gems: -1, basket: -1, level: -1, wood: -1 };
   private questSig = '';
+  private questsVisible = true;
   shopOpen = false;
   onShopChange: (() => void) | null = null;
 
@@ -39,7 +42,7 @@ export class Hud {
             <div class="level-badge" data-k="level">1</div>
             <div class="xp-bar"><div class="xp-fill" data-k="xpFill"></div><div class="xp-text" data-k="xpText"></div></div>
           </div>
-          <div class="quest-card" data-k="quest"></div>
+          <div class="quest-list" data-k="quest"></div>
         </div>
         <div class="pills">
           <div class="pill" data-k="coins"><span class="ic">${ICONS.coin}</span><span data-k="coinsV">0</span></div>
@@ -96,39 +99,81 @@ export class Hud {
     }
   }
 
-  /** Sol üstteki görev kartı: Nine'nin minik portresi, görev ve ilerleme çubuğu. */
+  /** Mantar evin içinde görev kartları gizlenir (Nine zaten karşında). */
+  setQuestsVisible(v: boolean): void {
+    if (v === this.questsVisible) return;
+    this.questsVisible = v;
+    this.el.quest.classList.toggle('hidden', !v);
+  }
+
+  /** Görev verenin kısa adı ve portresi. */
+  private giverFace(g: GiverId, mood: 'happy' | 'love'): { name: string; face: string } {
+    if (g === 'nine') return { name: 'Nane Nine', face: ninePortrait(mood) };
+    const d = GUEST_BY_ID[g];
+    return { name: d.name, face: critterPortrait(d.look, mood) };
+  }
+
+  /**
+   * Sol üstteki görev kartları: Nine her zaman, misafirler yalnızca bir şey isterken görünür.
+   * Nine'nin kartında bugünkü görev hakkı (3 nokta) gösterilir.
+   */
   private updateQuest(): void {
-    const g = this.game;
-    const st = g.state.quest;
-    const q = g.quest();
-    const { progress, count } = g.questProgress();
-    const locked = st.status === 'new' && g.questLocked();
-    const sig = `${q.id}|${st.status}|${progress}|${locked}`;
+    const game = this.game;
+    const cards: { sig: string; html: string }[] = [];
+    for (const g of game.givers()) {
+      const status = game.giverStatus(g);
+      const nine = g === 'nine';
+      if (!nine && (status === 'locked' || status === 'resting')) continue;
+      const q = game.quest(g);
+      const { progress, count } = game.questProgress(g);
+      const deliver = game.deliverable(g);
+      const early = status === 'new' && game.doneEarly(g);
+      const { name, face } = this.giverFace(g, status === 'ready' || deliver || early ? 'love' : 'happy');
+      let title: string, extra = '', cls = '';
+      if (status === 'resting') {
+        title = 'Bugünlük bu kadar! Yarın yine gel';
+        extra = `<b class="q-badge moon">${ICONS.moon}</b>`;
+        cls = 'wait';
+      } else if (status === 'locked') {
+        title = `Seviye ${q.minLevel} olunca Nine'ye uğra`;
+        cls = 'wait';
+      } else if (status === 'new') {
+        title = early ? `${name} seni bekliyor: sürpriz var!` : `${name} seni çağırıyor`;
+        extra = early ? `<b class="q-badge gift">${ICONS.gift}</b>` : '<b class="q-badge">!</b>';
+        cls = 'new';
+      } else if (status === 'ready' || deliver) {
+        title = deliver ? `Hazır! ${dative(name)} götür` : `Tamam! Ödül için ${dative(name)} dön`;
+        extra = `<b class="q-badge gift">${ICONS.gift}</b>`;
+        cls = 'ready';
+      } else {
+        title = q.title;
+      }
+      const bar = status === 'active'
+        ? `<div class="q-bar"><i style="width:${Math.round((progress / count) * 100)}%"></i><span>${progress}/${count}</span></div>` : '';
+      const st = nine ? game.questState('nine') : null;
+      const limit = game.dailyLimit(g);
+      const dots = st && status !== 'locked'
+        ? `<div class="q-day" title="Bugünkü ricalar">${Array.from({ length: limit }, (_, i) => `<i class="${i < st.done ? 'on' : ''}"></i>`).join('')}</div>` : '';
+      cards.push({
+        sig: `${g}:${q.id}:${status}:${progress}:${deliver}:${early}:${st?.done ?? ''}`,
+        html: `<div class="quest-card ${cls} ${nine ? '' : 'mini'}" data-giver="${g}"><div class="q-face">${face}</div>
+          <div class="q-body"><div class="q-title">${title}</div>${bar}${dots}</div>${extra}</div>`,
+      });
+    }
+    // Ekran kalabalık olmasın: telefonda en fazla 3, geniş ekranda 4 kart.
+    const shown = cards.slice(0, window.innerWidth < 600 ? 3 : 4);
+    const sig = shown.map((c) => c.sig).join('|');
     if (sig === this.questSig) return;
+    const prev = new Map(this.questSig.split('|').map((x) => [x.split(':')[0], x]));
     const first = this.questSig === '';
     this.questSig = sig;
-    const card = this.el.quest;
-    let title: string, extra = '', cls = '';
-    if (locked) {
-      title = `Seviye ${q.minLevel} olunca Nine'ye uğra`;
-      cls = 'wait';
-    } else if (st.status === 'new') {
-      title = 'Nane Nine seni çağırıyor';
-      extra = '<b class="q-badge">!</b>';
-      cls = 'new';
-    } else if (st.status === 'ready') {
-      title = 'Tamam! Ödül için Nine\'ye dön';
-      extra = `<b class="q-badge gift">${ICONS.gift}</b>`;
-      cls = 'ready';
-    } else {
-      title = q.title;
-    }
-    const bar = st.status === 'active'
-      ? `<div class="q-bar"><i style="width:${Math.round((progress / count) * 100)}%"></i><span>${progress}/${count}</span></div>` : '';
-    card.className = `quest-card ${cls}`;
-    card.innerHTML = `<div class="q-face">${ninePortrait(st.status === 'ready' ? 'love' : 'happy')}</div>
-      <div class="q-body"><div class="q-title">${title}</div>${bar}</div>${extra}`;
-    if (!first) this.bump(card);
+    this.el.quest.innerHTML = shown.map((c) => c.html).join('');
+    if (first) return;
+    shown.forEach((c) => {
+      if (prev.get(c.sig.split(':')[0]) === c.sig) return;
+      const el = this.el.quest.querySelector<HTMLElement>(`[data-giver="${c.sig.split(':')[0]}"]`);
+      if (el) this.bump(el);
+    });
   }
 
   /** Ekranı kısa süre karartıp ortada bir iş yapar (sahne geçişi). */

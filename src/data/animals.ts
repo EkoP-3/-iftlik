@@ -32,6 +32,34 @@ export const COOP_LEVELS: CoopLevelDef[] = [
 
 export const COOP_MAX_LEVEL = COOP_LEVELS.length;
 
+/** Mandıra: ahır, oyuncu bu seviyeye gelince açılır; içeri girilip inek alınır. */
+export const DAIRY_UNLOCK_LEVEL = 5;
+/** Her inek bu sürede bir kez sağılmaya hazır olur. */
+export const COW_CYCLE_S = 120;
+/** Bir sağımda çıkan süt. */
+export const MILK_PER_COW = 2;
+
+export interface CowDef {
+  name: string;
+  /** İnek başına ödenen altın. */
+  price: number;
+  /** Bu bölme için gereken oyuncu seviyesi. */
+  minLevel: number;
+  /** Görünüş: gövde ve benek rengi. */
+  body: number;
+  spots: number;
+}
+
+/** Mandıradaki 6 bölme; inekler sırayla alınır, her biri daha pahalı. */
+export const COWS: CowDef[] = [
+  { name: 'Papatya', price: 120, minLevel: 5, body: 0xffffff, spots: 0x3a2a20 },
+  { name: 'Benekli', price: 180, minLevel: 5, body: 0xffffff, spots: 0x8a5a36 },
+  { name: 'Karamel', price: 260, minLevel: 6, body: 0xe8b07a, spots: 0xffffff },
+  { name: 'Sütlaç', price: 360, minLevel: 7, body: 0xfff4e6, spots: 0xb98a5e },
+  { name: 'Pamukçuk', price: 480, minLevel: 8, body: 0xffffff, spots: 0x5a4a6a },
+  { name: 'Kakao', price: 640, minLevel: 9, body: 0xb07a4a, spots: 0xffe8d0 },
+];
+
 /** Hayvan ürünleri (sepete girer, pazarda satılır). */
 export interface ProductDef {
   id: string;
@@ -43,4 +71,5 @@ export interface ProductDef {
 
 export const PRODUCTS: Record<string, ProductDef> = {
   egg: { id: 'egg', name: 'Yumurta', sellPrice: 7, color: 0xfff1dc },
+  milk: { id: 'milk', name: 'Süt', sellPrice: 16, color: 0xf4fbff },
 };

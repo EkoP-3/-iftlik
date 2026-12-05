@@ -5,7 +5,7 @@ import { COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL } from '../../src/data/a
 import { STORY_QUESTS } from '../../src/data/quests';
 import { Game } from '../../src/game/game';
 import { basketCapacity, coopPhase } from '../../src/game/rules';
-import { createNewState } from '../../src/game/state';
+import { createNewState, newQuestState } from '../../src/game/state';
 
 function rich(level = 10) {
   const s = createNewState(now());
@@ -93,10 +93,10 @@ describe('tavuk kümesi', () => {
     expect(g.collectEggs()).toEqual({ ok: true, amount: COOP_LEVELS[4].eggs - 3, left: 0 });
   });
 
-  it('kümes görevleri: kur ve yumurta topla', () => {
+  it('kümes görevleri: kur ve yumurta getir', () => {
     const g = rich(COOP_UNLOCK_LEVEL);
     const ci = STORY_QUESTS.findIndex((q) => q.id === 'c1');
-    g.state.quest = { index: ci, status: 'new', progress: 0 };
+    g.state.quest = { ...newQuestState(), index: ci };
     expect(g.acceptQuest().ok).toBe(true);
     g.upgradeCoop();
     expect(g.state.quest.status).toBe('ready');
@@ -106,14 +106,16 @@ describe('tavuk kümesi', () => {
     skipTime(COOP_LEVELS[0].cycleSeconds + 1);
     g.collectEggs();
     expect(g.questProgress().progress).toBe(COOP_LEVELS[0].eggs);
+    expect(g.deliverable()).toBe(false);
   });
 
-  it('kümes zaten kuruluysa "kur" görevi hemen tamamlanır', () => {
+  it('kümes zaten kuruluysa "kur" görevi erken biter', () => {
     const g = rich(COOP_UNLOCK_LEVEL);
     g.upgradeCoop();
-    g.state.quest = { index: STORY_QUESTS.findIndex((q) => q.id === 'c1'), status: 'new', progress: 0 };
-    g.acceptQuest();
-    expect(g.state.quest.status).toBe('ready');
+    g.state.quest = { ...newQuestState(), index: STORY_QUESTS.findIndex((q) => q.id === 'c1') };
+    expect(g.doneEarly()).toBe(true);
+    expect(g.completeEarly().ok).toBe(true);
+    expect(g.quest().id).toBe('c2');
   });
 
   it('kümes kayıtta saklanır; v2 kayıtta görev sırası kaymaz', () => {

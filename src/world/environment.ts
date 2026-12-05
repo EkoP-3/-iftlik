@@ -85,14 +85,38 @@ function tree(r: () => number): THREE.BufferGeometry {
   return merge(parts);
 }
 
+/** Mandıra: kırmızı ahır, üçgen alınlık, iki kanatlı kapı, saman penceresi. Kapı +z (güney) yönünde. */
+const PRISM = new THREE.CylinderGeometry(1, 1, 1, 3);
 function barn(): THREE.BufferGeometry {
-  return merge([
-    part(G.rboxSoft, 0xe8594f, [0, 1.6, 0], [0, 0, 0], [4, 3.2, 4.4]),
-    part(G.cylinder, 0xfff1d6, [0, 3.25, 0], [Math.PI / 2, 0, 0], [2.05, 4.5, 1.2]),
-    part(G.rboxSoft, 0xfff1d6, [0, 1.2, 2.2], [0, 0, 0], [2, 2.4, 0.12]),
-    part(G.rbox, 0xe8594f, [0, 1.2, 2.25], [0, 0, Math.PI / 4], [0.18, 2.9, 0.08]),
-    part(G.rbox, 0xe8594f, [0, 1.2, 2.25], [0, 0, -Math.PI / 4], [0.18, 2.9, 0.08]),
-  ]);
+  const RED = 0xe8594f, RED_DARK = 0xb8433c, CREAM = 0xfff1d6, HAY = 0xf6d36b;
+  const p: THREE.BufferGeometry[] = [
+    // Duvarlar ve alınlık (üçgen prizma)
+    part(G.rboxSoft, RED, [0, 1.3, 0], [0, 0, 0], [4, 2.6, 4.4]),
+    part(PRISM, RED, [0, 3.25, 0], [-Math.PI / 2, 0, 0], [2.3, 4.36, 1.3]),
+    // Çatı: iki eğimli kiremit levha + mahya
+    part(G.rboxSoft, RED_DARK, [-1.12, 3.62, 0], [0, 0, 0.82], [3.25, 0.26, 4.9]),
+    part(G.rboxSoft, RED_DARK, [1.12, 3.62, 0], [0, 0, -0.82], [3.25, 0.26, 4.9]),
+    part(G.cylinder, CREAM, [0, 4.72, 0], [Math.PI / 2, 0, 0], [0.16, 4.95, 0.16]),
+    // Köşe pervazları ve alt kuşak
+    part(G.rbox, CREAM, [-1.78, 1.28, 2.2], [0, 0, 0], [0.16, 2.3, 0.1]),
+    part(G.rbox, CREAM, [1.78, 1.28, 2.2], [0, 0, 0], [0.16, 2.3, 0.1]),
+    part(G.rbox, CREAM, [0, 2.5, 2.2], [0, 0, 0], [3.7, 0.13, 0.1]),
+    // İki kanatlı kapı ve çaprazlar
+    part(G.rboxSoft, CREAM, [0, 1.05, 2.21], [0, 0, 0], [1.9, 2.1, 0.1]),
+    part(G.rbox, RED, [-0.47, 1.05, 2.27], [0, 0, Math.PI / 4.6], [0.13, 2.3, 0.05]),
+    part(G.rbox, RED, [-0.47, 1.05, 2.27], [0, 0, -Math.PI / 4.6], [0.13, 2.3, 0.05]),
+    part(G.rbox, RED, [0.47, 1.05, 2.27], [0, 0, Math.PI / 4.6], [0.13, 2.3, 0.05]),
+    part(G.rbox, RED, [0.47, 1.05, 2.27], [0, 0, -Math.PI / 4.6], [0.13, 2.3, 0.05]),
+    part(G.rbox, RED_DARK, [0, 1.05, 2.28], [0, 0, 0], [0.06, 2.1, 0.05]),
+    // Saman penceresi (alınlıkta) ve dışarı taşan saman
+    part(G.rboxSoft, CREAM, [0, 3.55, 2.2], [0, 0, 0], [0.95, 0.8, 0.12]),
+    part(G.rbox, 0x7a3a30, [0, 3.55, 2.25], [0, 0, 0], [0.7, 0.56, 0.04]),
+    part(G.sphereLow, HAY, [0, 3.32, 2.3], [0, 0, 0], [0.32, 0.12, 0.12]),
+  ];
+  for (let i = 0; i < 5; i++) p.push(part(G.rbox, HAY, [-0.2 + i * 0.1, 3.3, 2.34], [0.6, 0, -0.5 + i * 0.25], [0.025, 0.25, 0.025]));
+  // Yan duvarlarda tahta çizgileri
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) p.push(part(G.rbox, RED_DARK, [s * 2.01, 1.3, -1.6 + i * 1.07], [0, 0, 0], [0.03, 2.3, 0.05]));
+  return merge(p);
 }
 
 function cloud(r: () => number): THREE.BufferGeometry {
@@ -172,10 +196,14 @@ export function buildEnvironment(): Environment {
   group.add(shop);
   obstacles.push({ x: SHOP_POS.x, z: SHOP_POS.z, r: 1.7 });
 
-  // Ahır (dekor; ileride inek/koyun bölümü olacak)
-  const b = vcMesh(barn(), vc());
+  // Mandıra: kırmızı ahır, kapısı güneye (oyuncuya) bakar; içeri girilir.
+  const b = new THREE.Group();
+  b.add(vcMesh(barn(), vc()));
+  const bs = sign('MANDIRA', '#e8594f');
+  bs.scale.setScalar(0.8);
+  bs.position.set(0, 2.42, 2.36);
+  b.add(bs);
   b.position.copy(BARN_POS);
-  b.rotation.y = 0.35;
   group.add(b);
   obstacles.push({ x: BARN_POS.x, z: BARN_POS.z, r: 2.8 });
 

@@ -1,14 +1,20 @@
 import { Emitter } from '../core/events';
 import { now } from '../core/time';
-import { COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL } from '../data/animals';
-import { CROP_BY_ID, CROPS } from '../data/crops';
-import { questAt, type Goal, type QuestDef, type Reward } from '../data/quests';
-import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, type UpgradeId } from '../data/upgrades';
 import {
-  basketCapacity, basketCount, CHOP_HITS, coopPhase, harvestYield, itemPrice, plotPhase, treePhase, upgradeCost, WOOD_PER_TREE,
-  xpToNext,
+  COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL, COWS, DAIRY_UNLOCK_LEVEL,
+} from '../data/animals';
+import { CROP_BY_ID, CROPS } from '../data/crops';
+import { GUEST_BY_ID, GUESTS } from '../data/guests';
+import {
+  genQuest, GUEST_DAILY, isDeliver, NINE_DAILY, NINE_TEMPLATES, questAt, STORY_QUESTS,
+  type Goal, type QuestCtx, type QuestDef, type Reward,
+} from '../data/quests';
+import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES, type UpgradeId } from '../data/upgrades';
+import {
+  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, dayKey, harvestYield, itemPrice, plotPhase, treePhase,
+  upgradeCost, WOOD_PER_TREE, xpToNext,
 } from './rules';
-import { createNewState, PLACES, type GameState, type Place } from './state';
+import { createNewState, newQuestState, PLACES, type GameState, type Place, type QuestState } from './state';
 
 export const SPEED_UP_GEMS = 1;
 
@@ -16,6 +22,16 @@ export type FailReason =
   | 'no_coins' | 'no_gems' | 'no_wood' | 'basket_full' | 'locked' | 'not_ready' | 'busy' | 'max_level' | 'empty' | 'not_enough';
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; reason: FailReason };
+
+/** Görev veren: 'nine' ya da bir misafirin kimliği. */
+export type GiverId = string;
+
+/**
+ * Görev verenin durumu (arayüz ve rehber için):
+ * - locked: sıradaki görev daha yüksek seviye istiyor
+ * - resting: bugünkü görev hakkı doldu, yarın yenisi gelir
+ */
+export type GiverStatus = 'new' | 'active' | 'ready' | 'locked' | 'resting';
 
 export interface GameEvents extends Record<string, unknown> {
   changed: void;
@@ -28,19 +44,69 @@ export interface GameEvents extends Record<string, unknown> {
   levelUp: { level: number; unlocked: string[] };
   chopped: { tree: number; hits: number };
   treeFelled: { tree: number; wood: number };
-  questAccepted: { quest: QuestDef };
-  questProgress: { quest: QuestDef; progress: number; count: number };
-  questReady: { quest: QuestDef };
-  questCompleted: { quest: QuestDef; reward: Reward; hearts: number };
+  questAccepted: { giver: GiverId; quest: QuestDef };
+  questReady: { giver: GiverId; quest: QuestDef };
+  questCompleted: { giver: GiverId; quest: QuestDef; reward: Reward; hearts: number; early: boolean };
+  guestArrived: { guest: string };
   coopUpgraded: { level: number };
   eggsCollected: { amount: number; left: number };
+  cowBought: { index: number };
+  milkCollected: { cow: number; amount: number; left: number };
 }
+
+/** Sayaç hedeflerinin sayaç anahtarı (teslim / durum hedeflerinde null). */
+export function goalKey(g: Goal): string | null {
+  switch (g.type) {
+    case 'plant': return g.crop ? `plant:${g.crop}` : 'plant';
+    case 'earn': case 'chop': case 'unlock': case 'upgrade': return g.type;
+    default: return null;
+  }
+}
+
+/** Küçük, tekrarlanabilir rastgele sayı üreteci (görev seçimi için). */
+function rng(seed: number): () => number {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+const hash = (str: string) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** Oyunun tüm kuralları. Three.js'ten bağımsızdır; birim testleri bunu doğrudan kullanır. */
 export class Game {
   readonly events = new Emitter<GameEvents>();
 
   constructor(public state: GameState = createNewState(now())) {}
+
+  // --- Sayaçlar ---
+
+  private count(key: string, amount = 1): void {
+    const c = this.state.counters;
+    c[key] = (c[key] ?? 0) + amount;
+  }
+
+  /** Değişiklikten sonra: sayaç / durum hedefi tamamlanan aktif görevleri "hazır" yapar. */
+  private refreshQuests(): void {
+    for (const g of this.givers()) {
+      const st = this.questState(g);
+      if (st.status !== 'active') continue;
+      const q = this.quest(g);
+      if (isDeliver(q.goal)) continue;
+      if (this.goalProgress(g) >= q.goal.count) {
+        st.status = 'ready';
+        st.progress = q.goal.count;
+        this.events.emit('questReady', { giver: g, quest: q });
+      }
+    }
+  }
+
+  private changed(): void {
+    this.refreshQuests();
+    this.events.emit('changed', undefined);
+  }
+
+  // --- Tarla ---
 
   plant(plotIndex: number, cropId: string): Result {
     const s = this.state;
@@ -53,10 +119,11 @@ export class Game {
     s.coins -= crop.seedCost;
     plot.cropId = cropId;
     plot.plantedAt = now();
+    this.count('plant');
+    this.count(`plant:${cropId}`);
     this.learn('field');
     this.events.emit('planted', { plot: plotIndex, cropId });
-    this.bumpQuest('plant', 1, cropId);
-    this.events.emit('changed', undefined);
+    this.changed();
     return { ok: true };
   }
 
@@ -73,9 +140,8 @@ export class Game {
     plot.plantedAt = 0;
     s.stats.harvested += amount;
     this.events.emit('harvested', { plot: plotIndex, cropId: phase.cropId, amount });
-    this.bumpQuest('harvest', amount, phase.cropId);
     this.addXp(CROP_BY_ID[phase.cropId].xp);
-    this.events.emit('changed', undefined);
+    this.changed();
     return { ok: true, cropId: phase.cropId, amount };
   }
 
@@ -88,11 +154,11 @@ export class Game {
     if (s.gems < SPEED_UP_GEMS) return { ok: false, reason: 'no_gems' };
     s.gems -= SPEED_UP_GEMS;
     plot.plantedAt = 0;
-    this.events.emit('changed', undefined);
+    this.changed();
     return { ok: true };
   }
 
-  /** Sepetteki her şeyi pazarda satar. */
+  /** Sepetteki her şeyi pazarda satar. Satılan ürünler teslim görevlerinden de düşer. */
   sellAll(): Result<{ amount: number; coins: number }> {
     const s = this.state;
     let amount = 0;
@@ -108,10 +174,10 @@ export class Game {
     s.coins += coins;
     s.stats.sold += amount;
     s.stats.earned += coins;
+    this.count('earn', coins);
     this.learn('market');
     this.events.emit('sold', { amount, coins });
-    this.bumpQuest('earn', coins);
-    this.events.emit('changed', undefined);
+    this.changed();
     return { ok: true, amount, coins };
   }
 
@@ -123,14 +189,14 @@ export class Game {
     if (s.coins < cost) return { ok: false, reason: 'no_coins' };
     s.coins -= cost;
     s.upgrades[id] = lvl + 1;
+    this.count('upgrade');
     this.learn('shop');
     this.events.emit('upgraded', { id, level: lvl + 1 });
-    this.bumpQuest('upgrade', 1);
-    this.events.emit('changed', undefined);
+    this.changed();
     return { ok: true, level: lvl + 1 };
   }
 
-  /** Sıradaki kilitli tarlanın fiyatı (yalnızca sırayla açılır). */
+  /** Sıradaki kilitli tarla (yalnızca sırayla açılır). */
   nextLockedPlot(): number {
     return this.state.plots.findIndex((p) => !p.unlocked);
   }
@@ -147,9 +213,9 @@ export class Game {
     s.coins -= cost;
     s.wood -= wood;
     plot.unlocked = true;
+    this.count('unlock');
     this.events.emit('plotUnlocked', { plot: plotIndex });
-    this.bumpQuest('unlock', 1);
-    this.events.emit('changed', undefined);
+    this.changed();
     return { ok: true };
   }
 
@@ -165,19 +231,19 @@ export class Game {
     tree.hits = ph.hits + 1;
     if (tree.hits < CHOP_HITS) {
       this.events.emit('chopped', { tree: treeIndex, hits: tree.hits });
-      this.events.emit('changed', undefined);
+      this.changed();
       return { ok: true, hits: tree.hits, felled: false, wood: 0 };
     }
     tree.hits = 0;
     tree.choppedAt = t;
     s.wood += WOOD_PER_TREE;
     s.stats.chopped += 1;
+    this.count('chop');
     this.learn('grove');
     this.events.emit('chopped', { tree: treeIndex, hits: CHOP_HITS });
     this.events.emit('treeFelled', { tree: treeIndex, wood: WOOD_PER_TREE });
-    this.bumpQuest('chop', 1);
     this.addXp(1);
-    this.events.emit('changed', undefined);
+    this.changed();
     return { ok: true, hits: CHOP_HITS, felled: true, wood: WOOD_PER_TREE };
   }
 
@@ -209,9 +275,8 @@ export class Game {
     }
     this.learn('coop');
     this.events.emit('coopUpgraded', { level: c.level });
-    if (built) this.bumpQuest('build', 1);
     this.addXp(built ? 6 : 4 + c.level * 2);
-    this.events.emit('changed', undefined);
+    this.changed();
     return { ok: true, level: c.level };
   }
 
@@ -232,109 +297,275 @@ export class Game {
     s.stats.eggs += amount;
     this.learn('coop');
     this.events.emit('eggsCollected', { amount, left: c.waiting });
-    this.bumpQuest('collect', amount);
     this.addXp(Math.max(1, Math.round(amount / 2)));
-    this.events.emit('changed', undefined);
+    this.changed();
     return { ok: true, amount, left: c.waiting };
   }
 
-  // --- Görevler (Nane Nine) ---
+  // --- Mandıra ---
 
-  quest(): QuestDef {
-    return questAt(this.state.quest.index, this.state.level);
+  dairyUnlocked(): boolean {
+    return this.state.level >= DAIRY_UNLOCK_LEVEL || this.state.dairy.cows.length > 0;
+  }
+
+  /** Sıradaki alınabilecek ineğin bölmesi (hepsi alındıysa -1). */
+  nextCow(): number {
+    const n = this.state.dairy.cows.length;
+    return n < COWS.length ? n : -1;
+  }
+
+  /** İnek başına ödeme: sıradaki bölmeye bir inek alır. */
+  buyCow(): Result<{ index: number }> {
+    const s = this.state;
+    if (!this.dairyUnlocked()) return { ok: false, reason: 'locked' };
+    const i = this.nextCow();
+    if (i < 0) return { ok: false, reason: 'max_level' };
+    const def = COWS[i];
+    if (s.level < def.minLevel) return { ok: false, reason: 'locked' };
+    if (s.coins < def.price) return { ok: false, reason: 'no_coins' };
+    s.coins -= def.price;
+    s.dairy.cows.push({ startedAt: now(), waiting: 0 });
+    this.learn('dairy');
+    this.events.emit('cowBought', { index: i });
+    this.addXp(5 + i * 2);
+    this.changed();
+    return { ok: true, index: i };
+  }
+
+  /** Bir ineği sağar: süt sepete girer, sığmayan süt bekler. */
+  collectMilk(cowIndex: number): Result<{ amount: number; left: number }> {
+    const s = this.state;
+    const cow = s.dairy.cows[cowIndex];
+    if (!cow) return { ok: false, reason: 'empty' };
+    const ph = cowPhase(cow, now());
+    if (ph.kind !== 'ready') return { ok: false, reason: 'not_ready' };
+    const free = basketCapacity(s) - basketCount(s);
+    if (free <= 0) return { ok: false, reason: 'basket_full' };
+    const amount = Math.min(free, ph.milk);
+    if (cow.waiting === 0) cow.startedAt = now();
+    cow.waiting = ph.milk - amount;
+    s.basket.milk = (s.basket.milk ?? 0) + amount;
+    s.stats.milk += amount;
+    this.learn('dairy');
+    this.events.emit('milkCollected', { cow: cowIndex, amount, left: cow.waiting });
+    this.addXp(1);
+    this.changed();
+    return { ok: true, amount, left: cow.waiting };
+  }
+
+  // --- Görevler: Nane Nine + misafirler ---
+
+  /** Görev verenler: Nine ve gelmiş misafirler. */
+  givers(): GiverId[] {
+    return ['nine', ...this.arrivedGuests()];
+  }
+
+  arrivedGuests(): string[] {
+    return GUESTS.filter((g) => g.level <= this.state.level).map((g) => g.id);
+  }
+
+  /** Görev verenin durumu; misafir için ilk kez çağrılınca oluşturulur. Gün değiştiyse günlük sayım sıfırlanır. */
+  questState(g: GiverId = 'nine'): QuestState {
+    const s = this.state;
+    let st: QuestState;
+    if (g === 'nine') st = s.quest;
+    else {
+      st = s.guests[g];
+      if (!st) st = s.guests[g] = newQuestState(s.counters);
+    }
+    const today = dayKey(now());
+    if (st.day !== today) {
+      st.day = today;
+      st.done = 0;
+    }
+    return st;
+  }
+
+  /** Misafirle tanışıldı mı? (Nine'yle her zaman tanışık) */
+  hasMet(g: GiverId): boolean {
+    return g === 'nine' || !!this.questState(g).met;
+  }
+
+  meet(g: GiverId): void {
+    if (g !== 'nine') this.questState(g).met = true;
+  }
+
+  dailyLimit(g: GiverId = 'nine'): number {
+    return g === 'nine' ? NINE_DAILY : GUEST_DAILY;
+  }
+
+  private questCtx(): QuestCtx {
+    const s = this.state;
+    return {
+      level: s.level,
+      basketCap: basketCapacity(s),
+      coop: s.coop.level,
+      cows: s.dairy.cows.length,
+      crops: this.availableCrops().map((c) => c.id),
+      upgradesLeft: UPGRADES.reduce((a, u) => a + (u.maxLevel - s.upgrades[u.id]), 0),
+      plotsLocked: s.plots.filter((p) => !p.unlocked).length,
+    };
+  }
+
+  private templatesOf(g: GiverId) {
+    return g === 'nine' ? NINE_TEMPLATES : GUEST_BY_ID[g].templates;
+  }
+
+  /** Hikâye dışı görev gerekiyorsa tarifini üretir ve kaydeder (görev sonradan değişmesin). */
+  private ensureGen(g: GiverId, st: QuestState, avoid = -1): void {
+    const story = g === 'nine' && st.index < STORY_QUESTS.length;
+    if (story || st.gen) return;
+    const n = g === 'nine' ? st.index - STORY_QUESTS.length + 1 : st.index + 1;
+    st.gen = genQuest(this.templatesOf(g), n, this.questCtx(), rng(hash(g) + st.index * 7919), avoid);
+  }
+
+  quest(g: GiverId = 'nine'): QuestDef {
+    const st = this.questState(g);
+    this.ensureGen(g, st);
+    if (g === 'nine') return questAt(st.index, st.gen);
+    return questAt(st.index, st.gen, this.templatesOf(g), `${g}-`);
   }
 
   /** Görev seviye istiyorsa ve oyuncu henüz yetişmediyse true. */
-  questLocked(): boolean {
-    return (this.quest().minLevel ?? 0) > this.state.level;
+  questLocked(g: GiverId = 'nine'): boolean {
+    return (this.quest(g).minLevel ?? 0) > this.state.level;
   }
 
-  /** Görevin ilerlemesi. Teslim görevlerinde sepet / odun stoğundan hesaplanır. */
-  questProgress(): { progress: number; count: number } {
-    const q = this.quest();
-    const g = q.goal;
-    const st = this.state.quest;
-    if (st.status === 'ready') return { progress: g.count, count: g.count };
-    if (st.status === 'new') return { progress: 0, count: g.count };
-    if (g.type === 'deliver') return { progress: Math.min(g.count, this.state.basket[g.crop] ?? 0), count: g.count };
-    if (g.type === 'deliverWood') return { progress: Math.min(g.count, this.state.wood), count: g.count };
-    if (g.type === 'build') return { progress: Math.min(g.count, this.state.coop.level), count: g.count };
-    return { progress: st.progress, count: g.count };
+  /** Bugünkü görev hakkı doldu mu (yeni görev yarın)? */
+  resting(g: GiverId = 'nine'): boolean {
+    const st = this.questState(g);
+    return st.status === 'new' && st.done >= this.dailyLimit(g);
   }
 
-  acceptQuest(): Result {
-    const st = this.state.quest;
+  giverStatus(g: GiverId = 'nine'): GiverStatus {
+    const st = this.questState(g);
+    if (st.status !== 'new') return st.status;
+    if (this.resting(g)) return 'resting';
+    if (this.questLocked(g)) return 'locked';
+    return 'new';
+  }
+
+  /** Hedefin şu anki durumu (görev kabul edilmemiş olsa da). */
+  goalProgress(g: GiverId = 'nine'): number {
+    const s = this.state;
+    const st = this.questState(g);
+    const goal = this.quest(g).goal;
+    let v: number;
+    switch (goal.type) {
+      case 'deliver': v = s.basket[goal.crop] ?? 0; break;
+      case 'deliverWood': v = s.wood; break;
+      case 'build': v = s.coop.level; break;
+      case 'cows': v = s.dairy.cows.length; break;
+      default: {
+        const k = goalKey(goal)!;
+        v = (s.counters[k] ?? 0) - (st.base[k] ?? 0);
+      }
+    }
+    return Math.max(0, Math.min(goal.count, v));
+  }
+
+  /** Görev çubuğu için ilerleme. */
+  questProgress(g: GiverId = 'nine'): { progress: number; count: number } {
+    const q = this.quest(g);
+    const st = this.questState(g);
+    if (st.status === 'ready') return { progress: q.goal.count, count: q.goal.count };
+    if (st.status === 'new') return { progress: 0, count: q.goal.count };
+    return { progress: this.goalProgress(g), count: q.goal.count };
+  }
+
+  /** Teslim görevi: elde yeterince var, konuşunca verilebilir. */
+  deliverable(g: GiverId = 'nine'): boolean {
+    const st = this.questState(g);
+    const q = this.quest(g);
+    return st.status === 'active' && isDeliver(q.goal) && this.goalProgress(g) >= q.goal.count;
+  }
+
+  /** Görev verenin yanına gitmek gerekiyor mu (yeni görev, ödül, teslim)? */
+  needsVisit(g: GiverId = 'nine'): boolean {
+    const st = this.giverStatus(g);
+    return st === 'new' || st === 'ready' || this.deliverable(g);
+  }
+
+  /** Görev henüz verilmeden yapılmış mı? (bekleme sırasında erken yapılan işler) */
+  doneEarly(g: GiverId = 'nine'): boolean {
+    return this.giverStatus(g) === 'new' && this.goalProgress(g) >= this.quest(g).goal.count;
+  }
+
+  acceptQuest(g: GiverId = 'nine'): Result {
+    const st = this.questState(g);
     if (st.status !== 'new') return { ok: false, reason: 'busy' };
-    if (this.questLocked()) return { ok: false, reason: 'locked' };
+    if (this.resting(g) || this.questLocked(g)) return { ok: false, reason: 'locked' };
     st.status = 'active';
     st.progress = 0;
-    this.events.emit('questAccepted', { quest: this.quest() });
-    // Kümes zaten kuruluysa "kur" görevi hemen tamamdır.
-    const g = this.quest().goal;
-    if (g.type === 'build' && this.state.coop.level >= g.count) {
-      st.progress = g.count;
-      st.status = 'ready';
-      this.events.emit('questReady', { quest: this.quest() });
-    }
+    this.events.emit('questAccepted', { giver: g, quest: this.quest(g) });
+    this.changed();
+    return { ok: true };
+  }
+
+  /** Teslim görevinde ürünü / odunu görev verene verir; görev ödüle hazır olur. */
+  deliverQuest(g: GiverId = 'nine'): Result {
+    const st = this.questState(g);
+    const goal = this.quest(g).goal;
+    if (st.status !== 'active' || !isDeliver(goal)) return { ok: false, reason: 'not_ready' };
+    if (!this.takeDelivery(goal)) return { ok: false, reason: 'not_enough' };
+    st.progress = goal.count;
+    st.status = 'ready';
+    this.events.emit('questReady', { giver: g, quest: this.quest(g) });
     this.events.emit('changed', undefined);
     return { ok: true };
   }
 
-  /** Teslim görevinde ürünü / odunu Nine'ye verir; görev ödüle hazır olur. */
-  deliverQuest(): Result {
+  private takeDelivery(goal: Goal): boolean {
     const s = this.state;
-    const st = s.quest;
-    const g = this.quest().goal;
-    if (st.status !== 'active' || (g.type !== 'deliver' && g.type !== 'deliverWood')) return { ok: false, reason: 'not_ready' };
-    if (g.type === 'deliver') {
-      const have = s.basket[g.crop] ?? 0;
-      if (have < g.count) return { ok: false, reason: 'not_enough' };
-      s.basket[g.crop] = have - g.count;
-      if (s.basket[g.crop] === 0) delete s.basket[g.crop];
-    } else {
-      if (s.wood < g.count) return { ok: false, reason: 'not_enough' };
-      s.wood -= g.count;
+    if (goal.type === 'deliver') {
+      const have = s.basket[goal.crop] ?? 0;
+      if (have < goal.count) return false;
+      s.basket[goal.crop] = have - goal.count;
+      if (s.basket[goal.crop] === 0) delete s.basket[goal.crop];
+    } else if (goal.type === 'deliverWood') {
+      if (s.wood < goal.count) return false;
+      s.wood -= goal.count;
     }
-    st.progress = g.count;
+    return true;
+  }
+
+  /** Erkenden yapılmış görev: anlatmaya gerek yok, (teslim varsa alıp) ödülü direkt verir. */
+  completeEarly(g: GiverId = 'nine'): Result<{ reward: Reward; quest: QuestDef }> {
+    if (!this.doneEarly(g)) return { ok: false, reason: 'not_ready' };
+    const quest = this.quest(g);
+    if (isDeliver(quest.goal) && !this.takeDelivery(quest.goal)) return { ok: false, reason: 'not_enough' };
+    const st = this.questState(g);
     st.status = 'ready';
-    this.events.emit('questReady', { quest: this.quest() });
-    this.events.emit('changed', undefined);
-    return { ok: true };
+    return this.claim(g, true);
   }
 
   /** Hazır görevin ödülünü verir ve sıradaki göreve geçer. */
-  claimQuest(): Result<{ reward: Reward }> {
+  claimQuest(g: GiverId = 'nine'): Result<{ reward: Reward; quest: QuestDef }> {
+    if (this.questState(g).status !== 'ready') return { ok: false, reason: 'not_ready' };
+    return this.claim(g, false);
+  }
+
+  private claim(g: GiverId, early: boolean): Result<{ reward: Reward; quest: QuestDef }> {
     const s = this.state;
-    const st = s.quest;
-    if (st.status !== 'ready') return { ok: false, reason: 'not_ready' };
-    const quest = this.quest();
+    const st = this.questState(g);
+    const quest = this.quest(g);
     const r = quest.reward;
     s.coins += r.coins ?? 0;
     s.gems += r.gems ?? 0;
     s.wood += r.wood ?? 0;
-    s.hearts += 1;
+    if (g === 'nine') s.hearts += 1;
+    const prevTpl = st.gen?.tpl ?? -1;
     st.index += 1;
     st.status = 'new';
     st.progress = 0;
-    this.events.emit('questCompleted', { quest, reward: r, hearts: s.hearts });
+    st.base = { ...s.counters };
+    st.done += 1;
+    st.gen = undefined;
+    this.ensureGen(g, st, prevTpl);
+    this.events.emit('questCompleted', { giver: g, quest, reward: r, hearts: s.hearts, early });
     if (r.xp) this.addXp(r.xp);
-    this.events.emit('changed', undefined);
-    return { ok: true, reward: r };
-  }
-
-  private bumpQuest(type: Goal['type'], amount: number, crop?: string): void {
-    const st = this.state.quest;
-    if (st.status !== 'active') return;
-    const q = this.quest();
-    const g = q.goal;
-    if (g.type !== type) return;
-    if ('crop' in g && g.crop && g.crop !== crop) return;
-    st.progress = Math.min(g.count, st.progress + amount);
-    this.events.emit('questProgress', { quest: q, progress: st.progress, count: g.count });
-    if (st.progress >= g.count) {
-      st.status = 'ready';
-      this.events.emit('questReady', { quest: q });
-    }
+    this.changed();
+    return { ok: true, reward: r, quest };
   }
 
   /** Bir yeri "öğrenildi" olarak işaretler (yön oku için). */
@@ -342,10 +573,11 @@ export class Game {
     if (!this.state.learned.includes(place)) this.state.learned.push(place);
   }
 
-  /** Tüm yerler öğrenildi mi? */
+  /** Tüm yerler öğrenildi mi? (kümes ve mandıra, açılana kadar sayılmaz) */
   knowsAllPlaces(): boolean {
-    // Kümes, açılana kadar öğrenilecek yerlerden sayılmaz.
-    return PLACES.every((p) => this.state.learned.includes(p) || (p === 'coop' && !this.coopUnlocked()));
+    return PLACES.every((p) => this.state.learned.includes(p)
+      || (p === 'coop' && !this.coopUnlocked())
+      || (p === 'dairy' && !this.dairyUnlocked()));
   }
 
   availableCrops() {
@@ -362,6 +594,11 @@ export class Game {
       const unlocked = CROPS.filter((c) => c.unlockLevel === s.level).map((c) => c.id);
       s.gems += 1;
       this.events.emit('levelUp', { level: s.level, unlocked });
+      for (const g of GUESTS) {
+        if (g.level !== s.level) continue;
+        this.questState(g.id); // misafirin görev defteri açılır
+        this.events.emit('guestArrived', { guest: g.id });
+      }
     }
   }
 }

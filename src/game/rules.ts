@@ -1,7 +1,7 @@
-import { COOP_LEVELS, PRODUCTS } from '../data/animals';
+import { COOP_LEVELS, COW_CYCLE_S, MILK_PER_COW, PRODUCTS } from '../data/animals';
 import { CROP_BY_ID } from '../data/crops';
 import { UPGRADE_BY_ID, type UpgradeId } from '../data/upgrades';
-import type { CoopState, GameState, PlotState, TreeState } from './state';
+import type { CoopState, CowState, GameState, PlotState, TreeState } from './state';
 
 /** Bir sonraki seviyeye gereken XP. */
 export function xpToNext(level: number): number {
@@ -92,4 +92,30 @@ export function coopPhase(coop: CoopState, nowMs: number): CoopPhase {
   if (t >= total) return { kind: 'ready', eggs: def.eggs };
   const progress = Math.max(0, t / total);
   return { kind: 'producing', eggs: def.eggs, progress, secondsLeft: (total - Math.max(0, t)) / 1000 };
+}
+
+export type CowPhase =
+  | { kind: 'producing'; progress: number; secondsLeft: number }
+  | { kind: 'ready'; milk: number };
+
+/** Bir ineğin durumu: süre dolunca sağılmaya hazır. */
+export function cowPhase(cow: CowState, nowMs: number): CowPhase {
+  if (cow.waiting > 0) return { kind: 'ready', milk: cow.waiting };
+  const total = COW_CYCLE_S * 1000;
+  const t = nowMs - cow.startedAt;
+  if (t >= total) return { kind: 'ready', milk: MILK_PER_COW };
+  return { kind: 'producing', progress: Math.max(0, t / total), secondsLeft: (total - Math.max(0, t)) / 1000 };
+}
+
+/** Yerel takvim günü (günlük görev sayımı için). */
+export function dayKey(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+/** Bir sonraki yerel gece yarısına kalan saniye. */
+export function secondsToNextDay(ms: number): number {
+  const d = new Date(ms);
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+  return Math.max(1, (next - ms) / 1000);
 }

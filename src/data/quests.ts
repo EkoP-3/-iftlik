@@ -8,26 +8,36 @@
 export type Mood = 'happy' | 'sad' | 'surprised' | 'wink' | 'neutral' | 'love';
 
 export interface Line {
-  who: 'nine' | 'you';
+  /** Konuşan: 'nine', 'you' ya da bir misafirin kimliği (ör. 'diken'). */
+  who: string;
   text: string;
   mood?: Mood;
 }
 
+/**
+ * Görev hedefleri.
+ * - Sayaç hedefleri (plant, earn, chop, unlock, upgrade): bir önceki görevin ödülünden beri yapılanlar sayılır.
+ *   Böylece bekleme sırasında erkenden yapılan işler de geçerli olur.
+ * - Teslim hedefleri (deliver, deliverWood): eldeki ürün / odun sayılır; satılırsa düşer, teslimde alınır.
+ * - Durum hedefleri (build, cows): kümes seviyesi / inek sayısı.
+ */
 export type Goal =
   | { type: 'plant'; count: number; crop?: string }
-  | { type: 'harvest'; count: number; crop?: string }
   | { type: 'earn'; count: number }
   | { type: 'chop'; count: number }
   | { type: 'unlock'; count: number }
   | { type: 'upgrade'; count: number }
-  /** Sepetten Nine'ye ürün teslim et (konuşunca alınır). */
+  /** Sepetten ürün teslim et (ekin, yumurta, süt). Konuşunca alınır. */
   | { type: 'deliver'; count: number; crop: string }
   /** Odun teslim et (konuşunca alınır). */
   | { type: 'deliverWood'; count: number }
-  /** Kümesi kur. */
+  /** Kümesi kur (kümes seviyesi en az count). */
   | { type: 'build'; count: number }
-  /** Kümesten yumurta topla. */
-  | { type: 'collect'; count: number };
+  /** Mandırada en az count inek olsun. */
+  | { type: 'cows'; count: number };
+
+export const isDeliver = (g: Goal): g is Extract<Goal, { type: 'deliver' | 'deliverWood' }> =>
+  g.type === 'deliver' || g.type === 'deliverWood';
 
 export interface Reward {
   coins?: number;
@@ -51,8 +61,29 @@ export interface QuestDef {
   accept?: string;
 }
 
+import { PRODUCTS } from './animals';
+import { CROP_BY_ID } from './crops';
+
 export const NPC_NAME = 'Nane Nine';
+/** Nine günde en fazla bu kadar görev verir; gerisi misafirlerden. */
+export const NINE_DAILY = 3;
+/** Misafirler günde birer görev verir. */
+export const GUEST_DAILY = 1;
+
+/** Ürünün küçük harfli adı (görev metinleri için). */
+export function itemLabel(id: string): string {
+  return (CROP_BY_ID[id]?.name ?? PRODUCTS[id]?.name ?? id).toLocaleLowerCase('tr-TR');
+}
 export const PLAYER_NAME = 'Sen';
+
+const VOWELS = 'aeıioöuüAEIİOÖUÜ';
+/** Türkçe yönelme eki: "Nane Nine" → "Nane Nine'ye", "Gezgin Vırak" → "Gezgin Vırak'a". */
+export function dative(name: string): string {
+  let last = '';
+  for (const ch of name) if (VOWELS.includes(ch)) last = ch;
+  const suf = 'aıouAIOU'.includes(last) ? 'a' : 'e';
+  return `${name}'${VOWELS.includes(name[name.length - 1]) ? 'y' : ''}${suf}`;
+}
 
 export const STORY_QUESTS: QuestDef[] = [
   {
@@ -71,11 +102,11 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'q2', title: '9 buğday hasat et', goal: { type: 'harvest', count: 9, crop: 'wheat' },
-    reward: { coins: 20, xp: 5 },
+    id: 'q2', title: "Nine'ye 9 buğday getir", goal: { type: 'deliver', count: 9, crop: 'wheat' },
+    reward: { coins: 30, xp: 6 },
     intro: [
       { who: 'nine', mood: 'neutral', text: 'Buğdaylar sararınca üstüne git, hasat et. Sırtındaki sepet dedenindir, ona iyi bak.' },
-      { who: 'nine', mood: 'happy', text: 'Dokuz başak getir, sofraya bereket gelsin.' },
+      { who: 'nine', mood: 'happy', text: 'Kilere un lazım. Dokuz başak getir, sofraya bereket gelsin. Ama pazarda satma ha, onlar benim!' },
     ],
     outro: [
       { who: 'nine', mood: 'love', text: 'Şu altın başaklara bak! Kokusu bile çocukluğumu hatırlattı.' },
@@ -129,11 +160,11 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'q7', title: '6 havuç hasat et', goal: { type: 'harvest', count: 6, crop: 'carrot' }, minLevel: 2,
+    id: 'q7', title: "Nine'ye 6 havuç getir", goal: { type: 'deliver', count: 6, crop: 'carrot' }, minLevel: 2,
     reward: { coins: 60, xp: 12 },
     intro: [
       { who: 'nine', mood: 'wink', text: 'Bana bak, havuç ekmeyi biliyor musun? Gözlere iyi gelir. Bak bana, gözlüğe rağmen her şeyi görüyorum!' },
-      { who: 'nine', mood: 'happy', text: 'Altı turuncu havuç topla, akşama çorba yapalım.' },
+      { who: 'nine', mood: 'happy', text: 'Altı turuncu havuç getir, akşama çorba yapalım.' },
     ],
     outro: [
       { who: 'nine', mood: 'love', text: 'Ne güzel havuçlar! Çorbanın en güzel yeri, seninle içmek olacak.' },
@@ -165,14 +196,14 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'c2', title: '6 yumurta topla', goal: { type: 'collect', count: 6 },
+    id: 'c2', title: "Nine'ye 6 yumurta getir", goal: { type: 'deliver', count: 6, crop: 'egg' },
     reward: { coins: 50, xp: 10 },
     intro: [
       { who: 'nine', mood: 'happy', text: 'Tavuklar her biraz da bir yumurtlar. Kümesin üstünde yumurta görünce git, topla.' },
-      { who: 'nine', mood: 'wink', text: 'Altı yumurta toplarsan sana Dede\'nin meşhur kekinin tarifini anlatırım!' },
+      { who: 'nine', mood: 'wink', text: 'Bana altı yumurta getirirsen Dede\'nin meşhur kekini yaparız!' },
     ],
     outro: [
-      { who: 'nine', mood: 'love', text: 'Ne taze yumurtalar! Pazarda da iyi para eder, sakla birkaçını.' },
+      { who: 'nine', mood: 'love', text: 'Ne taze yumurtalar! Kek fırında. Fazlası olursa pazarda da iyi para eder.' },
     ],
   },
   {
@@ -199,7 +230,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'q11', title: '9 mısır hasat et', goal: { type: 'harvest', count: 9, crop: 'corn' }, minLevel: 4,
+    id: 'q11', title: "Nine'ye 9 mısır getir", goal: { type: 'deliver', count: 9, crop: 'corn' }, minLevel: 4,
     reward: { coins: 150, xp: 26 },
     intro: [
       { who: 'nine', mood: 'surprised', text: 'Mısır mı ekebiliyorsun artık? Patlamış mısır yaparız!' },
@@ -207,6 +238,30 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
     outro: [
       { who: 'nine', mood: 'love', text: 'Pıt pıt pıt! Dedenle tanıştığımız gece de mısır patlatıyorduk biliyor musun?' },
+    ],
+  },
+  {
+    id: 'd1', title: 'Mandıraya bir inek al', goal: { type: 'cows', count: 1 }, minLevel: 5,
+    reward: { coins: 60, xp: 14, gems: 1 },
+    intro: [
+      { who: 'nine', mood: 'surprised', text: 'Evladım, evin arkasındaki kırmızı ahırı gördün mü? Deden oraya "mandıra" derdi.' },
+      { who: 'nine', mood: 'sad', text: 'Eskiden içi inek doluydu. Sabahları süt kokusu gelirdi... Şimdi bomboş.' },
+      { who: 'nine', mood: 'happy', text: 'İçeri gir, bölmelerden birine bir inek al. Her ineğin kendi adı olur, bak gör!' },
+    ],
+    accept: 'Hemen gidiyorum!',
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Möö diye bir ses duydum, kalbim yerinden oynadı! Mandıra yeniden canlandı.' },
+    ],
+  },
+  {
+    id: 'd2', title: "Nine'ye 4 süt getir", goal: { type: 'deliver', count: 4, crop: 'milk' },
+    reward: { coins: 80, xp: 16 },
+    intro: [
+      { who: 'nine', mood: 'happy', text: 'İnekler sütünü kendileri vermez evladım. Her birinin yanına git, tek tek sağ.' },
+      { who: 'nine', mood: 'wink', text: 'Bana 4 şişe süt getir, sütlaç yapacağım. Kaşığı da sana!' },
+    ],
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Sütlaç soğuyunca üstüne tarçın serperiz. Deden tarçını çok severdi.' },
     ],
   },
   {
@@ -218,47 +273,114 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
     outro: [
       { who: 'nine', mood: 'love', text: 'Başardın evladım. Bu çiftlik yeniden nefes alıyor... Deden seninle gurur duyardı.' },
-      { who: 'nine', mood: 'happy', text: 'Bundan sonra da arada bir uğra, olur mu? Senin için her gün küçük bir ricam olacak!' },
+      { who: 'nine', mood: 'happy', text: 'Bundan sonra her gün sana üç küçük ricam olacak. Gerisi senin; çiftliğin keyfini çıkar!' },
     ],
   },
 ];
 
-/** Hikâye bitince her gün yenilenen, giderek zorlaşan ricalar. */
-const REPEAT_TEMPLATES: Array<(n: number, level: number) => Omit<QuestDef, 'id'>> = [
-  (n) => ({
-    title: `${12 + n * 3} buğday hasat et`, goal: { type: 'harvest', count: 12 + n * 3, crop: 'wheat' },
-    reward: { coins: 60 + n * 15, xp: 10 + n * 2 },
-    intro: [{ who: 'nine', mood: 'happy', text: 'Komşulara ekmek dağıtacağım. Biraz buğday getirir misin?' }],
-    outro: [{ who: 'nine', mood: 'love', text: 'Komşular sana dua ediyor! Sağ ol evladım.' }],
-  }),
-  (n) => ({
-    title: `Nine'ye ${6 + n * 3} odun getir`, goal: { type: 'deliverWood', count: 6 + n * 3 },
-    reward: { coins: 50 + n * 15, xp: 8 + n * 2, gems: 1 },
-    intro: [{ who: 'nine', mood: 'neutral', text: 'Akşamları serinledi, sobaya odun lazım.' }],
-    outro: [{ who: 'nine', mood: 'happy', text: 'Çıtır çıtır yanıyor! Çayımı demledim bile.' }],
-  }),
-  (n, level) => {
-    const crop = level >= 4 ? 'corn' : 'carrot';
-    return {
-      title: `Nine'ye ${5 + n} ${crop === 'corn' ? 'mısır' : 'havuç'} getir`,
-      goal: { type: 'deliver', count: 5 + n, crop },
-      reward: { coins: 80 + n * 20, xp: 12 + n * 2, gems: 1 },
-      intro: [{ who: 'nine', mood: 'wink', text: 'Yeni bir tarif denemek istiyorum. Bana biraz ürün getirir misin?' }],
+/** Görev üretmek için oyunun durumu (yapılamayacak görev verilmesin). */
+export interface QuestCtx {
+  level: number;
+  basketCap: number;
+  coop: number;
+  cows: number;
+  /** Ekilebilen ekinler. */
+  crops: string[];
+  /** Alınabilecek güçlendirme kaldı mı? */
+  upgradesLeft: number;
+  /** Açılmamış tarla sayısı. */
+  plotsLocked: number;
+}
+
+/** Hikâye dışı (günlük) bir görevin kaydedilen tarifi. */
+export interface QuestGen {
+  tpl: number;
+  count: number;
+  item?: string;
+}
+
+export interface QuestTemplate {
+  feasible(ctx: QuestCtx): boolean;
+  /** n: kaçıncı kez (zorluk), r: rastgele 0..1 */
+  pick(n: number, ctx: QuestCtx, r: () => number): { count: number; item?: string };
+  make(count: number, item: string | undefined): Omit<QuestDef, 'id'>;
+}
+
+/** Sepete sığacak teslim adedi. */
+export const fitBasket = (want: number, ctx: QuestCtx) => Math.max(2, Math.min(want, ctx.basketCap));
+const choose = <T,>(arr: T[], r: () => number): T => arr[Math.floor(r() * arr.length) % arr.length];
+const animalItems = (ctx: QuestCtx) => [...(ctx.coop > 0 ? ['egg'] : []), ...(ctx.cows > 0 ? ['milk'] : [])];
+
+/** Hikâye bittikten sonra Nine'nin her gün verdiği (günde 3) ricalar. */
+export const NINE_TEMPLATES: QuestTemplate[] = [
+  {
+    feasible: () => true,
+    pick: (n, ctx, r) => {
+      const item = choose(ctx.crops, r);
+      return { item, count: fitBasket(4 + n, ctx) };
+    },
+    make: (count, item = 'wheat') => ({
+      title: `Nine'ye ${count} ${itemLabel(item)} getir`, goal: { type: 'deliver', count, crop: item },
+      reward: { coins: 40 + count * 8, xp: 8 + count },
+      intro: [{ who: 'nine', mood: 'wink', text: `Yeni bir tarif denemek istiyorum. Bana ${count} ${itemLabel(item)} getirir misin?` }],
       outro: [{ who: 'nine', mood: 'love', text: 'Mmm, kokusu harika oldu! İlk tadı sana.' }],
-    };
+    }),
   },
-  (n) => ({
-    title: `Pazarda ${150 + n * 50} altın kazan`, goal: { type: 'earn', count: 150 + n * 50 },
-    reward: { coins: 90 + n * 20, xp: 14 + n * 2 },
-    intro: [{ who: 'nine', mood: 'neutral', text: 'Seraya yeni saksılar almak istiyorum. Pazarda biraz kazanç yapar mısın?' }],
-    outro: [{ who: 'nine', mood: 'happy', text: 'Yeni saksılar geldi! Çiçekler sana teşekkür ediyor.' }],
-  }),
+  {
+    feasible: () => true,
+    pick: (n) => ({ count: 6 + Math.min(n, 8) * 2 }),
+    make: (count) => ({
+      title: `Nine'ye ${count} odun getir`, goal: { type: 'deliverWood', count },
+      reward: { coins: 40 + count * 4, xp: 8 + Math.round(count / 2), gems: 1 },
+      intro: [{ who: 'nine', mood: 'neutral', text: `Akşamları serinledi, sobaya ${count} odun lazım.` }],
+      outro: [{ who: 'nine', mood: 'happy', text: 'Çıtır çıtır yanıyor! Çayımı demledim bile.' }],
+    }),
+  },
+  {
+    feasible: (ctx) => animalItems(ctx).length > 0,
+    pick: (n, ctx, r) => ({ item: choose(animalItems(ctx), r), count: fitBasket(3 + Math.ceil(n / 2), ctx) }),
+    make: (count, item = 'egg') => ({
+      title: `Nine'ye ${count} ${itemLabel(item)} getir`, goal: { type: 'deliver', count, crop: item },
+      reward: { coins: 50 + count * 12, xp: 10 + count },
+      intro: [{ who: 'nine', mood: 'happy', text: item === 'milk' ? 'Komşunun bebeği oldu, ona muhallebi yapacağım. Biraz süt lazım!' : 'Bayram çöreği yapacağım, yumurta lazım evladım.' }],
+      outro: [{ who: 'nine', mood: 'love', text: 'Ellerine sağlık! Komşular da çok sevinecek.' }],
+    }),
+  },
+  {
+    feasible: () => true,
+    pick: (n) => ({ count: 80 + Math.min(n, 10) * 30 }),
+    make: (count) => ({
+      title: `Pazarda ${count} altın kazan`, goal: { type: 'earn', count },
+      reward: { coins: Math.round(count * 0.4), xp: 10 + Math.round(count / 20) },
+      intro: [{ who: 'nine', mood: 'neutral', text: 'Seraya yeni saksılar almak istiyorum. Pazarda biraz kazanç yapar mısın?' }],
+      outro: [{ who: 'nine', mood: 'happy', text: 'Yeni saksılar geldi! Çiçekler sana teşekkür ediyor.' }],
+    }),
+  },
+  {
+    feasible: () => true,
+    pick: (n) => ({ count: 4 + Math.min(n, 6) }),
+    make: (count) => ({
+      title: `${count} kez ekim yap`, goal: { type: 'plant', count },
+      reward: { coins: 30 + count * 6, xp: 8 + count },
+      intro: [{ who: 'nine', mood: 'happy', text: 'Toprak boş kalmasın evladım. Tarlalara biraz tohum serpelim mi?' }],
+      outro: [{ who: 'nine', mood: 'love', text: 'Tarlalar yemyeşil! Deden görse ağlardı sevinçten.' }],
+    }),
+  },
 ];
 
-/** Sıradaki görevi döndürür: önce hikâye, sonra giderek zorlaşan tekrar eden ricalar. */
-export function questAt(index: number, level: number): QuestDef {
-  if (index < STORY_QUESTS.length) return STORY_QUESTS[index];
-  const n = index - STORY_QUESTS.length;
-  const t = REPEAT_TEMPLATES[n % REPEAT_TEMPLATES.length];
-  return { id: `r${n}`, ...t(Math.floor(n / REPEAT_TEMPLATES.length) + 1, level) };
+/** Sıradaki görevi döndürür: önce hikâye, sonra kaydedilmiş günlük görev tarifi. */
+export function questAt(index: number, gen: QuestGen | undefined, templates: QuestTemplate[] = NINE_TEMPLATES, prefix = 'r'): QuestDef {
+  if (prefix === 'r' && index < STORY_QUESTS.length) return STORY_QUESTS[index];
+  const g = gen ?? { tpl: 0, count: 3, item: 'wheat' };
+  const t = templates[g.tpl % templates.length];
+  return { id: `${prefix}${index}`, ...t.make(g.count, g.item) };
+}
+
+/** Yapılabilir şablonlardan birini seçip görev tarifi üretir (aynı şablon art arda gelmesin). */
+export function genQuest(templates: QuestTemplate[], n: number, ctx: QuestCtx, r: () => number, avoid = -1): QuestGen {
+  let ok = templates.map((t, i) => (t.feasible(ctx) ? i : -1)).filter((i) => i >= 0);
+  if (ok.length > 1) ok = ok.filter((i) => i !== avoid);
+  if (!ok.length) ok = [0];
+  const tpl = ok[Math.floor(r() * ok.length) % ok.length];
+  return { tpl, ...templates[tpl].pick(n, ctx, r) };
 }
