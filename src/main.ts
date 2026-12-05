@@ -1,6 +1,7 @@
 import './ui/styles.css';
 import * as THREE from 'three';
-import { clearSave, loadState, saveState } from './core/save';
+import { BUILD_ID, RESET_ON_UPDATE } from './config';
+import { clearSave, loadState, resetIfNewBuild, saveState } from './core/save';
 import { sfx, unlockAudio } from './core/sfx';
 import { formatDuration, now, skipTime } from './core/time';
 import { activeTweenCount, ease, tween, updateTweens } from './core/tween';
@@ -69,6 +70,7 @@ async function boot(): Promise<void> {
 
   const params = new URLSearchParams(location.search);
   if (params.has('reset')) clearSave();
+  const wasReset = RESET_ON_UPDATE && resetIfNewBuild(BUILD_ID);
   const debug = params.has('debug');
 
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -740,6 +742,8 @@ async function boot(): Promise<void> {
     };
     return { text: texts[idx] ?? '', dest, marker: idx < 6, y };
   };
+
+  if (wasReset) setTimeout(() => hud.toast('Yeni sürüm! Test için oyun sıfırdan başladı', true), 600);
 
   // --- Kayıt ---
   const save = () => saveState(game.state);

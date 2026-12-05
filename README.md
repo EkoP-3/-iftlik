@@ -20,6 +20,8 @@ npm run e2e
 
 URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?reset` kaydı siler.
 
+**Test dönemi:** `src/config.ts` içindeki `RESET_ON_UPDATE = true` iken her yeni build açıldığında kayıt silinir ve oyun sıfırdan başlar (ekranda "Yeni sürüm!" bildirimi çıkar). Aynı sürümde sayfayı yenilemek ilerlemeyi silmez. Yayından önce `false` yapılmalı.
+
 ## Kontroller
 - **Telefon:** ekranın alt %40'ında sürükle = yürü, iki parmak = yakınlaştır, hedefin üstünde çıkan butonlar = eylem.
 - **Bilgisayar:** WASD / ok tuşları = yürü, tekerlek = yakınlaştır, E / Boşluk / Enter = eylem ve diyaloğu ilerlet.

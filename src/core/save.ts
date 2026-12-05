@@ -19,6 +19,26 @@ export function loadState(nowMs: number, storage: Storage | undefined = safeStor
   }
 }
 
+const BUILD_KEY = 'ciftlik.build';
+
+/**
+ * Kayıt farklı bir sürümden kaldıysa siler (test dönemi: her güncellemede sıfırdan başla).
+ * Sıfırlama yapıldıysa true döner. İlk açılışta yalnızca sürümü not eder.
+ */
+export function resetIfNewBuild(build: string, storage: Storage | undefined = safeStorage()): boolean {
+  if (!storage) return false;
+  try {
+    const prev = storage.getItem(BUILD_KEY);
+    if (prev === build) return false;
+    storage.setItem(BUILD_KEY, build);
+    if (prev === null && !storage.getItem(KEY)) return false;
+    storage.removeItem(KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function saveState(state: GameState, storage: Storage | undefined = safeStorage()): boolean {
   if (!storage) return false;
   try {
