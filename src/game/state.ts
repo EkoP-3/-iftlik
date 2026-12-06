@@ -5,7 +5,7 @@ import type { QuestGen } from '../data/quests';
 import type { UpgradeId } from '../data/upgrades';
 import { PLOT_UNLOCK_COSTS, VALLEY_PLOT_COUNT } from '../data/upgrades';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 export const TREE_COUNT = 9;
 
 export interface PlotState {
@@ -29,8 +29,15 @@ export interface TreeState {
  * - ready: hedef tamam, ödül için görev verene dön
  */
 export interface QuestState {
-  /** Bu kişiden tamamlanan görev sayısı (sıradaki görevin sırası). */
+  /**
+   * Nine: hikâyede sıradaki görev (STORY_QUESTS sırası). Misafir: tamamlanan görev sayısı.
+   * Nine'nin hikâye dışı ricaları ayrıca `daily` ile sayılır.
+   */
   index: number;
+  /** Nine'nin tamamladığı günlük (hikâye dışı) rica sayısı. */
+  daily?: number;
+  /** Nine'nin şu anki görevi hikâyeden mi günlük ricadan mı (kabul edilince sabitlenir). */
+  cur?: 'story' | 'daily';
   status: 'new' | 'active' | 'ready';
   progress: number;
   /** Bir önceki görev bitince sayaçların değeri (sayaç görevleri buradan sayılır). */

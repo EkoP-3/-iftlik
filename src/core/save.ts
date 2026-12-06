@@ -2,6 +2,7 @@ import { COOP_MAX_LEVEL } from '../data/animals';
 import { FACTORY_IDS } from '../data/factories';
 import { ROOT_MAX, ROOTS } from '../data/heart';
 import { ORDER_KINDS } from '../data/orders';
+import { STORY_QUESTS } from '../data/quests';
 import {
   createNewState, newBoard, newFactories, newHeart, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState,
 } from '../game/state';
@@ -16,6 +17,8 @@ const BOARD_QUEST_INDEX = 10;
 /** v6: hikâyenin sonuna Kalp ve değirmen görevleri eklendi (eski hikâye 17 görevdi). */
 const HEART_QUEST_INDEX = 17;
 const HEART_QUESTS = 3;
+/** v7: q4'ten sonra güçlendirme görevi (u1) eklendi; hikâye ve günlük ricalar ayrı sayılır. */
+const UPGRADE_QUEST_INDEX = 4;
 
 /** Kayıt yükler; bozuk ya da eski kayıtlarda eksik alanları varsayılanlarla tamamlar. */
 export function loadState(nowMs: number, storage: Storage | undefined = safeStorage()): GameState {
@@ -97,6 +100,12 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
   if ((data.version ?? 1) < 5 && merged.quest.index >= BOARD_QUEST_INDEX) merged.quest.index += 1;
   // v6: hikâye bitmiş eski kayıtlar günlük ricalarına devam eder (Kalbe yine de inebilir).
   if ((data.version ?? 1) < 6 && merged.quest.index >= HEART_QUEST_INDEX) merged.quest.index += HEART_QUESTS;
+  if ((data.version ?? 1) < 7) {
+    const q = merged.quest;
+    if (q.index >= UPGRADE_QUEST_INDEX) q.index += 1;
+    if (q.index > STORY_QUESTS.length) { q.daily = q.index - STORY_QUESTS.length; q.index = STORY_QUESTS.length; }
+    q.cur = undefined;
+  }
   merged.guests = Object.fromEntries(Object.entries(data.guests ?? {}).map(([k, q]) => [k, fixQuest(q)]));
   merged.counters = { ...(data.counters ?? {}) };
   merged.dairy = { cows: Array.isArray(data.dairy?.cows) ? data.dairy.cows.map((c) => ({ startedAt: +c.startedAt || 0, waiting: +c.waiting || 0 })) : [] };

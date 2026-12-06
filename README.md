@@ -28,10 +28,16 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?re
 
 ## Oyunda neler var
 - **Mantar ev:** başlangıçta karşında duran ev. Kapıya yaklaşınca "Gir" butonu çıkar; içeride küçük bir sera var.
-- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (20 görevlik hikâye, ardından giderek zorlaşan ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve Nine'ninkiler +1 kalp (dostluk) verir.
-  - **Günde 3 rica:** Nine günde en fazla 3 görev verir (hikâye dahil); sonra "yarın yine gel" der ve oyuncu özgürce çiftliğiyle uğraşır. Yeni gün yerel gece yarısında başlar. Test döneminde Nine'nin "dinleniyor" konuşmasında **"Yarına atla (test)"** seçeneği vardır.
+- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (21 görevlik hikâye, ardından giderek zorlaşan ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve Nine'ninkiler +1 kalp (dostluk) verir.
+  - **İki iz:** hikâye görevlerinde günlük sınır yoktur; Nine ilk gün her şeyi art arda öğretir (ek, buğday, odun, pazar, **dükkândan güçlendirme (u1)**, …). Sıradaki hikâye görevi seviye bekliyorsa Nine bir kez "Seviye X olunca sana anlatacağım bir şey var" der ve araya **günlük ricalar** koyar; seviye gelince (rica henüz kabul edilmediyse) hikâye öne geçer.
+  - **Günde 3 rica:** günlük ricalar (hikâye dışı) günde en fazla 3 tanedir; sonra "yarın yine gel" der. Yeni gün yerel gece yarısında başlar. Test döneminde Nine'nin "dinleniyor" konuşmasında **"Yarına atla (test)"** seçeneği vardır.
+  - **Ödüller tek formülle** (`src/data/rewards.ts`): ölçü istenenlerin pazar değeridir. Sipariş = değer × 1,4 / 1,6 / 1,8 (hızlı / büyük / karışık; acil ×1,4) + 5; rica = değer × 1,8 + 10 + seviye (+1 kalp). Emek görevleri (ekim, kesim, sipariş, iyilik) değere çevrilir. Hikâye ödülleri aynı eğriye göre elle ayarlıdır.
   - **Teslim görevleri** ("Nine'ye 9 buğday getir") sepetteki ürünü sayar: pazarda satılan ürün görev çubuğundan düşer. Yeterince olunca Nine'ye konuşup verilir.
-  - **Sayaç görevleri** (ek, kazan, kes, aç, güçlendir) bir önceki görevin bittiği andan itibaren sayılır. Görev verilmeden önce zaten yapılmışsa Nine ekstra bir cümleyle ("Sana ... diyecektim ama sen çoktan halletmişsin!") ödülü doğrudan verir.
+  - **Sayaç görevleri** (ek, kazan, kes, aç, güçlendir) bir önceki görevin bittiği andan itibaren sayılır. Görev verilmeden önce zaten yapılmışsa hikâye anlatısı tekrar edilmez: hikâye görevlerinde Nine'nin kendine özgü "fark etme" satırları (`early`), günlük ricalarda tek kısa cümle söylenir ve ödül doğrudan verilir.
+  - **Yön oku:** görev kimliğine ve eksik kalan adıma bakar: teslim görevinde istenen ekinin olgun tarlasını, yoksa büyüyenini, yoksa boş tarlayı gösterir; seçmeli görevde eksiği az olan seçeneğe gider. İpucu yazısı yalnızca ilk hikâye görevlerinde ve görev bitmemişken çıkar.
+  - **Bildirimler** üst barın altında küçük ve tek satırdır; en fazla 3 tanesi görünür, fazlası sıraya girer, aynısı art arda gelirse "×2" olur. Seviye atlayınca tek bir **seviye kartı** çıkar (açılan ekin, yer, gelen misafir altında kısa satırlar).
+  - **Çanta:** sağ üstte sepetin yanındaki çanta simgesi. Sepetteki ürünler kutucuklarda görünür; pazarın yanındayken bir kutucuğu **tezgâha sürüklemek** o ürünün hepsini satar, kutucuğa dokunmak –/+ adet seçici açar. "Hepsini sat" da durur. Diyalog açıkken joystick gizlenir.
+  - **Güçlendirmeler:** alınabilecek bir güçlendirme varsa dükkânın üstünde balon çıkar; dükkânda en uygun olanı **"Önerilen"** rozetiyle başta durur ve kartlarda "şu an → sonra" farkı yazar. İlk fiyatlar: sepet 20, hız 25, gübre 50 altın.
   - Sol üstteki görev kartları (Nine + istekte bulunan misafirler, telefonda en fazla 3 kart) mantar evin içinde gizlenir.
   - **Görev çeşitleri** (hepsi `src/data/quests.ts` içinde, Nine'nin ve misafirlerin rastgele ricalarında karışık gelir):
     - **Seçmeli:** "6 havuç *ya da* 4 süt getir": hangisi sepette varsa o teslim edilir; kart en yakın seçeneği gösterir.
@@ -86,7 +92,7 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?re
   - Beğenilmeyen sipariş **iki dokunuşla değiştirilir** (30 sn sonra yenisi gelir).
   - Günde **5 sipariş** tamamlanınca sandık açılır (seviyeyle büyüyen altın + 2 elmas + XP). Sayaç her gün sıfırlanır.
   - Siparişlerin sepete girecek kısmı her zaman sepet kapasitesine sığar.
-- **Adanın Kalbi (seviye 7):** Nine, mantar evin altından gelen bir sesten bahseder. Evin içindeki kapaktan bodruma inilir; köklerin arasında Adanın Kalbi atar. Değerler `src/data/heart.ts` içinde.
+- **Adanın Kalbi (seviye 7):** Nine, mantar evin altından gelen bir sesten bahseder. Evin içindeki kapaktan bodruma inilir; köklerin arasında Adanın Kalbi atar. İlk inişte Nine merdivenin başından seslenir ve Kalbi kısaca anlatır. Değerler `src/data/heart.ts` içinde.
   - **İkram sepetleri:** her sepet birkaç kalem ister (ürün, odun, Nine'nin kalpleri). Kalemler parça parça bırakılabilir, ilerleme saklanır. Nine'nin kalpleri ayrı bir "harcanabilir" sayaçtan düşer; dostluk göstergesi azalmaz.
   - **Uyanış:** ilk ikram (6 buğday, 3 havuç, 2 yumurta, 2 kalp) Kalbi uyandırır ve kuzeydeki kırık köprüyü onarır: **Arka Vadi** açılır.
   - **4 kök:** sıradaki basamaklarını oyuncu seçer (şimdilik her kökte 2 basamak, ileride 5).

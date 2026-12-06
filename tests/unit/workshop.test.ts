@@ -216,6 +216,6 @@ describe('atölyeler', () => {
     expect(o.factories.mill.built).toBe(false);
     expect(o.heart.total).toBe(0);
     expect(o.plots.length).toBe(g.state.plots.length);
-    expect(o.quest.index).toBe(20);
+    expect(o.quest.index).toBe(21); // v7: u1 eklendi
   });
 });

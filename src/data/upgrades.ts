@@ -11,9 +11,9 @@ export interface UpgradeDef {
 }
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'speed', name: 'Hızlı Çizmeler', icon: '👢', desc: 'Yürüme hızı +12%', maxLevel: 5, baseCost: 30, costMult: 1.8 },
-  { id: 'basket', name: 'Büyük Sepet', icon: '🧺', desc: 'Sepet kapasitesi +6', maxLevel: 6, baseCost: 25, costMult: 1.7 },
-  { id: 'growth', name: 'Sihirli Gübre', icon: '✨', desc: 'Büyüme süresi -10%', maxLevel: 5, baseCost: 60, costMult: 2.0 },
+  { id: 'speed', name: 'Hızlı Çizmeler', icon: '👢', desc: 'Yürüme hızı +12%', maxLevel: 5, baseCost: 25, costMult: 1.8 },
+  { id: 'basket', name: 'Büyük Sepet', icon: '🧺', desc: 'Sepet kapasitesi +6', maxLevel: 6, baseCost: 20, costMult: 1.7 },
+  { id: 'growth', name: 'Sihirli Gübre', icon: '✨', desc: 'Büyüme süresi -10%', maxLevel: 5, baseCost: 50, costMult: 2.0 },
   { id: 'yield', name: 'Bereketli Toprak', icon: '🌱', desc: 'Hasatta +1 ürün', maxLevel: 3, baseCost: 120, costMult: 2.5 },
 ];
 

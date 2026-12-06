@@ -45,7 +45,7 @@ export interface GameEvents extends Record<string, unknown> {
   changed: void;
   planted: { plot: number; cropId: string };
   harvested: { plot: number; cropId: string; amount: number };
-  sold: { amount: number; coins: number };
+  sold: { amount: number; coins: number; items: Record<string, number> };
   upgraded: { id: UpgradeId; level: number };
   plotUnlocked: { plot: number };
   xp: { amount: number };
@@ -122,6 +122,7 @@ export class Game {
 
   /** Görev hedefi tamam: ödül için görev verene dönülür. Süreli bonus burada kontrol edilir. */
   private markReady(g: GiverId, st: QuestState, q: QuestDef, early = false): void {
+    if (g === 'nine' && !st.cur) st.cur = this.nineDaily(st) ? 'daily' : 'story';
     st.status = 'ready';
     st.progress = q.goal.count;
     st.bonusOk = !!q.bonus && (early || now() - (st.acceptedAt ?? 0) <= q.bonus.seconds * 1000);
@@ -187,23 +188,41 @@ export class Game {
 
   /** Sepetteki her şeyi pazarda satar. Satılan ürünler teslim görevlerinden de düşer. */
   sellAll(): Result<{ amount: number; coins: number }> {
+    return this.sell(Object.entries(this.state.basket));
+  }
+
+  /** Sepetten tek bir ürünü (n adet; verilmezse hepsini) satar. */
+  sellItem(id: string, n?: number): Result<{ amount: number; coins: number }> {
+    const have = this.state.basket[id] ?? 0;
+    if (have <= 0) return { ok: false, reason: 'empty' };
+    const k = Math.max(1, Math.min(have, Math.floor(n ?? have)));
+    return this.sell([[id, k]]);
+  }
+
+  private sell(list: [string, number][]): Result<{ amount: number; coins: number }> {
     const s = this.state;
     let amount = 0;
     let coins = 0;
-    for (const [id, qty] of Object.entries(s.basket)) {
+    const sold: Record<string, number> = {};
+    for (const [id, qty] of list) {
       const price = itemPrice(id);
       if (!price || qty <= 0) continue;
       amount += qty;
       coins += qty * price;
+      sold[id] = qty;
     }
     if (amount === 0) return { ok: false, reason: 'empty' };
-    s.basket = {};
+    for (const [id, qty] of Object.entries(sold)) {
+      const left = (s.basket[id] ?? 0) - qty;
+      if (left > 0) s.basket[id] = left;
+      else delete s.basket[id];
+    }
     s.coins += coins;
     s.stats.sold += amount;
     s.stats.earned += coins;
     this.count('earn', coins);
     this.learn('market');
-    this.events.emit('sold', { amount, coins });
+    this.events.emit('sold', { amount, coins, items: sold });
     this.changed();
     return { ok: true, amount, coins };
   }
@@ -673,18 +692,40 @@ export class Game {
    * prev: bir önceki görevin tarifi; zincir görevse sıradaki adım gelir, değilse aynı şablon art arda gelmez.
    */
   private ensureGen(g: GiverId, st: QuestState, prev?: QuestGen): void {
-    const story = g === 'nine' && st.index < STORY_QUESTS.length;
-    if (story || st.gen) return;
-    const n = g === 'nine' ? st.index - STORY_QUESTS.length + 1 : st.index + 1;
+    if (st.gen || (g === 'nine' && !this.nineDaily(st))) return;
+    const k = g === 'nine' ? STORY_QUESTS.length + (st.daily ?? 0) : st.index;
+    const n = g === 'nine' ? (st.daily ?? 0) + 1 : st.index + 1;
     const ctx = this.questCtx();
-    const r = rng(hash(g) + st.index * 7919);
+    const r = rng(hash(g) + k * 7919);
     st.gen = nextInChain(this.templatesOf(g), prev, n, ctx, r) ?? genQuest(this.templatesOf(g), n, ctx, r, prev?.tpl ?? -1);
+  }
+
+  /**
+   * Nine şu an günlük rica mı veriyor? Hikâye bittiyse ya da sıradaki hikâye görevi seviye bekliyorsa evet.
+   * Kabul edilen görevin türü sabittir; yeni görev beklerken seviye atlanırsa hikâye öne geçer.
+   */
+  private nineDaily(st: QuestState): boolean {
+    if (st.status !== 'new' && st.cur) return st.cur === 'daily';
+    if (st.index >= STORY_QUESTS.length) return true;
+    return (STORY_QUESTS[st.index].minLevel ?? 0) > this.state.level;
+  }
+
+  /** Nine hikâye görevi mi veriyor (ilk günler; günlük sınır yok)? */
+  inStory(): boolean {
+    return !this.nineDaily(this.questState('nine'));
+  }
+
+  /** Bekleyen (seviye kilitli) sıradaki hikâye görevi; yoksa null. */
+  pendingStory(): QuestDef | null {
+    const st = this.questState('nine');
+    if (st.index >= STORY_QUESTS.length || !this.nineDaily(st)) return null;
+    return STORY_QUESTS[st.index];
   }
 
   quest(g: GiverId = 'nine'): QuestDef {
     const st = this.questState(g);
     this.ensureGen(g, st);
-    if (g === 'nine') return questAt(st.index, st.gen);
+    if (g === 'nine') return this.nineDaily(st) ? questAt(STORY_QUESTS.length + (st.daily ?? 0), st.gen) : questAt(st.index, undefined);
     return questAt(st.index, st.gen, this.templatesOf(g), `${g}-`);
   }
 
@@ -696,6 +737,7 @@ export class Game {
   /** Bugünkü görev hakkı doldu mu (yeni görev yarın)? */
   resting(g: GiverId = 'nine'): boolean {
     const st = this.questState(g);
+    if (g === 'nine' && !this.nineDaily(st)) return false;
     return st.status === 'new' && st.done >= this.dailyLimit(g);
   }
 
@@ -810,6 +852,7 @@ export class Game {
     if (st.status !== 'new') return { ok: false, reason: 'busy' };
     if (this.resting(g) || this.questLocked(g)) return { ok: false, reason: 'locked' };
     st.status = 'active';
+    if (g === 'nine') st.cur = this.nineDaily(st) ? 'daily' : 'story';
     st.progress = 0;
     st.acceptedAt = now();
     st.bonusOk = undefined;
@@ -869,13 +912,17 @@ export class Game {
     s.gems += r.gems ?? 0;
     s.wood += r.wood ?? 0;
     if (g === 'nine') s.hearts += 1;
-    const prev = st.gen;
-    st.index += 1;
+    const daily = g !== 'nine' || this.nineDaily(st);
+    const prev = daily ? st.gen : undefined;
+    if (g === 'nine' && daily) st.daily = (st.daily ?? 0) + 1;
+    else st.index += 1;
     st.status = 'new';
+    st.cur = undefined;
     st.progress = 0;
     st.base = { ...s.counters };
-    st.done += 1;
-    st.gen = undefined;
+    // Günlük sınır yalnızca hikâye dışı ricalarda sayılır.
+    if (daily) st.done += 1;
+    if (daily) st.gen = undefined;
     st.acceptedAt = undefined;
     st.bonusOk = undefined;
     this.ensureGen(g, st, prev);

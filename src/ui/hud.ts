@@ -5,7 +5,7 @@ import { FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from '../data/factories';
 import { MILESTONES, ROOT_MAX, ROOTS, ROOTS_DEF, type BasketKey, type RootId } from '../data/heart';
 import { CUSTOMERS, DAILY_ORDER_GOAL, KIND_INFO, ORDER_NOTES, chestReward } from '../data/orders';
 import { dative, itemLabel } from '../data/quests';
-import { UPGRADES } from '../data/upgrades';
+import { UPGRADE_BY_ID, UPGRADES } from '../data/upgrades';
 import type { Game, GiverId } from '../game/game';
 import { basketCapacity, basketCount, craftMultiplier, factorySlots, itemName, itemPrice, upgradeCost, xpToNext } from '../game/rules';
 import { critterPortrait, ninePortrait } from './dialog';
@@ -41,6 +41,12 @@ export class Hud {
   /** Atölye / Kalp paneli açıkken: imza değişince yeniden çizilir. */
   private live: { kind: string; render: () => void; sig: () => string; last: string } | null = null;
   onShopChange: (() => void) | null = null;
+  /** Çanta düğmesine dokununca. */
+  onBag: (() => void) | null = null;
+  /** Oyuncu pazar tezgâhının yanında mı (çanta panelinde satış açılır). */
+  private nearMarket = false;
+  /** Ekranda en fazla 3 bildirim; fazlası sırada bekler. */
+  private toastQueue: { html: string; cls: string; ms: number }[] = [];
 
   constructor(root: HTMLElement, private game: Game) {
     this.root = root;
@@ -57,7 +63,10 @@ export class Hud {
           <div class="pill" data-k="coins"><span class="ic">${ICONS.coin}</span><span data-k="coinsV">0</span></div>
           <div class="pill" data-k="gems"><span class="ic">${ICONS.gem}</span><span data-k="gemsV">0</span></div>
           <div class="pill" data-k="wood"><span class="ic">${ICONS.wood}</span><span data-k="woodV">0</span></div>
-          <div class="pill" data-k="basket"><span class="ic">${ICONS.basket}</span><span data-k="basketV">0</span></div>
+          <div class="pill-row">
+            <button class="bag-btn interactive" data-k="bag" aria-label="Çanta">${ICONS.bag}</button>
+            <div class="pill" data-k="basket"><span class="ic">${ICONS.basket}</span><span data-k="basketV">0</span></div>
+          </div>
         </div>
       </div>
       <div class="fade" data-k="fade"></div>
@@ -68,6 +77,7 @@ export class Hud {
       <div data-k="modal"></div>
     `;
     root.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => (this.el[e.dataset.k!] = e));
+    this.el.bag.addEventListener('click', () => this.onBag?.());
   }
 
   /** Her karede çağrılır; yalnızca değişen değerleri DOM'a yazar. */
@@ -325,13 +335,59 @@ export class Hud {
     }
   }
 
+  /**
+   * Kısa bildirim: üst barın altında, küçük ve tek satır. Aynı metin art arda gelirse
+   * yenisi açılmaz, var olanın üstüne "×2" yazılır.
+   */
   toast(text: string, big = false): void {
-    const t = document.createElement('div');
-    t.className = `toast ${big ? 'big' : ''}`;
-    t.innerHTML = text;
-    this.el.toasts.appendChild(t);
-    while (this.el.toasts.children.length > 3) this.el.toasts.firstChild!.remove();
-    setTimeout(() => t.remove(), 2300);
+    const wrap = this.el.toasts;
+    for (const t of Array.from(wrap.children) as HTMLElement[]) {
+      if (t.dataset.text === text && !t.classList.contains('out')) {
+        const n = Number(t.dataset.n ?? '1') + 1;
+        t.dataset.n = String(n);
+        let x = t.querySelector<HTMLElement>('.t-x');
+        if (!x) { x = document.createElement('b'); x.className = 't-x'; t.appendChild(x); }
+        x.textContent = `×${n}`;
+        this.restartAnim(x, 'bump');
+        this.armToast(t, 2600);
+        return;
+      }
+    }
+    const queued = this.toastQueue.find((q) => q.html === text);
+    if (queued) return;
+    this.toastQueue.push({ html: text, cls: big ? 'big' : '', ms: big ? 3200 : 2600 });
+    this.pumpToasts();
+  }
+
+  /** Seviye atlama kartı: başlık ve altında en fazla üç küçük satır (yeni ekin, açılan yer …). */
+  levelCard(level: number, lines: { icon: string; text: string }[]): void {
+    const rows = lines.slice(0, 3).map((l) => `<div class="lc-row"><span class="lc-ic">${l.icon}</span><span>${l.text}</span></div>`).join('');
+    const html = `<div class="lc-head"><span class="lc-badge">${level}</span><span>Seviye ${level}!</span><span class="lc-gem">+1 ${ICONS.gem}</span></div>${rows}`;
+    // Seviye kartı sıranın önüne geçer.
+    this.toastQueue.unshift({ html, cls: 'level-card', ms: 4200 });
+    this.pumpToasts();
+  }
+
+  private pumpToasts(): void {
+    const wrap = this.el.toasts;
+    while (this.toastQueue.length && wrap.querySelectorAll('.toast:not(.out)').length < 3) {
+      const q = this.toastQueue.shift()!;
+      const t = document.createElement('div');
+      t.className = `toast ${q.cls}`;
+      t.dataset.text = q.html;
+      t.innerHTML = q.html;
+      if (q.cls === 'level-card') wrap.prepend(t);
+      else wrap.appendChild(t);
+      this.armToast(t, q.ms);
+    }
+  }
+
+  private armToast(t: HTMLElement, ms: number): void {
+    clearTimeout(Number(t.dataset.timer));
+    t.dataset.timer = String(setTimeout(() => {
+      t.classList.add('out');
+      setTimeout(() => { t.remove(); this.pumpToasts(); }, 260);
+    }, ms));
   }
 
   floater(x: number, y: number, text: string): void {
@@ -367,16 +423,31 @@ export class Hud {
     this.live = null;
     const render = () => {
       const s = this.game.state;
-      const rows = UPGRADES.map((u) => {
+      const cost = (u: (typeof UPGRADES)[number]) => upgradeCost(u.id, s.upgrades[u.id]);
+      const open = UPGRADES.filter((u) => s.upgrades[u.id] < u.maxLevel);
+      const best = open.filter((u) => s.coins >= cost(u)).sort((a, b) => cost(a) - cost(b))[0]
+        ?? open.sort((a, b) => cost(a) - cost(b))[0];
+      const list = best ? [best, ...UPGRADES.filter((u) => u !== best)] : UPGRADES;
+      const delta = (id: string, l: number): string => {
+        switch (id) {
+          case 'speed': return `Hız +%${12 * l} → <b>+%${12 * (l + 1)}</b>`;
+          case 'basket': return `Sepet ${10 + 6 * l} → <b>${16 + 6 * l}</b>`;
+          case 'growth': return `Büyüme -%${10 * l} → <b>-%${10 * (l + 1)}</b>`;
+          default: return `Hasat +${l} → <b>+${l + 1}</b> ürün`;
+        }
+      };
+      const rows = list.map((u) => {
         const lvl = s.upgrades[u.id];
         const max = lvl >= u.maxLevel;
-        const cost = upgradeCost(u.id, lvl);
-        const cls = max ? 'max' : s.coins >= cost ? '' : 'cant';
+        const c = cost(u);
+        const cls = max ? 'max' : s.coins >= c ? '' : 'cant';
         const dots = Array.from({ length: u.maxLevel }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
-        return `<div class="up-row">
+        const rec = u === best && !max;
+        return `<div class="up-row ${rec ? 'rec' : ''}">
+          ${rec ? '<span class="rec-badge">Önerilen</span>' : ''}
           <div class="up-ic">${ICONS[UP_ICONS[u.id] ?? 'star']}</div>
-          <div class="up-info"><div class="up-name">${u.name}</div><div class="up-desc">${u.desc}</div><div class="dots">${dots}</div></div>
-          <button class="buy ${cls}" data-up="${u.id}">${max ? 'MAKS' : `${ICONS.coin}${fmt(cost)}`}</button>
+          <div class="up-info"><div class="up-name">${u.name}</div><div class="up-desc">${max ? u.desc : delta(u.id, lvl)}</div><div class="dots">${dots}</div></div>
+          <button class="buy ${cls}" data-up="${u.id}">${max ? 'MAKS' : `${ICONS.coin}${fmt(c)}`}</button>
         </div>`;
       }).join('');
       this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive">
@@ -396,6 +467,121 @@ export class Hud {
     };
     render();
     this.onShopChange?.();
+  }
+
+  setNearMarket(v: boolean): void {
+    this.nearMarket = v;
+  }
+
+  /**
+   * Çanta: sepetteki ürünler kutucuklarda. Pazarın yanındaysa kutucuk tezgâha sürüklenince
+   * o ürünün hepsi satılır; kutucuğa dokununca adet seçici açılır.
+   */
+  openBag(h: { sell(id: string, n?: number): void; sellAll(): void; shop(): void }): void {
+    const game = this.game;
+    let sel: string | null = null;
+    let qty = 1;
+    let bounce = false;
+    const sig = () => [JSON.stringify(game.state.basket), basketCapacity(game.state), this.nearMarket, sel, qty].join('|');
+    const draw = () => {
+      const s = game.state;
+      const items = Object.entries(s.basket).filter(([, n]) => n > 0);
+      if (sel && !s.basket[sel]) sel = null;
+      if (sel) qty = Math.max(1, Math.min(qty, s.basket[sel]));
+      const bc = basketCount(s), cap = basketCapacity(s);
+      const total = items.reduce((a, [id, n]) => a + n * itemPrice(id), 0);
+      const tiles = items.map(([id, n]) => `<div class="bag-tile ${sel === id ? 'sel' : ''}" data-id="${id}">
+          <div class="bt-ic">${cropIcon(id)}</div><b class="bt-n">${n}</b>
+          <div class="bt-p">${ICONS.coin}${itemPrice(id)}</div></div>`).join('');
+      const near = this.nearMarket;
+      const fill = Math.min(100, Math.round((bc / cap) * 100));
+      let foot = '';
+      if (!items.length) foot = '<div class="bag-empty">Çantan boş. Tarladan hasat et, hayvanlardan ürün topla!</div>';
+      else if (near) {
+        const step = sel ? `<div class="bag-step">
+            <span class="bs-ic">${cropIcon(sel)}</span><span class="bs-name">${itemName(sel)}</span>
+            <button class="bs-b" data-q="-1">–</button><b class="bs-q">${qty}</b><button class="bs-b" data-q="1">+</button>
+            <button class="buy small" data-sell-one>Sat ${ICONS.coin}${qty * itemPrice(sel)}</button></div>` : '';
+        foot = `<div class="bag-stall ${bounce ? 'bump' : ''}" data-k2="stall">${ICONS.shop}<span>Satmak istediğin ürünü <b>tezgâha sürükle</b></span></div>
+          ${step}
+          <button class="buy wide" data-sell-all>Hepsini sat<span class="c-cost">${ICONS.coin}${fmt(total)}</span></button>`;
+      } else {
+        foot = '<div class="bag-hint">Satmak için pazar tezgâhının yanına git.</div>';
+      }
+      const basketUp = UPGRADE_BY_ID.basket;
+      const canUp = s.upgrades.basket < basketUp.maxLevel;
+      const upLine = canUp && bc >= cap * 0.8
+        ? `<button class="bag-up" data-shop>${ICONS.basket}<span>Dükkânda <b>Büyük Sepet</b>: ${cap} → ${cap + 6}</span><span class="c-cost">${ICONS.coin}${fmt(upgradeCost('basket', s.upgrades.basket))}</span></button>` : '';
+      this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive bag-panel">
+        <div class="panel-head"><span style="width:42px"></span><h2>Çanta</h2><button class="close">✕</button></div>
+        <div class="bag-cap"><div class="bag-bar"><i style="width:${fill}%" class="${bc >= cap ? 'full' : ''}"></i></div><span>${bc}/${cap}</span></div>
+        <div class="bag-grid">${tiles}</div>
+        ${foot}${upLine}
+      </div></div>`;
+      bounce = false;
+      const m = this.el.modal;
+      m.querySelector('.close')!.addEventListener('click', () => this.closeShop());
+      m.querySelector('.modal-back')!.addEventListener('click', (e) => { if (e.target === e.currentTarget) this.closeShop(); });
+      m.querySelector('[data-shop]')?.addEventListener('click', () => h.shop());
+      m.querySelector('[data-sell-all]')?.addEventListener('click', () => { bounce = true; sel = null; h.sellAll(); live(); });
+      m.querySelector('[data-sell-one]')?.addEventListener('click', () => { if (sel) { bounce = true; h.sell(sel, qty); live(); } });
+      m.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => b.addEventListener('click', () => {
+        if (!sel) return;
+        qty = Math.max(1, Math.min(s.basket[sel] ?? 1, qty + Number(b.dataset.q)));
+        live();
+      }));
+      m.querySelectorAll<HTMLElement>('.bag-tile').forEach((t) => this.dragTile(t, (dropped) => {
+        const id = t.dataset.id!;
+        if (dropped) { bounce = true; sel = null; h.sell(id); live(); return; }
+        if (sel === id) sel = null; else { sel = id; qty = s.basket[id] ?? 1; }
+        live();
+      }));
+    };
+    const live = () => this.live?.render();
+    this.openLive('bag', sig, draw);
+  }
+
+  /** Kutucuğu sürükleme: tezgâha bırakılırsa done(true), kısa dokunuşta done(false). */
+  private dragTile(tile: HTMLElement, done: (dropped: boolean) => void): void {
+    tile.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const sx = e.clientX, sy = e.clientY;
+      let ghost: HTMLElement | null = null;
+      const stall = () => this.el.modal.querySelector<HTMLElement>('.bag-stall');
+      const over = (x: number, y: number) => {
+        const r = stall()?.getBoundingClientRect();
+        return !!r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 16 && y <= r.bottom + 16;
+      };
+      try { tile.setPointerCapture(e.pointerId); } catch { /* eski tarayıcılar */ }
+      const move = (ev: PointerEvent) => {
+        if (!ghost && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 8) {
+          if (!stall()) return;
+          ghost = tile.cloneNode(true) as HTMLElement;
+          ghost.classList.add('bag-ghost');
+          this.el.modal.appendChild(ghost);
+          tile.classList.add('dragging');
+        }
+        if (ghost) {
+          ghost.style.left = `${ev.clientX}px`;
+          ghost.style.top = `${ev.clientY}px`;
+          stall()?.classList.toggle('hot', over(ev.clientX, ev.clientY));
+        }
+      };
+      const up = (ev: PointerEvent) => {
+        tile.removeEventListener('pointermove', move);
+        tile.removeEventListener('pointerup', up);
+        tile.removeEventListener('pointercancel', up);
+        if (ghost) {
+          ghost.remove();
+          tile.classList.remove('dragging');
+          stall()?.classList.remove('hot');
+          if (ev.type === 'pointerup' && over(ev.clientX, ev.clientY)) done(true);
+        } else if (ev.type === 'pointerup') done(false);
+      };
+      tile.addEventListener('pointermove', move);
+      tile.addEventListener('pointerup', up);
+      tile.addEventListener('pointercancel', up);
+    });
   }
 
   /**

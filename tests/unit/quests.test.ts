@@ -87,7 +87,7 @@ describe('Nane Nine görevleri', () => {
     expect(r.ok).toBe(true);
     expect(g.state.coins).toBe(coins + STORY_QUESTS[0].reward.coins!);
     expect(g.state.hearts).toBe(1);
-    expect(g.state.quest).toMatchObject({ index: 1, status: 'new', done: 1 });
+    expect(g.state.quest).toMatchObject({ index: 1, status: 'new', done: 0 }); // hikâye görevleri günlük sınıra sayılmaz
     // Sıradaki görevin sayaçları bu andan başlar: eski ekimler sayılmaz.
     expect(g.completeEarly()).toEqual({ ok: false, reason: 'not_ready' });
   });
@@ -120,7 +120,8 @@ describe('Nane Nine görevleri', () => {
   });
 
   it('teslim görevi sepetten ürün alır', () => {
-    const g = atQuest(4); // 6 buğday getir
+    const i5 = STORY_QUESTS.findIndex((q) => q.id === 'q5'); // 6 buğday getir
+    const g = atQuest(i5);
     const s = g.state;
     g.acceptQuest();
     s.basket.wheat = 4;
@@ -131,7 +132,7 @@ describe('Nane Nine görevleri', () => {
     expect(s.basket.wheat).toBe(1);
     const coins = s.coins;
     g.claimQuest();
-    expect(s.coins).toBe(coins + STORY_QUESTS[4].reward.coins!);
+    expect(s.coins).toBe(coins + STORY_QUESTS[i5].reward.coins!);
   });
 
   it('odun görevi eldeki odunu sayar ve teslimde odunu alır', () => {
@@ -189,14 +190,45 @@ describe('Nane Nine görevleri', () => {
     expect(loadState(now(), storage).learned).toEqual(['market']);
   });
 
-  it('seviye isteyen görev kilitli kalır', () => {
+  it('seviye isteyen hikâye görevi beklerken Nine günlük rica verir; seviye gelince hikâye öne geçer', () => {
     const idx = STORY_QUESTS.findIndex((q) => q.id === 'q11'); // mısır, seviye 4
     const g = atQuest(idx);
-    expect(g.questLocked()).toBe(true);
-    expect(g.giverStatus()).toBe('locked');
-    expect(g.acceptQuest()).toEqual({ ok: false, reason: 'locked' });
+    g.state.level = 3;
+    expect(g.inStory()).toBe(false);
+    expect(g.pendingStory()?.id).toBe('q11');
+    expect(g.quest().id).not.toBe('q11');
+    expect(g.giverStatus()).toBe('new');
+    // Kabul edilmemiş rica seviye atlayınca hikâyeye yer açar.
     g.state.level = 4;
+    expect(g.inStory()).toBe(true);
+    expect(g.quest().id).toBe('q11');
     expect(g.acceptQuest().ok).toBe(true);
+  });
+
+  it('kabul edilen günlük rica seviye atlansa da değişmez; bitince hikâyeye dönülür', () => {
+    const idx = STORY_QUESTS.findIndex((q) => q.id === 'q11');
+    const g = atQuest(idx);
+    g.state.level = 3;
+    g.acceptQuest();
+    const daily = g.quest();
+    g.state.level = 4;
+    expect(g.quest()).toEqual(daily);
+    g.state.quest.status = 'ready';
+    expect(g.claimQuest().ok).toBe(true);
+    expect(g.state.quest).toMatchObject({ index: idx, daily: 1, done: 1 });
+    expect(g.quest().id).toBe('q11');
+  });
+
+  it('ilk gün hikâyede günlük sınır yok: ilk beş görev art arda alınır', () => {
+    const g = new Game(createNewState(now()));
+    g.state.level = 3;
+    for (let i = 0; i < 6; i++) {
+      expect(g.resting()).toBe(false);
+      expect(g.acceptQuest().ok, `görev ${i}`).toBe(true);
+      g.state.quest.status = 'ready';
+      expect(g.claimQuest().ok).toBe(true);
+    }
+    expect(g.state.quest).toMatchObject({ index: 6, done: 0 });
   });
 
   it('hikâyeden sonra görevler giderek zorlaşır ve kaydedilir', () => {
@@ -217,5 +249,23 @@ describe('Nane Nine görevleri', () => {
     const q = g.quest();
     expect(g.state.quest.gen).toBeDefined();
     expect(g.quest()).toEqual(q); // tarif saklandığı için görev değişmez
+  });
+});
+
+describe('çanta ile satış', () => {
+  it('sellItem yalnızca seçilen üründen satar, kısmi satış yapılabilir', () => {
+    const g = new Game(createNewState(now()));
+    const s = g.state;
+    s.basket = { wheat: 5, carrot: 3 };
+    const coins = s.coins;
+    const r = g.sellItem('wheat', 2);
+    expect(r.ok).toBe(true);
+    expect(s.basket).toEqual({ wheat: 3, carrot: 3 });
+    expect(s.coins).toBeGreaterThan(coins);
+    expect(g.sellItem('wheat').ok).toBe(true);
+    expect(s.basket).toEqual({ carrot: 3 });
+    expect(g.sellItem('wheat')).toEqual({ ok: false, reason: 'empty' });
+    expect(g.sellAll().ok).toBe(true);
+    expect(s.basket).toEqual({});
   });
 });

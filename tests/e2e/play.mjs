@@ -30,9 +30,14 @@ async function run(name, viewport, isMobile) {
   const act = async () => { await page.evaluate(() => window.__farm.action()); await page.waitForTimeout(150); };
   const f = (fn) => page.evaluate(fn);
   /** Diyaloğu sonuna kadar oynatır; seçenek çıkınca ilkini (kabul) seçer. */
-  const talkThrough = async () => {
-    await act();
+  const joyHidden = () => page.evaluate(() => {
+    const j = document.querySelector('.joy-base');
+    return !j || getComputedStyle(j).opacity === '0';
+  });
+  const talkThrough = async (open = true) => {
+    if (open) await act();
     await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 5000 });
+    if (!(await joyHidden())) throw new Error('diyalog açıkken joystick görünüyor');
     let closedFor = 0;
     for (let k = 0; k < 80 && closedFor < 3; k++) {
       const st = await f(() => ({ open: window.__farm.dialogOpen, ch: window.__farm.hasChoices }));
@@ -146,15 +151,39 @@ async function run(name, viewport, isMobile) {
   s = await state();
   if (s.basket.wheat !== 9) throw new Error(`sepette 9 buğday bekleniyordu: ${JSON.stringify(s.basket)}`);
 
+  // Pazar: çantayı aç, buğdayı tezgâha sürükle → yalnızca buğday satılır, havuç kalır.
   const m = await page.evaluate(() => window.__farm.market);
   await walk(m.x, m.z);
   await page.waitForTimeout(200);
   await shot('06-market');
-  await act();
+  await f(() => { window.__farm.game.state.basket.carrot = 2; });
+  await page.locator('[data-action="bag"]').click();
+  await page.locator('.bag-stall').waitFor({ timeout: 3000 });
+  {
+    const tile = await page.locator('.bag-tile[data-id="wheat"]').boundingBox();
+    const stall = await page.locator('.bag-stall').boundingBox();
+    await page.mouse.move(tile.x + tile.width / 2, tile.y + tile.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(tile.x + tile.width / 2 + 10, tile.y + tile.height / 2 + 10, { steps: 3 });
+    await page.mouse.move(stall.x + stall.width / 2, stall.y + stall.height / 2, { steps: 8 });
+    await shot('06b-bag-drag');
+    await page.mouse.up();
+  }
   await page.waitForTimeout(900);
   await shot('07-sold');
   s = await state();
-  if (s.coins !== 14 + 27) throw new Error(`satıştan sonra 41 altın bekleniyordu: ${s.coins}`);
+  if (s.coins !== 14 + 27 || s.basket.wheat || s.basket.carrot !== 2) throw new Error(`çantadan yalnızca buğday satılmalıydı: ${s.coins} ${JSON.stringify(s.basket)}`);
+  // Havuca dokun → adet seçici; 1 tane sat.
+  await page.locator('.bag-tile[data-id="carrot"]').click();
+  await page.locator('[data-sell-one]').waitFor({ timeout: 2000 });
+  await page.locator('.bs-b[data-q="-1"]').click();
+  await page.locator('[data-sell-one]').click();
+  await page.waitForTimeout(500);
+  s = await state();
+  if (s.basket.carrot !== 1) throw new Error(`1 havuç satılmalıydı: ${JSON.stringify(s.basket)}`);
+  await f(() => { delete window.__farm.game.state.basket.carrot; window.__farm.game.state.coins = 41; });
+  await page.locator('.modal-back .close').click();
+  await page.waitForTimeout(300);
 
   const sh = await page.evaluate(() => window.__farm.shop);
   await walk(sh.x, sh.z);
@@ -194,10 +223,22 @@ async function run(name, viewport, isMobile) {
   await enterHouse();
   await talkToNine();
   s = await state();
-  if (s.quest.index !== 1 || s.quest.status !== 'active' || s.hearts !== 1 || s.coins !== 16 + 15) {
+  if (s.quest.index !== 1 || s.quest.status !== 'active' || s.hearts !== 1 || s.coins !== 21 + 15) {
     throw new Error(`görev ödülü alınamadı: ${JSON.stringify({ q: s.quest, hearts: s.hearts, coins: s.coins })}`);
   }
   await shot('10c-reward');
+  {
+    // İlk gün hikâye görevleri art arda: Nine 3 görevden sonra dinlenmeye geçmemeli.
+    const r = await f(() => {
+      const g = window.__farm.game;
+      const snap = JSON.stringify(g.state);
+      const out = [];
+      for (let k = 0; k < 4; k++) { g.state.quest.status = 'ready'; g.claimQuest(); out.push(g.giverStatus()); g.acceptQuest(); }
+      Object.assign(g.state, JSON.parse(snap));
+      return out;
+    });
+    if (r.includes('resting')) throw new Error(`hikâyede Nine dinlenmeye geçti: ${r}`);
+  }
   await exitHouse();
 
   // Efektler dinlenme durumuna dönmeli (game-feel): tween kalmamalı, sarsıntı bitmeli, ölçekler 1.
@@ -339,6 +380,11 @@ async function run(name, viewport, isMobile) {
     await f(() => { const g = window.__farm.game; g.state.level = 8; g.state.xp = 0; while (g.state.level < 9) g.addXp(5); });
     await page.waitForTimeout(800);
     if (!(await f(() => window.__farm.guests)).includes('diken')) throw new Error('Diken gelmedi');
+    const cards = await page.locator('.toast.level-card').count();
+    const loose = await page.locator('.toast:not(.level-card)', { hasText: 'Diken' }).count();
+    if (cards !== 1 || loose) throw new Error(`seviye kartı tek olmalı ve misafir onda yazmalı: ${cards} ${loose}`);
+    if (!(await page.locator('.toast.level-card', { hasText: 'Diken' }).count())) throw new Error('misafir seviye kartında değil');
+    await shot('14d-level-card');
     const p = await f(() => window.__farm.guestPos('diken'));
     await walk(p.x + 1.2, p.z + 1.2);
     const tg = await f(() => window.__farm.target());
@@ -361,6 +407,10 @@ async function run(name, viewport, isMobile) {
     await page.locator('[data-action="cellar"]').click();
     await page.waitForFunction(() => window.__farm.where === 'basement' && !window.__farm.switching, null, { timeout: 5000 });
     if (!(await f(() => window.__farm.questsHidden))) throw new Error('bodrumda görev kartları gizlenmeli');
+    // İlk inişte Nine ile kısa sohbet.
+    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 4000 });
+    await shot('17b-basement-chat');
+    await talkThrough(false);
     const hf = await f(() => window.__farm.heartFront);
     await walk(hf.x, hf.z);
     if ((await f(() => window.__farm.target()))?.kind !== 'heart') throw new Error('Kalp hedeflenmedi');

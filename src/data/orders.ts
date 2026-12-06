@@ -7,8 +7,7 @@
  * - Beğenilmeyen sipariş değiştirilebilir (kısa bir bekleme sonra yenisi gelir).
  * - Günde DAILY_ORDER_GOAL sipariş tamamlanınca sandık ödülü verilir.
  */
-import { PRODUCTS } from './animals';
-import { CROP_BY_ID } from './crops';
+import { itemValue, ORDER_MULT, orderReward, URGENT_MULT, WOOD_VALUE } from './rewards';
 import type { CritterLook } from './guests';
 import type { Reward } from './quests';
 
@@ -18,21 +17,18 @@ export const ORDER_KINDS = ['quick', 'big', 'mix'] as const;
 export type OrderKind = (typeof ORDER_KINDS)[number];
 
 export const KIND_INFO: Record<OrderKind, { name: string; mult: number }> = {
-  quick: { name: 'Hızlı', mult: 1.3 },
-  big: { name: 'Büyük', mult: 1.5 },
-  mix: { name: 'Karışık', mult: 1.7 },
+  quick: { name: 'Hızlı', mult: ORDER_MULT.quick },
+  big: { name: 'Büyük', mult: ORDER_MULT.big },
+  mix: { name: 'Karışık', mult: ORDER_MULT.mix },
 };
 
 /** Günlük sandık için gereken sipariş sayısı. */
 export const DAILY_ORDER_GOAL = 5;
 /** Acil siparişin süresi ve altın çarpanı. */
 export const URGENT_S = 300;
-export const URGENT_MULT = 1.5;
 /** Değiştirilen ya da süresi dolan siparişin yerine yenisinin gelme süresi. */
 export const DISCARD_WAIT_S = 30;
 export const EXPIRED_WAIT_S = 20;
-/** Odunun sipariş ödülündeki birim değeri. */
-export const WOOD_VALUE = 4;
 
 /** Teslimden sonra yuvanın yeniden dolma süresi: günün ilk siparişlerinde kısa, sonra uzar. */
 export function refillSeconds(doneToday: number): number {
@@ -91,7 +87,7 @@ export interface OrderCtx {
   goods?: string[];
 }
 
-export const itemValue = (id: string) => (id === 'wood' ? WOOD_VALUE : CROP_BY_ID[id]?.sellPrice ?? PRODUCTS[id]?.sellPrice ?? 1);
+export { itemValue, URGENT_MULT, WOOD_VALUE };
 
 /** Siparişin sepete girecek ürün toplamı (odun sayılmaz). */
 export const basketNeed = (items: Record<string, number>) =>
@@ -151,16 +147,14 @@ export function genOrder(kind: OrderKind, ctx: OrderCtx, done: number, r: () => 
     }
   }
 
-  const value = Object.entries(items).reduce((a, [id, n]) => a + n * itemValue(id), 0);
-  const total = Object.values(items).reduce((a, b) => a + b, 0);
-  const mult = KIND_INFO[kind].mult * (urgent ? URGENT_MULT : 1);
+  const rw = orderReward(items, kind, urgent);
   const gems = kind === 'big' ? (step >= 2 || r() < 0.25 ? 1 : 0) : kind === 'mix' && r() < 0.2 ? 1 : 0;
   const notes = ORDER_NOTES[urgent ? 'urgent' : kind];
   return {
     kind,
     items,
-    coins: Math.round(value * mult) + 5,
-    xp: Math.max(2, Math.round(total * (kind === 'quick' ? 0.7 : 0.9))),
+    coins: rw.coins,
+    xp: rw.xp,
     gems,
     customer: Math.floor(r() * CUSTOMERS.length) % CUSTOMERS.length,
     note: Math.floor(r() * notes.length) % notes.length,

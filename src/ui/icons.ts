@@ -43,6 +43,11 @@ export const ICONS = {
     <path d="M9 13c0-5 3-8 7-8s7 3 7 8" stroke-width="2.4"/>
     <path d="M4 13h24l-3 13a3 3 0 01-3 2H10a3 3 0 01-3-2z" fill="#d9a066"/>
     <path d="M9 17l1 7M16 17v7M23 17l-1 7" stroke-width="1.6"/>`),
+  bag: svg(`
+    <path d="M11.5 11V9a4.5 4.5 0 019 0v2" stroke-width="2.4"/>
+    <path d="M6.5 12.5c0-1 .8-1.8 1.8-1.8h15.4c1 0 1.8.8 1.8 1.8l1.2 12.7a2.8 2.8 0 01-2.8 3H8.1a2.8 2.8 0 01-2.8-3z" fill="#ff9f6b"/>
+    <path d="M6.6 15.5h18.8" stroke-width="1.6"/>
+    <rect x="13" y="13.5" width="6" height="4.5" rx="1.5" fill="#ffd45c" stroke-width="1.6"/>`),
   wood: svg(`
     <rect x="3" y="15" width="22" height="7" rx="3.5" fill="#d39a62"/>
     <rect x="7" y="8" width="22" height="7" rx="3.5" fill="#e8b47a"/>
