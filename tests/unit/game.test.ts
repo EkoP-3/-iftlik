@@ -139,7 +139,7 @@ describe('ilerleme ve güçlendirmeler', () => {
     storage.setItem('ciftlik.save', JSON.stringify({ coins: 77, plots: [{ unlocked: true, cropId: null, plantedAt: 0 }] }));
     const s = loadState(now(), storage);
     expect(s.coins).toBe(77);
-    expect(s.plots.length).toBe(9);
+    expect(s.plots.length).toBe(15); // 9 çiftlik + 6 vadi tarlası
     expect(s.upgrades.speed).toBe(0);
   });
 });

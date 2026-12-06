@@ -41,7 +41,13 @@ export type Goal =
   /** İyilik: hediyeyi başka birine (who) götür, sonra görev verene dön. */
   | { type: 'visit'; count: 1; who: string; gift: string }
   /** Sipariş panosundan count sipariş tamamla (sayaç). */
-  | { type: 'orders'; count: number };
+  | { type: 'orders'; count: number }
+  /** Adanın Kalbi'ne count ikram sun (sayaç). */
+  | { type: 'offer'; count: number }
+  /** Atölyeyi kur (durum). */
+  | { type: 'workshop'; count: 1; id: 'mill' | 'bakery' }
+  /** Atölyede count ürün üret ve topla (sayaç; item verilirse yalnızca o ürün). */
+  | { type: 'craft'; count: number; item?: string };
 
 export const isDeliver = (g: Goal): g is Extract<Goal, { type: 'deliver' | 'deliverWood' }> =>
   g.type === 'deliver' || g.type === 'deliverWood';
@@ -346,6 +352,39 @@ export const STORY_QUESTS: QuestDef[] = [
       { who: 'nine', mood: 'happy', text: 'Bundan sonra her gün sana üç küçük ricam olacak. Gerisi senin; çiftliğin keyfini çıkar!' },
     ],
   },
+  {
+    id: 'h1', title: "Adanın Kalbi'ne ilk ikramı sun", goal: { type: 'offer', count: 1 }, minLevel: 7,
+    reward: { coins: 120, xp: 30, gems: 2 },
+    intro: [
+      { who: 'nine', mood: 'surprised', text: 'Evladım, geceleri evin altından bir ses geliyor... Tık, tık... sanki bir kalp atıyor!' },
+      { who: 'nine', mood: 'neutral', text: 'Deden derdi ki: "Bu adanın bir kalbi var, bodrumda köklerin arasında uyur." Ben masal sanırdım.' },
+      { who: 'nine', mood: 'wink', text: 'Halının altındaki kapağı aç, merdivenden in. Kalbe biraz ürün ve sevgi ikram et; belki uyanır!' },
+    ],
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Duydun mu? Bütün ada titredi! Kuzeydeki eski köprü kendi kendine onarılmış!' },
+      { who: 'nine', mood: 'happy', text: 'Köprünün ötesinde Arka Vadi var. Deden orada değirmen kurmak isterdi...' },
+    ],
+    accept: 'Hemen inerim!',
+  },
+  {
+    id: 'm1', title: "Arka Vadi'de değirmeni kur", goal: { type: 'workshop', count: 1, id: 'mill' }, minLevel: 8,
+    reward: { coins: 150, xp: 35, wood: 10 },
+    intro: [
+      { who: 'nine', mood: 'happy', text: 'Buğdayı un yapmadan ekmek olmaz! Arka Vadi\'deki boş arsaya bir yel değirmeni kuralım.' },
+      { who: 'nine', mood: 'neutral', text: 'Biraz altın, biraz da odun lazım. Köprüden geç, arsanın önünde "Kur" butonu çıkar.' },
+    ],
+    outro: [{ who: 'nine', mood: 'love', text: 'Kanatları dönüyor! Deden de böyle bir değirmen hayal ederdi.' }],
+  },
+  {
+    id: 'm2', title: 'Değirmende 3 un öğüt', goal: { type: 'craft', count: 3, item: 'flour' },
+    reward: { coins: 90, xp: 25, gems: 1 },
+    intro: [
+      { who: 'nine', mood: 'wink', text: 'Değirmene buğday götür, un öğüt. Biten unu almayı unutma, değirmende bekler!' },
+    ],
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Bembeyaz un! Fırın kurulunca bundan sıcacık ekmekler yaparız.' },
+    ],
+  },
 ];
 
 /** Görev üretmek için oyunun durumu (yapılamayacak görev verilmesin). */
@@ -364,6 +403,8 @@ export interface QuestCtx {
   givers?: string[];
   /** Sipariş panosu açık mı? */
   board?: boolean;
+  /** Kurulu atölyelerin ürünleri. */
+  goods?: string[];
 }
 
 /** Hikâye dışı (günlük) bir görevin kaydedilen tarifi. */
@@ -638,6 +679,17 @@ export const NINE_TEMPLATES: QuestTemplate[] = [
       reward: { coins: 40 + count * 20, xp: 10 + count * 3 },
       intro: [{ who: 'nine', mood: 'happy', text: `Köylüler panoya yine sipariş asmış. ${count} tanesini yetiştirir misin? Herkes senden bahsediyor!` }],
       outro: [{ who: 'nine', mood: 'love', text: 'Köyde herkes senin ürünlerini konuşuyor. Göğsüm kabardı!' }],
+    }),
+  },
+  // 11: atölye ürünü
+  {
+    feasible: (ctx) => (ctx.goods?.length ?? 0) > 0,
+    pick: (n, ctx, r) => ({ item: choose(ctx.goods!, r), count: 1 + Math.min(Math.floor(n / 4), 2) }),
+    make: (count, item = 'flour') => ({
+      title: `Nine'ye ${count} ${itemLabel(item)} getir`, goal: { type: 'deliver', count, crop: item },
+      reward: { coins: Math.round(unitValue(item) * count * 1.4) + 20, xp: 10 + count * 4 },
+      intro: [{ who: 'nine', mood: 'happy', text: `Komşulara ikram edeceğim. Atölyeden ${count} ${itemLabel(item)} getirir misin?` }],
+      outro: [{ who: 'nine', mood: 'love', text: 'Atölye ürünü başka oluyor! Eline sağlık.' }],
     }),
   },
 ];

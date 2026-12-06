@@ -87,6 +87,8 @@ export interface OrderCtx {
   basketCap: number;
   /** Sepete girebilen, şu an üretilebilen ürünler. */
   pool: string[];
+  /** Atölyelerde üretilebilen ürünler (karışık siparişlere bazen girer). */
+  goods?: string[];
 }
 
 export const itemValue = (id: string) => (id === 'wood' ? WOOD_VALUE : CROP_BY_ID[id]?.sellPrice ?? PRODUCTS[id]?.sellPrice ?? 1);
@@ -130,7 +132,14 @@ export function genOrder(kind: OrderKind, ctx: OrderCtx, done: number, r: () => 
     const shuffled = [...rest].sort(() => r() - 0.5);
     while (ids.length < Math.min(3, pool.length) && shuffled.length) ids.push(shuffled.pop()!);
     if (ids.length < 2) ids.push('wood');
-    let room = cap;
+    // Atölye ürünü: varsa yarı yarıya bir tane ekle (1-2 adet).
+    const goods = ctx.goods ?? [];
+    if (goods.length && r() < 0.5) {
+      const gid = pick(goods);
+      add(gid, 1 + (r() < 0.3 ? 1 : 0));
+      if (ids.length > 2) ids.pop();
+    }
+    let room = cap - basketNeed(items);
     for (const id of ids) {
       const n = 2 + Math.floor(r() * 2) + Math.floor(step / 3);
       if (id === 'wood') add(id, n + 2);

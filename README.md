@@ -28,7 +28,7 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?re
 
 ## Oyunda neler var
 - **Mantar ev:** başlangıçta karşında duran ev. Kapıya yaklaşınca "Gir" butonu çıkar; içeride küçük bir sera var.
-- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (17 görevlik hikâye, ardından giderek zorlaşan ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve Nine'ninkiler +1 kalp (dostluk) verir.
+- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (20 görevlik hikâye, ardından giderek zorlaşan ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve Nine'ninkiler +1 kalp (dostluk) verir.
   - **Günde 3 rica:** Nine günde en fazla 3 görev verir (hikâye dahil); sonra "yarın yine gel" der ve oyuncu özgürce çiftliğiyle uğraşır. Yeni gün yerel gece yarısında başlar. Test döneminde Nine'nin "dinleniyor" konuşmasında **"Yarına atla (test)"** seçeneği vardır.
   - **Teslim görevleri** ("Nine'ye 9 buğday getir") sepetteki ürünü sayar: pazarda satılan ürün görev çubuğundan düşer. Yeterince olunca Nine'ye konuşup verilir.
   - **Sayaç görevleri** (ek, kazan, kes, aç, güçlendir) bir önceki görevin bittiği andan itibaren sayılır. Görev verilmeden önce zaten yapılmışsa Nine ekstra bir cümleyle ("Sana ... diyecektim ama sen çoktan halletmişsin!") ödülü doğrudan verir.
@@ -86,13 +86,34 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?re
   - Beğenilmeyen sipariş **iki dokunuşla değiştirilir** (30 sn sonra yenisi gelir).
   - Günde **5 sipariş** tamamlanınca sandık açılır (seviyeyle büyüyen altın + 2 elmas + XP). Sayaç her gün sıfırlanır.
   - Siparişlerin sepete girecek kısmı her zaman sepet kapasitesine sığar.
+- **Adanın Kalbi (seviye 7):** Nine, mantar evin altından gelen bir sesten bahseder. Evin içindeki kapaktan bodruma inilir; köklerin arasında Adanın Kalbi atar. Değerler `src/data/heart.ts` içinde.
+  - **İkram sepetleri:** her sepet birkaç kalem ister (ürün, odun, Nine'nin kalpleri). Kalemler parça parça bırakılabilir, ilerleme saklanır. Nine'nin kalpleri ayrı bir "harcanabilir" sayaçtan düşer; dostluk göstergesi azalmaz.
+  - **Uyanış:** ilk ikram (6 buğday, 3 havuç, 2 yumurta, 2 kalp) Kalbi uyandırır ve kuzeydeki kırık köprüyü onarır: **Arka Vadi** açılır.
+  - **4 kök:** sıradaki basamaklarını oyuncu seçer (şimdilik her kökte 2 basamak, ileride 5).
+
+  | Kök | Her basamakta |
+  |---|---|
+  | Toprak | ekinler %8 daha hızlı büyür |
+  | Sürü | kümes ve inekler %8 daha hızlı |
+  | Atölye | atölyeler %8 daha hızlı; 2. basamakta her atölyeye +1 üretim yuvası |
+  | Kıyı | Arka Vadi'de 3 yeni tarla |
+
+  - **Kilometre taşları** (toplam ikram): 1 → köprü, 3 → 3 elmas, 6 → 5 elmas.
+- **Arka Vadi ve atölyeler:** köprünün ötesindeki ikinci ada. Atölyeler çift seviyelerde kurulur (tek seviyelerde misafir gelir), altın + odunla bir kez kurulur. Hammadde sepetten alınır, üretim sıraya girer (2 yuva), biten ürün "Topla" ile sepete alınır; sepet doluysa atölyede bekler. Tarifler `src/data/factories.ts` içinde.
+
+  | Sv | Atölye | Tarifler |
+  |---|---|---|
+  | 8 | Değirmen | 3 buğday → un (1 dk) · 2 mısır → mısır unu (2 dk) |
+  | 10 | Fırın | 2 un → ekmek (2 dk) · 2 mısır unu + 1 yumurta → mısır ekmeği (3 dk) · sv 11: 2 un + 2 havuç + 1 yumurta → havuçlu kek (5 dk) |
+
+  İşlenmiş ürünler pazarda satılır, panodaki karışık siparişlerde ve Nine'nin ricalarında da istenir. Sırada: Peynirhane (12), Pastane (14), Reçelhane (16).
 - **Yön oku:** yeni oyuncunun karakterinin yanında, gidilecek yeri (mantar ev, tarla, koru, pazar, dükkân, kümes, mandıra, pano) gösteren küçük altın bir ok döner. Bu yerlerin hepsi bir kez kullanılınca ok kaybolur (kümes, mandıra ve pano, açıldıktan sonra listeye girer).
 - **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir.
 
 ## Yapı
 - `src/game/` — oyun kuralları (Three.js'ten bağımsız, test edilir)
 - `src/data/` — ekin, güçlendirme ve fiyat tabloları (denge ayarı buradan)
-- `src/world/` — 3D dünya: ada, harita (`layout.ts`), tarlalar, ağaçlar, mantar ev, iç mekân, Nane Nine, kümes, mandıra ve inekler (`dairy.ts`), sipariş panosu (`board.ts`), misafir figürleri (`critter.ts`), karakter, kamera
+- `src/world/` — 3D dünya: ada, harita (`layout.ts`), tarlalar, ağaçlar, mantar ev, iç mekân, Nane Nine, kümes, mandıra ve inekler (`dairy.ts`), sipariş panosu (`board.ts`), Arka Vadi ve köprü (`valley.ts`), atölyeler (`factories.ts`), bodrum ve Kalp (`basement.ts`), misafir figürleri (`critter.ts`), karakter, kamera
 - `src/render/` — toon materyal, parçacıklar, yer tutucu model yardımcıları
-- `src/ui/` — arayüz, SVG ikonlar, diyalog, joystick, dükkân ve pano panelleri
+- `src/ui/` — arayüz, SVG ikonlar, diyalog, joystick, dükkân, pano, atölye ve Kalp panelleri
 - `PLAN.md` — yol haritası

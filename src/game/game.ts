@@ -4,6 +4,10 @@ import {
   COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL, COWS, DAIRY_UNLOCK_LEVEL,
 } from '../data/animals';
 import { CROP_BY_ID, CROPS } from '../data/crops';
+import { FACTORIES, FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from '../data/factories';
+import {
+  basketItems, basketKey, HEART_LEVEL, MILESTONES, ROOT_MAX, ROOTS_DEF, SHORE_PLOTS_PER_TIER, type BasketKey, type RootId,
+} from '../data/heart';
 import { GUEST_BY_ID, GUESTS } from '../data/guests';
 import {
   BOARD_UNLOCK_LEVEL, chestReward, DAILY_ORDER_GOAL, DISCARD_WAIT_S, EXPIRED_WAIT_S, genOrder, ORDER_KINDS,
@@ -15,8 +19,8 @@ import {
 } from '../data/quests';
 import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES, type UpgradeId } from '../data/upgrades';
 import {
-  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, dayKey, harvestYield, itemPrice, plotPhase, treePhase,
-  upgradeCost, WOOD_PER_TREE, xpToNext,
+  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, craftMultiplier, dayKey, factorySlots, factoryStatus,
+  harvestYield, herdMultiplier, itemPrice, plotPhase, treePhase, upgradeCost, WOOD_PER_TREE, xpToNext,
 } from './rules';
 import { createNewState, newQuestState, PLACES, type BoardState, type GameState, type Place, type QuestState } from './state';
 
@@ -61,6 +65,13 @@ export interface GameEvents extends Record<string, unknown> {
   eggsCollected: { amount: number; left: number };
   cowBought: { index: number };
   milkCollected: { cow: number; amount: number; left: number };
+  /** Adanın Kalbi'ne bir kalem bırakıldı. */
+  offered: { key: BasketKey; id: string; amount: number };
+  /** Bir ikram sepeti tamamlandı. */
+  offeringDone: { key: BasketKey; root: RootId | null; tier: number; total: number; milestone: (typeof MILESTONES)[number] | null; plots: number[] };
+  factoryBuilt: { id: FactoryId };
+  craftStarted: { id: FactoryId; recipe: string };
+  craftCollected: { id: FactoryId; items: Record<string, number>; left: number };
 }
 
 /** Sayaç hedeflerinin sayaç anahtarı (teslim / durum hedeflerinde null). */
@@ -69,6 +80,8 @@ export function goalKey(g: Goal): string | null {
     case 'plant': return g.crop ? `plant:${g.crop}` : 'plant';
     case 'earn': case 'chop': case 'unlock': case 'upgrade': return g.type;
     case 'orders': return 'order';
+    case 'offer': return 'offer';
+    case 'craft': return g.item ? `craft:${g.item}` : 'craft';
     default: return null;
   }
 }
@@ -212,7 +225,7 @@ export class Game {
 
   /** Sıradaki kilitli tarla (yalnızca sırayla açılır). */
   nextLockedPlot(): number {
-    return this.state.plots.findIndex((p) => !p.unlocked);
+    return this.state.plots.findIndex((p, i) => i < PLOT_UNLOCK_COSTS.length && !p.unlocked);
   }
 
   unlockPlot(plotIndex: number): Result {
@@ -298,7 +311,7 @@ export class Game {
   collectEggs(): Result<{ amount: number; left: number }> {
     const s = this.state;
     const c = s.coop;
-    const ph = coopPhase(c, now());
+    const ph = coopPhase(c, now(), herdMultiplier(s));
     if (ph.kind === 'unbuilt') return { ok: false, reason: 'locked' };
     if (ph.kind !== 'ready') return { ok: false, reason: 'not_ready' };
     const free = basketCapacity(s) - basketCount(s);
@@ -351,7 +364,7 @@ export class Game {
     const s = this.state;
     const cow = s.dairy.cows[cowIndex];
     if (!cow) return { ok: false, reason: 'empty' };
-    const ph = cowPhase(cow, now());
+    const ph = cowPhase(cow, now(), herdMultiplier(s));
     if (ph.kind !== 'ready') return { ok: false, reason: 'not_ready' };
     const free = basketCapacity(s) - basketCount(s);
     if (free <= 0) return { ok: false, reason: 'basket_full' };
@@ -365,6 +378,233 @@ export class Game {
     this.addXp(1);
     this.changed();
     return { ok: true, amount, left: cow.waiting };
+  }
+
+  // --- Adanın Kalbi ---
+
+  heartUnlocked(): boolean {
+    return this.state.level >= HEART_LEVEL || this.state.heart.total > 0;
+  }
+
+  /** Kalp uyandı mı (ilk ikram verildi)? Köprü ve Arka Vadi açık. */
+  bridgeOpen(): boolean {
+    return this.state.heart.total > 0;
+  }
+
+  /** Harcanabilir kalp (dostluk göstergesi toplamı gösterir). */
+  spendableHearts(): number {
+    return Math.max(0, this.state.hearts - this.state.heartsSpent);
+  }
+
+  /** Oyuncu bodruma indi. */
+  visitHeart(): void {
+    this.state.heart.visited = true;
+    this.learn('heart');
+  }
+
+  /** Şu an doldurulabilecek sepetler: uyanmadıysa yalnızca uyanış, sonra her kökün sıradaki basamağı. */
+  openBaskets(): { key: BasketKey; root: RootId | null; tier: number }[] {
+    const h = this.state.heart;
+    if (!this.bridgeOpen()) return [{ key: 'awaken', root: null, tier: 0 }];
+    return (Object.keys(ROOTS_DEF) as RootId[]).map((root) => {
+      const tier = h.roots[root] + 1;
+      return { key: basketKey(root, tier), root, tier };
+    });
+  }
+
+  /** Bir eşyanın eldeki miktarı (ikram için): sepetteki ürün, odun ya da harcanabilir kalp. */
+  private stock(id: string): number {
+    if (id === 'wood') return this.state.wood;
+    if (id === 'heart') return this.spendableHearts();
+    return this.state.basket[id] ?? 0;
+  }
+
+  /** Sepetin her kalemi: istenen, bırakılan, elde olan. Tanımsız (yakında) sepet için null. */
+  basketLines(key: BasketKey): { id: string; need: number; given: number; have: number }[] | null {
+    const items = basketItems(key);
+    if (!items) return null;
+    const given = this.state.heart.given[key] ?? {};
+    return Object.entries(items).map(([id, need]) => ({ id, need, given: given[id] ?? 0, have: this.stock(id) }));
+  }
+
+  /** Bir kalemi bırakabilir mi (sepet açık, kalem eksik, elde var)? */
+  canOffer(key: BasketKey, id: string): boolean {
+    if (!this.heartUnlocked() || !this.openBaskets().some((b) => b.key === key)) return false;
+    const line = this.basketLines(key)?.find((l) => l.id === id);
+    return !!line && line.given < line.need && line.have > 0;
+  }
+
+  /** Sepete bir kalemden elde olduğu kadar bırakır. Sepet dolunca ikram tamamlanır. */
+  offer(key: BasketKey, id: string): Result<{ amount: number; done: boolean }> {
+    const s = this.state;
+    if (!this.heartUnlocked()) return { ok: false, reason: 'locked' };
+    const open = this.openBaskets().find((b) => b.key === key);
+    if (!open) return { ok: false, reason: 'locked' };
+    const line = this.basketLines(key)?.find((l) => l.id === id);
+    if (!line || line.given >= line.need) return { ok: false, reason: 'empty' };
+    const amount = Math.min(line.need - line.given, line.have);
+    if (amount <= 0) return { ok: false, reason: 'not_enough' };
+    if (id === 'wood') s.wood -= amount;
+    else if (id === 'heart') s.heartsSpent += amount;
+    else {
+      s.basket[id] -= amount;
+      if (s.basket[id] <= 0) delete s.basket[id];
+    }
+    const g = (s.heart.given[key] ??= {});
+    g[id] = (g[id] ?? 0) + amount;
+    this.learn('heart');
+    this.events.emit('offered', { key, id, amount });
+    const done = this.basketLines(key)!.every((l) => l.given >= l.need);
+    if (done) this.completeOffering(key, open.root, open.tier);
+    this.changed();
+    return { ok: true, amount, done };
+  }
+
+  /** Bir kalemi bırakır, sepeti tamamlayacaksa ikram biter. Bütün eksikleri birden bırakır. */
+  offerAll(key: BasketKey): Result<{ amount: number; done: boolean }> {
+    let amount = 0;
+    let done = false;
+    for (const l of this.basketLines(key) ?? []) {
+      if (!this.canOffer(key, l.id)) continue;
+      const r = this.offer(key, l.id);
+      if (r.ok) { amount += r.amount; done ||= r.done; }
+    }
+    return amount > 0 ? { ok: true, amount, done } : { ok: false, reason: 'not_enough' };
+  }
+
+  private completeOffering(key: BasketKey, root: RootId | null, tier: number): void {
+    const s = this.state;
+    const h = s.heart;
+    delete h.given[key];
+    h.total += 1;
+    const plots: number[] = [];
+    if (root) {
+      h.roots[root] = Math.min(ROOT_MAX, tier);
+      if (root === 'shore') {
+        const first = PLOT_UNLOCK_COSTS.length + (tier - 1) * SHORE_PLOTS_PER_TIER;
+        for (let i = first; i < first + SHORE_PLOTS_PER_TIER && i < s.plots.length; i++) {
+          s.plots[i].unlocked = true;
+          plots.push(i);
+        }
+      }
+    }
+    this.count('offer');
+    const milestone = MILESTONES.find((m) => m.total === h.total) ?? null;
+    if (milestone?.reward) {
+      s.coins += milestone.reward.coins ?? 0;
+      s.gems += milestone.reward.gems ?? 0;
+    }
+    this.events.emit('offeringDone', { key, root, tier, total: h.total, milestone, plots });
+    this.addXp(10 + tier * 8 + (milestone?.reward?.xp ?? 0));
+  }
+
+  // --- Atölyeler (Arka Vadi) ---
+
+  /** Atölye kurulabilir mi (seviye + köprü açık) ya da zaten kurulu mu? */
+  factoryUnlocked(id: FactoryId): boolean {
+    return this.state.factories[id]?.built || (this.bridgeOpen() && this.state.level >= FACTORY_BY_ID[id].level);
+  }
+
+  buildFactory(id: FactoryId): Result {
+    const s = this.state;
+    const def = FACTORY_BY_ID[id];
+    const f = s.factories[id];
+    if (!def || !f) return { ok: false, reason: 'empty' };
+    if (f.built) return { ok: false, reason: 'max_level' };
+    if (!this.factoryUnlocked(id)) return { ok: false, reason: 'locked' };
+    if (s.coins < def.coins) return { ok: false, reason: 'no_coins' };
+    if (s.wood < def.wood) return { ok: false, reason: 'no_wood' };
+    s.coins -= def.coins;
+    s.wood -= def.wood;
+    f.built = true;
+    f.queue = [];
+    if (id === 'mill') this.learn('mill');
+    this.events.emit('factoryBuilt', { id });
+    this.addXp(15);
+    this.changed();
+    return { ok: true };
+  }
+
+  /** Atölyenin şu an açık tarifleri (oyuncu seviyesine göre). */
+  recipesOf(id: FactoryId) {
+    return FACTORY_BY_ID[id].recipes.filter((r) => r.level <= this.state.level);
+  }
+
+  /** Tarif için eksik kalan girdiler (boşsa hepsi elde). */
+  missingFor(recipe: string): { id: string; need: number; have: number }[] {
+    const r = RECIPE_BY_ID[recipe];
+    if (!r) return [];
+    return Object.entries(r.inputs)
+      .map(([id, need]) => ({ id, need, have: this.state.basket[id] ?? 0 }))
+      .filter((l) => l.have < l.need);
+  }
+
+  /** Tarifi sıraya koyar: girdiler sepetten alınır; önceki iş bitince başlar. */
+  startCraft(id: FactoryId, recipe: string): Result<{ endsAt: number }> {
+    const s = this.state;
+    const f = s.factories[id];
+    const r = RECIPE_BY_ID[recipe];
+    if (!f || !r || r.factory !== id) return { ok: false, reason: 'empty' };
+    if (!f.built || r.level > s.level) return { ok: false, reason: 'locked' };
+    if (f.queue.length >= factorySlots(s, id)) return { ok: false, reason: 'busy' };
+    if (this.missingFor(recipe).length) return { ok: false, reason: 'not_enough' };
+    for (const [item, n] of Object.entries(r.inputs)) {
+      s.basket[item] -= n;
+      if (s.basket[item] <= 0) delete s.basket[item];
+    }
+    const t = now();
+    const last = f.queue[f.queue.length - 1];
+    const startsAt = Math.max(t, last?.endsAt ?? 0);
+    const endsAt = startsAt + Math.round(r.seconds * 1000 * craftMultiplier(s));
+    f.queue.push({ recipe, startsAt, endsAt });
+    if (id === 'mill') this.learn('mill');
+    this.events.emit('craftStarted', { id, recipe });
+    this.changed();
+    return { ok: true, endsAt };
+  }
+
+  /** Biten ürünleri sepete alır (sepete sığmayan atölyede bekler). */
+  collectFactory(id: FactoryId): Result<{ items: Record<string, number>; left: number }> {
+    const s = this.state;
+    const f = s.factories[id];
+    if (!f?.built) return { ok: false, reason: 'locked' };
+    const t = now();
+    if (!f.queue.some((j) => j.endsAt <= t)) return { ok: false, reason: 'not_ready' };
+    let free = basketCapacity(s) - basketCount(s);
+    if (free <= 0) return { ok: false, reason: 'basket_full' };
+    const items: Record<string, number> = {};
+    let xp = 0;
+    f.queue = f.queue.filter((j) => {
+      if (j.endsAt > t) return true;
+      const r = RECIPE_BY_ID[j.recipe];
+      if (!r || free < r.amount) return true;
+      free -= r.amount;
+      items[r.output] = (items[r.output] ?? 0) + r.amount;
+      s.basket[r.output] = (s.basket[r.output] ?? 0) + r.amount;
+      s.stats.crafted += r.amount;
+      this.count('craft', r.amount);
+      this.count(`craft:${r.output}`, r.amount);
+      xp += r.xp;
+      return false;
+    });
+    if (!xp) return { ok: false, reason: 'basket_full' };
+    const left = f.queue.filter((j) => j.endsAt <= t).length;
+    if (id === 'mill') this.learn('mill');
+    this.events.emit('craftCollected', { id, items, left });
+    this.addXp(xp);
+    this.changed();
+    return { ok: true, items, left };
+  }
+
+  /** Bütün atölyelerde toplanmayı bekleyen iş sayısı. */
+  factoryReady(id: FactoryId): number {
+    const f = this.state.factories[id];
+    return f?.built ? factoryStatus(f, now()).ready : 0;
+  }
+
+  /** Kurulu atölyelerin ürettiği ürünler (görev ve sipariş üretimi için). */
+  availableGoods(): string[] {
+    return FACTORIES.filter((f) => this.state.factories[f.id]?.built).flatMap((f) => this.recipesOf(f.id).map((r) => r.output));
   }
 
   // --- Görevler: Nane Nine + misafirler ---
@@ -420,6 +660,7 @@ export class Game {
       plotsLocked: s.plots.filter((p) => !p.unlocked).length,
       givers: this.givers(),
       board: this.boardUnlocked(),
+      goods: this.availableGoods(),
     };
   }
 
@@ -482,6 +723,7 @@ export class Game {
       case 'deliverWood': v = s.wood; break;
       case 'visit': v = st.progress; break;
       case 'build': v = s.coop.level; break;
+      case 'workshop': v = s.factories[goal.id]?.built ? 1 : 0; break;
       case 'cows': v = s.dairy.cows.length; break;
       default: {
         const k = goalKey(goal)!;
@@ -654,7 +896,7 @@ export class Game {
     const pool = this.availableCrops().map((c) => c.id);
     if (s.coop.level > 0) pool.push('egg');
     if (s.dairy.cows.length > 0) pool.push('milk');
-    return { level: s.level, basketCap: basketCapacity(s), pool };
+    return { level: s.level, basketCap: basketCapacity(s), pool, goods: this.availableGoods() };
   }
 
   /**
@@ -761,7 +1003,9 @@ export class Game {
     return PLACES.every((p) => this.state.learned.includes(p)
       || (p === 'coop' && !this.coopUnlocked())
       || (p === 'dairy' && !this.dairyUnlocked())
-      || (p === 'board' && !this.boardUnlocked()));
+      || (p === 'board' && !this.boardUnlocked())
+      || (p === 'heart' && !this.heartUnlocked())
+      || (p === 'mill' && !this.factoryUnlocked('mill')));
   }
 
   availableCrops() {

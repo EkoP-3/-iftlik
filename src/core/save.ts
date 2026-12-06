@@ -1,6 +1,10 @@
 import { COOP_MAX_LEVEL } from '../data/animals';
+import { FACTORY_IDS } from '../data/factories';
+import { ROOT_MAX, ROOTS } from '../data/heart';
 import { ORDER_KINDS } from '../data/orders';
-import { createNewState, newBoard, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState } from '../game/state';
+import {
+  createNewState, newBoard, newFactories, newHeart, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState,
+} from '../game/state';
 
 const KEY = 'ciftlik.save';
 /** Kümes görevlerinin hikâyedeki yeri (v2 → v3 geçişi). */
@@ -9,6 +13,9 @@ const COOP_QUEST_INDEX = 8;
 const DAIRY_QUEST_INDEX = 13;
 /** Sipariş panosu görevinin hikâyedeki yeri (v4 → v5 geçişi). */
 const BOARD_QUEST_INDEX = 10;
+/** v6: hikâyenin sonuna Kalp ve değirmen görevleri eklendi (eski hikâye 17 görevdi). */
+const HEART_QUEST_INDEX = 17;
+const HEART_QUESTS = 3;
 
 /** Kayıt yükler; bozuk ya da eski kayıtlarda eksik alanları varsayılanlarla tamamlar. */
 export function loadState(nowMs: number, storage: Storage | undefined = safeStorage()): GameState {
@@ -88,6 +95,8 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
   if ((data.version ?? 1) < 4 && merged.quest.index >= DAIRY_QUEST_INDEX) merged.quest.index += 2;
   // v5: kümes görevlerinden sonra sipariş panosu görevi eklendi.
   if ((data.version ?? 1) < 5 && merged.quest.index >= BOARD_QUEST_INDEX) merged.quest.index += 1;
+  // v6: hikâye bitmiş eski kayıtlar günlük ricalarına devam eder (Kalbe yine de inebilir).
+  if ((data.version ?? 1) < 6 && merged.quest.index >= HEART_QUEST_INDEX) merged.quest.index += HEART_QUESTS;
   merged.guests = Object.fromEntries(Object.entries(data.guests ?? {}).map(([k, q]) => [k, fixQuest(q)]));
   merged.counters = { ...(data.counters ?? {}) };
   merged.dairy = { cows: Array.isArray(data.dairy?.cows) ? data.dairy.cows.map((c) => ({ startedAt: +c.startedAt || 0, waiting: +c.waiting || 0 })) : [] };
@@ -114,6 +123,32 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
   merged.coop.level = Math.max(0, Math.min(COOP_MAX_LEVEL, Math.floor(merged.coop.level)));
   if (typeof merged.wood !== 'number' || !Number.isFinite(merged.wood)) merged.wood = 0;
   if (typeof merged.hearts !== 'number' || !Number.isFinite(merged.hearts)) merged.hearts = 0;
+  merged.heartsSpent = Math.max(0, Math.min(merged.hearts, +(data.heartsSpent ?? 0) || 0));
+  // Atölyeler: bilinen kimlikler, düzgün işler.
+  merged.factories = newFactories();
+  for (const id of FACTORY_IDS) {
+    const f = data.factories?.[id];
+    if (!f) continue;
+    merged.factories[id] = {
+      built: !!f.built,
+      queue: Array.isArray(f.queue)
+        ? f.queue.filter((j) => j && typeof j.recipe === 'string').map((j) => ({ recipe: j.recipe, startsAt: +j.startsAt || 0, endsAt: +j.endsAt || 0 }))
+        : [],
+    };
+  }
+  // Adanın Kalbi.
+  const h = data.heart;
+  merged.heart = newHeart();
+  if (h && typeof h === 'object') {
+    merged.heart.total = Math.max(0, Math.floor(+h.total || 0));
+    merged.heart.visited = !!h.visited;
+    for (const r of ROOTS) merged.heart.roots[r] = Math.max(0, Math.min(ROOT_MAX, Math.floor(+(h.roots?.[r] ?? 0) || 0)));
+    if (h.given && typeof h.given === 'object') {
+      for (const [k, v] of Object.entries(h.given)) {
+        if (v && typeof v === 'object') merged.heart.given[k] = Object.fromEntries(Object.entries(v).map(([i, n]) => [i, Math.max(0, +n || 0)]));
+      }
+    }
+  }
   if (Array.isArray(data.learned)) {
     merged.learned = data.learned.filter((p): p is Place => (PLACES as readonly string[]).includes(p));
   } else {
@@ -127,6 +162,8 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
     if (merged.coop.level > 0) l.push('coop');
     if (merged.dairy.cows.length > 0) l.push('dairy');
     if (merged.stats.orders > 0) l.push('board');
+    if (merged.heart.visited || merged.heart.total > 0) l.push('heart');
+    if (merged.factories.mill.built) l.push('mill');
     merged.learned = l;
   }
   return merged;

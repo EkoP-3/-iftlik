@@ -20,7 +20,7 @@ export const SPAWN = v(0, 2.4);
 const FIELD_X = [5.8, 9.5, 13.2];
 const FIELD_Z = [0.6, -3.1, -6.8];
 /** 3x3 tarla; 0-2 oyuncuya (güneye) en yakın sıra. */
-export const PLOT_POSITIONS: THREE.Vector3[] = Array.from({ length: 9 }, (_, i) =>
+const FARM_PLOTS: THREE.Vector3[] = Array.from({ length: 9 }, (_, i) =>
   v(FIELD_X[i % 3], FIELD_Z[Math.floor(i / 3)]),
 );
 export const FIELD_BOUNDS = { minX: 4.0, maxX: 15.0, minZ: -8.6, maxZ: 2.4 };
@@ -65,6 +65,7 @@ export function isReserved(x: number, z: number, pad = 0): boolean {
   if (Math.hypot(x - COOP_POS.x, z - COOP_POS.z) < 2.8 + pad) return true;
   if (Math.hypot(x - COOP_FRONT.x, z - COOP_FRONT.z) < 1.4 + pad) return true;
   if (x > YARD.minX - 0.3 - pad && x < YARD.maxX + 0.9 + pad && z > YARD.minZ - 0.3 - pad && z < YARD.maxZ + 0.3 + pad) return true;
+  if (Math.abs(x - 0.8) < 1.8 + pad && z < -15.5) return true; // köprüye giden yol
   return false;
 }
 
@@ -83,3 +84,83 @@ export function pathStones(): [number, number][] {
 
 export const ISLAND_RADIUS = 21;
 export const WALK_RADIUS = 19.3;
+
+// --- Arka Vadi: kuzeydeki ikinci ada; köprü Adanın Kalbi'ne ilk ikramdan sonra açılır ---
+
+export const VALLEY_CENTER = v(0, -35);
+export const VALLEY_RADIUS = 12;
+export const VALLEY_WALK_RADIUS = 10.4;
+/** Köprü: iki ada arasında, kuzey-güney doğrultusunda. */
+export const BRIDGE_X = 0.8;
+export const BRIDGE_Z0 = -18.6;
+export const BRIDGE_Z1 = -24.4;
+export const BRIDGE_HALF_W = 1.05;
+/** Köprünün güney başı: kırıkken "Kapalı" tabelası burada. */
+export const BRIDGE_FRONT = v(BRIDGE_X, -17.4);
+
+/** Atölye arsaları (vadide). */
+export const FACTORY_POS: Record<string, THREE.Vector3> = {
+  mill: v(-6.0, -29.6),
+  bakery: v(6.2, -29.8),
+};
+/** Atölyenin önü: etkileşim noktası (atölyeler güneye bakar). */
+export const factoryFront = (id: string) => FACTORY_POS[id].clone().add(v(0, 2.7));
+
+/** Vadideki tarlalar (Kıyı kökü açar): 2 sıra x 3. */
+const VALLEY_FIELD_X = [-3.7, 0, 3.7];
+const VALLEY_FIELD_Z = [-37.6, -41.3];
+export const VALLEY_PLOTS: THREE.Vector3[] = Array.from({ length: 6 }, (_, i) =>
+  v(VALLEY_FIELD_X[i % 3], VALLEY_FIELD_Z[Math.floor(i / 3)]),
+);
+export const VALLEY_FIELD_BOUNDS = { minX: -5.6, maxX: 5.6, minZ: -43.2, maxZ: -35.7 };
+/** Bütün tarlalar: 0-8 çiftlik, 9-14 vadi. */
+export const PLOT_POSITIONS: THREE.Vector3[] = [...FARM_PLOTS, ...VALLEY_PLOTS];
+export const FARM_PLOT_COUNT = FARM_PLOTS.length;
+
+/** Vadide mi? */
+export const inValley = (z: number) => z < -21.5;
+
+/**
+ * Oyuncuyu yürünebilir alanda tutar: ana ada, (köprü açıksa) köprü ve vadi.
+ * Noktayı en yakın yürünebilir yere çeker.
+ */
+export function clampWalk(p: THREE.Vector3, bridgeOpen: boolean): void {
+  const inMain = Math.hypot(p.x, p.z) <= WALK_RADIUS;
+  const dv = Math.hypot(p.x - VALLEY_CENTER.x, p.z - VALLEY_CENTER.z);
+  const onBridge = Math.abs(p.x - BRIDGE_X) <= BRIDGE_HALF_W && p.z <= BRIDGE_Z0 + 1.5 && p.z >= BRIDGE_Z1 - 1.5;
+  if (inMain || (bridgeOpen && (onBridge || dv <= VALLEY_WALK_RADIUS))) return;
+  const cands: { x: number; z: number }[] = [];
+  const r = Math.hypot(p.x, p.z) || 1;
+  cands.push({ x: (p.x * WALK_RADIUS) / r, z: (p.z * WALK_RADIUS) / r });
+  if (bridgeOpen) {
+    const k = VALLEY_WALK_RADIUS / (dv || 1);
+    cands.push({ x: VALLEY_CENTER.x + (p.x - VALLEY_CENTER.x) * k, z: VALLEY_CENTER.z + (p.z - VALLEY_CENTER.z) * k });
+    cands.push({
+      x: THREE.MathUtils.clamp(p.x, BRIDGE_X - BRIDGE_HALF_W, BRIDGE_X + BRIDGE_HALF_W),
+      z: THREE.MathUtils.clamp(p.z, BRIDGE_Z1 - 1.5, BRIDGE_Z0 + 1.5),
+    });
+  }
+  let best = cands[0];
+  let bd = Infinity;
+  for (const c of cands) {
+    const d = Math.hypot(c.x - p.x, c.z - p.z);
+    if (d < bd) { bd = d; best = c; }
+  }
+  p.x = best.x;
+  p.z = best.z;
+}
+
+/** Vadide dekorun giremeyeceği alanlar. */
+export function isValleyReserved(x: number, z: number, pad = 0): boolean {
+  const f = VALLEY_FIELD_BOUNDS;
+  if (x > f.minX - pad && x < f.maxX + pad && z > f.minZ - pad && z < f.maxZ + pad) return true;
+  for (const id of Object.keys(FACTORY_POS)) {
+    const fp = FACTORY_POS[id];
+    if (Math.hypot(x - fp.x, z - fp.z) < 3.6 + pad) return true;
+    const fr = factoryFront(id);
+    if (Math.hypot(x - fr.x, z - fr.z) < 1.3 + pad) return true;
+  }
+  if (Math.abs(x - BRIDGE_X) < 2 + pad && z > -27 - pad) return true; // köprüden gelen yol
+  if (Math.abs(x) < 1.6 + pad && z > -36 && z < -24) return true; // vadi patikası
+  return false;
+}

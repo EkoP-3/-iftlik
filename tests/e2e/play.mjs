@@ -349,6 +349,79 @@ async function run(name, viewport, isMobile) {
     if (!s.guests.diken?.met || s.guests.diken.status !== 'active') throw new Error(`Diken'in ricası alınmadı: ${JSON.stringify(s.guests.diken)}`);
     await shot('16-guest-quest');
   }
+  // Adanın Kalbi: evdeki kapaktan bodruma in, uyanış ikramını sun → köprü onarılır.
+  {
+    await f(() => { const g = window.__farm.game; g.state.coins = 3000; g.state.wood = 200; g.state.hearts = 6; g.state.upgrades.basket = 6;
+      for (const [k, n] of Object.entries({ wheat: 12, carrot: 3, egg: 2 })) g.state.basket[k] = (g.state.basket[k] ?? 0) + n; });
+    await enterHouse();
+    const td = await f(() => window.__farm.trapdoor);
+    await walk(td.x, td.z + 0.5);
+    if ((await f(() => window.__farm.target()))?.kind !== 'trapdoor') throw new Error('bodrum kapağı hedeflenmedi');
+    await shot('17-trapdoor');
+    await page.locator('[data-action="cellar"]').click();
+    await page.waitForFunction(() => window.__farm.where === 'basement' && !window.__farm.switching, null, { timeout: 5000 });
+    if (!(await f(() => window.__farm.questsHidden))) throw new Error('bodrumda görev kartları gizlenmeli');
+    const hf = await f(() => window.__farm.heartFront);
+    await walk(hf.x, hf.z);
+    if ((await f(() => window.__farm.target()))?.kind !== 'heart') throw new Error('Kalp hedeflenmedi');
+    await page.locator('[data-action="heart"]').click();
+    await page.waitForFunction(() => window.__farm.panel === 'heart', null, { timeout: 3000 });
+    await shot('18-heart-panel');
+    const before = await state();
+    await page.locator('[data-offer="awaken|wheat"]').click();
+    await page.waitForTimeout(200);
+    s = await state();
+    if (s.heart.given.awaken?.wheat !== 6 || s.basket.wheat !== before.basket.wheat - 6) throw new Error(`buğday bırakılmadı: ${JSON.stringify(s.heart)}`);
+    await page.locator('[data-offer-all]').click();
+    await page.waitForTimeout(600);
+    s = await state();
+    if (s.heart.total !== 1 || s.heartsSpent !== 2 || s.hearts !== before.hearts) throw new Error(`uyanış tamamlanmadı: ${JSON.stringify({ h: s.heart, spent: s.heartsSpent })}`);
+    await shot('19-heart-awake');
+    await page.locator('.modal-back .close').click();
+    const be = await f(() => window.__farm.basementExit);
+    await walk(be.x, be.z);
+    await act();
+    await page.waitForFunction(() => window.__farm.where === 'house' && !window.__farm.switching, null, { timeout: 5000 });
+    await exitHouse();
+    await page.waitForTimeout(1600);
+    if (!(await f(() => window.__farm.valleyOpen))) throw new Error('köprü onarılmadı');
+  }
+
+  // Arka Vadi: köprüden geç, değirmeni kur, un öğüt, topla.
+  {
+    for (const [x, z] of [[2.6, -4.2], [1.6, -11], [0.8, -17.4]]) await walk(x, z);
+    await shot('20-bridge');
+    for (const [x, z] of [[0.8, -25], [-3, -27]]) await walk(x, z);
+    const mf = await f(() => window.__farm.factoryFront('mill'));
+    await walk(mf.x, mf.z);
+    const tg = await f(() => window.__farm.target());
+    if (tg?.kind !== 'factory' || tg.id !== 'mill') throw new Error(`değirmen hedeflenmedi: ${JSON.stringify(tg)}`);
+    await page.locator('[data-action="workshop"]').click();
+    await page.waitForFunction(() => window.__farm.panel === 'workshop:mill', null, { timeout: 3000 });
+    await page.locator('[data-build]').click();
+    await page.waitForTimeout(400);
+    s = await state();
+    if (!s.factories.mill.built) throw new Error('değirmen kurulmadı');
+    const wheat = s.basket.wheat ?? 0;
+    if (wheat < 6) throw new Error(`un için buğday yok: ${wheat}`);
+    await page.locator('[data-start="flour"]').click();
+    await page.waitForTimeout(200);
+    await page.locator('[data-start="flour"]').click();
+    await page.waitForTimeout(600);
+    s = await state();
+    if (s.factories.mill.queue.length !== 2 || (s.basket.wheat ?? 0) !== wheat - 6) throw new Error(`öğütme başlamadı: ${JSON.stringify(s.factories.mill)}`);
+    await shot('21-mill-working');
+    await f(() => window.__farm.skip(65));
+    await page.waitForTimeout(400);
+    await page.locator('[data-collect]').click();
+    await page.waitForTimeout(700);
+    s = await state();
+    if (s.basket.flour !== 1 || s.factories.mill.queue.length !== 1) throw new Error(`un toplanmadı: ${JSON.stringify(s.basket)}`);
+    await shot('22-mill-collected');
+    await page.locator('.modal-back .close').click();
+    await page.waitForTimeout(400);
+    await shot('23-valley');
+  }
   const dbg = await page.textContent('.debug');
   console.log(`${name}: OK  coins=${s.coins} level=${s.level} xp=${s.xp}  [${(dbg ?? '').replace(/\n/g, ' ')}]`);
   await ctx.close();

@@ -72,4 +72,10 @@ export interface ProductDef {
 export const PRODUCTS: Record<string, ProductDef> = {
   egg: { id: 'egg', name: 'Yumurta', sellPrice: 7, color: 0xfff1dc },
   milk: { id: 'milk', name: 'Süt', sellPrice: 16, color: 0xf4fbff },
+  // Atölye ürünleri (tarifler src/data/factories.ts içinde)
+  flour: { id: 'flour', name: 'Un', sellPrice: 14, color: 0xfff8ec },
+  cornmeal: { id: 'cornmeal', name: 'Mısır unu', sellPrice: 42, color: 0xffe07a },
+  bread: { id: 'bread', name: 'Ekmek', sellPrice: 44, color: 0xe0a45c },
+  cornbread: { id: 'cornbread', name: 'Mısır ekmeği', sellPrice: 140, color: 0xf2c14e },
+  carrotcake: { id: 'carrotcake', name: 'Havuçlu kek', sellPrice: 85, color: 0xe88a3a },
 };

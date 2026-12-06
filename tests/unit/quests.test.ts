@@ -200,7 +200,7 @@ describe('Nane Nine görevleri', () => {
   });
 
   it('hikâyeden sonra görevler giderek zorlaşır ve kaydedilir', () => {
-    const ctx: QuestCtx = { level: 8, basketCap: 40, coop: 1, cows: 1, crops: ['wheat', 'carrot'], upgradesLeft: 3, plotsLocked: 0, givers: ['nine', 'diken'], board: true };
+    const ctx: QuestCtx = { level: 8, basketCap: 40, coop: 1, cows: 1, crops: ['wheat', 'carrot'], upgradesLeft: 3, plotsLocked: 0, givers: ['nine', 'diken'], board: true, goods: ['flour', 'bread'] };
     const r = () => 0.3;
     for (const [i, t] of NINE_TEMPLATES.entries()) {
       if (t.fixed) continue; // iyilik görevi: adet hep 1

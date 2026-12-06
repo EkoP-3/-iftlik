@@ -7,6 +7,8 @@ import { formatDuration, now, skipTime } from './core/time';
 import { activeTweenCount, ease, tween, updateTweens } from './core/tween';
 import { COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL, COWS, DAIRY_UNLOCK_LEVEL } from './data/animals';
 import { CROP_BY_ID } from './data/crops';
+import { FACTORIES, FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from './data/factories';
+import { HEART_LEVEL } from './data/heart';
 import { GUEST_BY_ID } from './data/guests';
 import { BOARD_UNLOCK_LEVEL, DAILY_ORDER_GOAL } from './data/orders';
 import { giverName } from './data/names';
@@ -17,7 +19,7 @@ import type { Mood } from './data/quests';
 import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason, type GiverId } from './game/game';
 import {
-  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, itemPrice, moveSpeed, plotPhase, secondsToNextDay, treePhase,
+  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, factorySlots, factoryStatus, herdMultiplier, itemPrice, moveSpeed, plotPhase, secondsToNextDay, treePhase,
   upgradeCost, type CoopPhase, type CowPhase, type PlotPhase, type TreePhase,
 } from './game/rules';
 import { G } from './render/build';
@@ -33,28 +35,32 @@ import { Compass } from './world/compass';
 import { CoopView } from './world/coop';
 import { Critter } from './world/critter';
 import { cropFruitColor } from './world/crops3d';
+import { BASEMENT_ENTRY, BASEMENT_EXIT, BASEMENT_WALK_R, buildBasement, buildTrapdoor, HEART_FRONT, HEART_POS, TRAPDOOR_POS } from './world/basement';
 import { AISLE, buildDairy, COW_FRONT, COW_SPOTS, DAIRY_ENTRY, DAIRY_EXIT } from './world/dairy';
 import { BoardView, type NoteState } from './world/board';
 import { buildEnvironment } from './world/environment';
 import { buildInterior, EXIT_POS, INTERIOR_ENTRY, NINE_POS, ROOM_WALK_R, TALK_SPOT } from './world/interior';
 import {
-  BARN_POS, BOARD_FRONT, BOARD_POS, COOP_FRONT, COOP_POS, DAIRY_FRONT, DOOR_FRONT, HOUSE_POS, MARKET_FRONT, MARKET_POS, PLOT_POSITIONS,
-  SHOP_FRONT, SHOP_POS, SPAWN, TREE_SPOTS, WALK_RADIUS,
+  BARN_POS, BOARD_FRONT, BOARD_POS, BRIDGE_FRONT, clampWalk, COOP_FRONT, COOP_POS, DAIRY_FRONT, DOOR_FRONT, FACTORY_POS, factoryFront,
+  FARM_PLOT_COUNT, HOUSE_POS, MARKET_FRONT, MARKET_POS, PLOT_POSITIONS, SHOP_FRONT, SHOP_POS, SPAWN, TREE_SPOTS, VALLEY_FIELD_BOUNDS,
 } from './world/layout';
+import { FactoryView } from './world/factories';
+import { ValleyView } from './world/valley';
 import { buildMushroomHouse } from './world/mushroomHouse';
 import { Player } from './world/player';
 import { PlotView } from './world/plots';
 import { TreeView } from './world/trees';
 
 /** Oyuncunun bulunduğu sahne. */
-type Where = 'out' | 'house' | 'dairy';
+type Where = 'out' | 'house' | 'dairy' | 'basement';
 
 type Target =
   | { kind: 'plot'; index: number }
   | { kind: 'tree'; index: number }
   | { kind: 'cow'; index: number }
   | { kind: 'guest'; id: string }
-  | { kind: 'market' | 'shop' | 'coop' | 'door' | 'exit' | 'nine' | 'dairy' | 'dexit' | 'board' }
+  | { kind: 'factory'; id: FactoryId }
+  | { kind: 'market' | 'shop' | 'coop' | 'door' | 'exit' | 'nine' | 'dairy' | 'dexit' | 'board' | 'trapdoor' | 'heart' | 'bexit' | 'bridge' }
   | null;
 
 /** Konuşan figür: Nine ya da bir misafir. */
@@ -138,8 +144,18 @@ async function boot(): Promise<void> {
   const board = new BoardView();
   board.setUnlocked(game.boardUnlocked());
   scene.add(board.group);
+  // Arka Vadi, köprü ve atölyeler
+  const valley = new ValleyView();
+  valley.setOpen(game.bridgeOpen());
+  scene.add(valley.group);
+  const workshops = Object.fromEntries(FACTORIES.map((d) => {
+    const v = new FactoryView(d.id, d.name, `${d.name} · Sv ${d.level}`);
+    v.setBuilt(game.state.factories[d.id].built);
+    scene.add(v.root);
+    return [d.id, v];
+  })) as Record<FactoryId, FactoryView>;
   const outsideObstacles = [
-    ...env.obstacles, ...house.obstacles, ...coop.obstacles,
+    ...env.obstacles, ...house.obstacles, ...coop.obstacles, ...valley.obstacles, ...FACTORIES.flatMap((d) => workshops[d.id].obstacles),
     { x: BOARD_POS.x - 0.8, z: BOARD_POS.z, r: 0.7 }, { x: BOARD_POS.x + 0.8, z: BOARD_POS.z, r: 0.7 },
     ...TREE_SPOTS.map((p) => ({ x: p.x, z: p.z, r: 0.55 })),
   ];
@@ -147,6 +163,12 @@ async function boot(): Promise<void> {
   // İç mekânlar: mantar ev (Nane Nine) ve mandıra (inekler)
   const interior = buildInterior();
   const nine = interior.nine;
+  const trapdoor = buildTrapdoor();
+  trapdoor.root.visible = game.heartUnlocked();
+  trapdoor.setOpen(game.state.heart.visited);
+  interior.scene.add(trapdoor.root);
+  const basement = buildBasement();
+  basement.setRoots(game.state.heart.roots, game.bridgeOpen());
   const dairy = buildDairy();
   dairy.cows.forEach((c, i) => c.setOwned(i < game.state.dairy.cows.length));
 
@@ -163,12 +185,13 @@ async function boot(): Promise<void> {
   const compass = new Compass();
   const particlesIn = new Particles(interior.scene);
   const particlesDairy = new Particles(dairy.scene);
+  const particlesCellar = new Particles(basement.scene);
 
   let where: Where = 'out';
   let switching = false;
   let outsideZoom = rig.distance;
-  const sceneOf = (w: Where) => (w === 'house' ? interior.scene : w === 'dairy' ? dairy.scene : scene);
-  const fxOf = (w: Where) => (w === 'house' ? particlesIn : w === 'dairy' ? particlesDairy : particlesOut);
+  const sceneOf = (w: Where) => (w === 'house' ? interior.scene : w === 'dairy' ? dairy.scene : w === 'basement' ? basement.scene : scene);
+  const fxOf = (w: Where) => (w === 'house' ? particlesIn : w === 'dairy' ? particlesDairy : w === 'basement' ? particlesCellar : particlesOut);
   const fx = () => fxOf(where);
   const activeScene = () => sceneOf(where);
 
@@ -498,12 +521,15 @@ async function boot(): Promise<void> {
       player.facing = facing;
       player.root.rotation.y = facing;
       // Mandıra geniş: dikey ekranda iki yandaki bölmeler de görünsün diye biraz uzaktan bak.
-      rig.distance = to === 'out' ? outsideZoom : to === 'dairy' && window.innerWidth < window.innerHeight ? 16.5 : 14.5;
+      rig.distance = to === 'out' ? outsideZoom : to === 'dairy' && window.innerWidth < window.innerHeight ? 16.5 : to === 'basement' ? 13 : 14.5;
       rig.snap();
       autoWalk = null;
-      // Mantar evde Nine zaten karşında: sol üstteki görev kartları gizlenir.
-      hud.setQuestsVisible(to !== 'house');
-    }).then(() => { switching = false; });
+      // Mantar evde (ve bodrumda) Nine zaten yakında: sol üstteki görev kartları gizlenir.
+      hud.setQuestsVisible(to !== 'house' && to !== 'basement');
+    }).then(() => {
+      switching = false;
+      if (to === 'out' && bridgeReveal) revealBridge();
+    });
   };
 
   const enterHouse = () => {
@@ -527,6 +553,106 @@ async function boot(): Promise<void> {
   const exitDairy = () => {
     if (switching || where !== 'dairy') return;
     void switchScene('out', DAIRY_FRONT.clone().setZ(DAIRY_FRONT.z + 0.4), 0);
+  };
+  const enterBasement = () => {
+    if (switching || where !== 'house') return;
+    if (!game.heartUnlocked()) return fail('locked');
+    player.faceTo(TRAPDOOR_POS);
+    trapdoor.setOpen(true, true);
+    game.visitHeart();
+    void switchScene('basement', BASEMENT_ENTRY, Math.PI).then(() => {
+      sfx.heart();
+      basement.pulse();
+    });
+  };
+  const exitBasement = () => {
+    if (switching || where !== 'basement') return;
+    void switchScene('house', TRAPDOOR_POS.clone().add(new THREE.Vector3(-1.4, 0, 0.5)), 0);
+  };
+
+  // --- Köprü: kalp uyanınca onarılır (dışarı çıkınca gösterilir) ---
+  let bridgeReveal = false;
+  const revealBridge = () => {
+    bridgeReveal = false;
+    valley.setOpen(true, true);
+    const mid = new THREE.Vector3(BRIDGE_FRONT.x, 1, BRIDGE_FRONT.z - 3);
+    sfx.levelUp();
+    feedback('large');
+    for (let k = 0; k < 4; k++) particlesOut.burst(mid, { color: [0xff8fa3, 0x8fd16a, 0xffc93c, 0xffffff][k], count: 12, speed: 3.5, up: 5, size: 0.12, life: 1.5 });
+    hud.toast(`${ICONS.root} <b>Köprü onarıldı!</b> Kuzeydeki Arka Vadi'ye geçebilirsin`, true);
+  };
+
+  // --- Adanın Kalbi: ikram ---
+  const heartTop = () => HEART_POS.clone().setY(2.0);
+  const offerItem = (key: string, id: string, all = false) => {
+    const r = all ? game.offerAll(key) : game.offer(key, id);
+    if (!r.ok) return fail(r.reason);
+    refreshBasket();
+    player.faceTo(HEART_POS);
+    player.doAction();
+    if (id !== 'heart' && id !== 'wood') {
+      flyItems(player.position.clone().setY(1), heartTop, Array(Math.min(r.amount, 6)).fill(cropFruitColor(id)));
+    }
+    if (!r.done) {
+      sfx.heart();
+      basement.pulse();
+      particlesCellar.burst(heartTop(), { color: 0xff8fa3, count: 8, speed: 1.6, up: 3, size: 0.09, life: 1.1 });
+    }
+  };
+  const openHeart = () => {
+    if (!game.heartUnlocked()) return fail('locked');
+    sfx.tap();
+    game.visitHeart();
+    hud.openHeart({ offer: (k, id) => offerItem(k, id), offerAll: (k) => offerItem(k, '', true) });
+  };
+
+  // --- Atölyeler ---
+  const workshopTop = (id: FactoryId) => FACTORY_POS[id].clone().setY(3.4);
+  const buildWorkshop = (id: FactoryId) => {
+    const r = game.buildFactory(id);
+    if (!r.ok) return fail(r.reason);
+    const d = FACTORY_BY_ID[id];
+    workshops[id].setBuilt(true, true);
+    sfx.levelUp();
+    feedback('large');
+    player.celebrate();
+    for (let k = 0; k < 4; k++) particlesOut.burst(workshopTop(id), { color: [0xff8fa3, 0xffc93c, 0xffffff, 0x7be07c][k], count: 10, speed: 3.5, up: 5, size: 0.11, life: 1.3 });
+    const sp = toScreen(workshopTop(id));
+    hud.floater(sp.x, sp.y, `-${d.coins} ${ICONS.coin} -${d.wood} ${ICONS.wood}`);
+    hud.toast(`${cropIcon(id)} <b>${d.name} kuruldu!</b> Tarif seç, üretime başla`, true);
+  };
+  const startCraft = (id: FactoryId, recipe: string) => {
+    const r = game.startCraft(id, recipe);
+    if (!r.ok) return fail(r.reason);
+    const rc = RECIPE_BY_ID[recipe];
+    refreshBasket();
+    player.faceTo(FACTORY_POS[id]);
+    player.doAction();
+    const colors = Object.entries(rc.inputs).flatMap(([k, n]) => Array(Math.min(n, 3)).fill(cropFruitColor(k)));
+    flyItems(player.position.clone().setY(1), () => workshopTop(id), colors, () => workshops[id].bump());
+    sfx.plant();
+    feedback('small');
+  };
+  const collectWorkshop = (id: FactoryId) => {
+    const r = game.collectFactory(id);
+    if (!r.ok) return fail(r.reason);
+    player.faceTo(FACTORY_POS[id]);
+    player.doAction();
+    workshops[id].bump();
+    const colors = Object.entries(r.items).flatMap(([k, n]) => Array(Math.min(n, 4)).fill(cropFruitColor(k)));
+    flyItems(workshopTop(id), basketWorld, colors, () => {
+      sfx.harvest();
+      refreshBasket();
+      player.bounceBasket();
+    });
+    feedback('medium');
+    const sp = toScreen(workshopTop(id).setY(4));
+    hud.floater(sp.x, sp.y, Object.entries(r.items).map(([k, n]) => `+${n} ${cropIcon(k)}`).join(' '));
+    if (r.left > 0) hud.toast(`Sepetin doldu! ${r.left} ürün atölyede bekliyor`);
+  };
+  const openWorkshop = (id: FactoryId) => {
+    sfx.tap();
+    hud.openWorkshop(id, { build: () => buildWorkshop(id), start: (rc) => startCraft(id, rc), collect: () => collectWorkshop(id) });
   };
 
   // --- Misafirler: seviye 9'dan sonra her 2 seviyede biri gelir ---
@@ -624,6 +750,9 @@ async function boot(): Promise<void> {
       case 'deliverWood': return 'Ağaç kesip odun biriktir, sonra bana getir.';
       case 'build': return 'Tarlanın kuzeyindeki boş yere git. Altın ve odunla kümesi kurabilirsin.';
       case 'cows': return 'Kuzeybatıdaki kırmızı mandıraya gir, bir bölmeye inek al.';
+      case 'offer': return 'Mantar evdeki kapaktan bodruma in. Kalbin istediklerini sepetinde getir, tek tek bırak.';
+      case 'workshop': return `Köprüden Arka Vadi'ye geç. ${FACTORY_BY_ID[goal.id].name} arsasında altın ve odunla kurabilirsin.`;
+      case 'craft': return `Arka Vadi'deki atölyede ${goal.item ? itemLabel(goal.item) : 'ürün'} tarifini başlat, bitince "Topla"ya dokun.`;
       case 'deliver':
         if (goal.alt) return `İkisinden biri yeter: ${goal.count} ${itemLabel(goal.crop)} ya da ${goal.alt.count} ${itemLabel(goal.alt.crop)}. Sepette biriktir, bana getir.`;
         if (goal.crop === 'egg') return 'Kümesteki yuvadan yumurta topla, sonra bana getir.';
@@ -815,6 +944,17 @@ async function boot(): Promise<void> {
       board.setUnlocked(true, true);
       hud.toast(`${ICONS.board} <b>Sipariş panosu açıldı!</b> Pazarın yanına bak`, true);
     }
+    if (e.level === HEART_LEVEL) {
+      trapdoor.root.visible = true;
+      hud.toast(`${ICONS.heart} <b>Mantar evin altından bir ses geliyor…</b> Nine'ye uğra`, true);
+    }
+    for (const d of FACTORIES) {
+      if (d.level === e.level && !game.state.factories[d.id].built) {
+        hud.toast(game.bridgeOpen()
+          ? `${cropIcon(d.id)} <b>${d.name} kurulabilir!</b> Arka Vadi'deki arsaya bak`
+          : `${cropIcon(d.id)} ${d.name} açıldı; önce Adanın Kalbi köprüyü onarmalı`, true);
+      }
+    }
     if (e.level === DAIRY_UNLOCK_LEVEL) hud.toast(`${ICONS.dairy} <b>Mandıra açıldı!</b> Kuzeybatıdaki kırmızı ahıra bak`, true);
     else if (e.level > DAIRY_UNLOCK_LEVEL && COWS.some((cw) => cw.minLevel === e.level)) hud.toast(`${ICONS.cow} Mandırada yeni bir bölme açıldı`);
     player.celebrate();
@@ -823,6 +963,28 @@ async function boot(): Promise<void> {
         color: [0xff6b6b, 0xffc93c, 0x5aa8ff, 0x7be07c][k], count: 8, speed: 3, up: 6, size: 0.09, life: 1.2,
       });
     }
+  });
+  game.events.on('offeringDone', (e) => {
+    basement.setRoots(game.state.heart.roots, game.bridgeOpen());
+    basement.pulse(true);
+    sfx.levelUp();
+    setTimeout(() => sfx.heart(), 350);
+    feedback('large');
+    player.celebrate();
+    for (let k = 0; k < 4; k++) fx().burst(heartTop(), { color: [0xff6b8a, 0xffc93c, 0xffb3c7, 0x8fd16a][k], count: 12, speed: 3.2, up: 5, size: 0.11, life: 1.4 });
+    if (e.total === 1) {
+      bridgeReveal = true;
+      hud.toast(`${ICONS.heart} <b>Kalp uyandı!</b> Köprü onarıldı, Arka Vadi açıldı`, true);
+    } else {
+      const root = e.root ? `${e.tier}. basamak tamam` : '';
+      hud.toast(`${ICONS.root} <b>İkram kabul edildi!</b> ${root}`, true);
+      if (e.milestone) {
+        const rw = e.milestone.reward;
+        setTimeout(() => hud.toast(`${ICONS.star} <b>${e.milestone!.text}</b>${rw?.gems ? ` +${rw.gems} ${ICONS.gem}` : ''}`, true), 900);
+      }
+    }
+    for (const i of e.plots) plots[i].unlockFx();
+    if (e.plots.length) setTimeout(() => hud.toast(`${ICONS.shore} Arka Vadi'de ${e.plots.length} yeni tarla açıldı!`, true), 1600);
   });
   game.events.on('xp', (e) => {
     const s = toScreen(player.position.clone().setY(2.2));
@@ -869,6 +1031,12 @@ async function boot(): Promise<void> {
         if (guestHome(id) === 'house' && Math.hypot(p.x - GUEST_BY_ID[id].pos[0], p.z - GUEST_BY_ID[id].pos[1]) < 1.9) return { kind: 'guest', id };
       }
       if (p.distanceTo(EXIT_POS) < 1.3) return { kind: 'exit' };
+      if (game.heartUnlocked() && p.distanceTo(TRAPDOOR_POS) < 1.35) return { kind: 'trapdoor' };
+      return null;
+    }
+    if (where === 'basement') {
+      if (p.distanceTo(BASEMENT_EXIT) < 1.3) return { kind: 'bexit' };
+      if (p.distanceTo(HEART_FRONT) < 1.9) return { kind: 'heart' };
       return null;
     }
     if (where === 'dairy') {
@@ -907,6 +1075,8 @@ async function boot(): Promise<void> {
     if (p.distanceTo(BOARD_FRONT) < 1.7 && p.distanceTo(BOARD_FRONT) <= p.distanceTo(MARKET_FRONT)) return { kind: 'board' };
     if (p.distanceTo(MARKET_FRONT) < 2.4) return { kind: 'market' };
     if (p.distanceTo(SHOP_FRONT) < 2.4) return { kind: 'shop' };
+    for (const d of FACTORIES) if (p.distanceTo(factoryFront(d.id)) < 2.2) return { kind: 'factory', id: d.id };
+    if (!game.bridgeOpen() && p.distanceTo(BRIDGE_FRONT) < 2.0) return { kind: 'bridge' };
     return null;
   };
 
@@ -978,6 +1148,33 @@ async function boot(): Promise<void> {
         return { title: '', actions: [{ id: 'exit', icon: ICONS.exit, label: 'Dışarı çık', style: 'blue', run: exitHouse }] };
       case 'dexit':
         return { title: '', actions: [{ id: 'exit', icon: ICONS.exit, label: 'Dışarı çık', style: 'blue', run: exitDairy }] };
+      case 'trapdoor':
+        return { title: 'Bodrum kapağı', actions: [{ id: 'cellar', icon: ICONS.root, label: 'Bodruma in', style: 'pink', run: enterBasement }] };
+      case 'bexit':
+        return { title: '', actions: [{ id: 'exit', icon: ICONS.exit, label: 'Yukarı çık', style: 'blue', run: exitBasement }] };
+      case 'heart': {
+        const fill = game.openBaskets().some((b) => (game.basketLines(b.key) ?? []).some((l) => game.canOffer(b.key, l.id)));
+        return {
+          title: 'Adanın Kalbi',
+          actions: [{ id: 'heart', icon: ICONS.heart, label: game.bridgeOpen() ? 'İkram et' : 'Kalbi uyandır', sub: fill ? '✓' : undefined, style: fill ? 'gold' : 'pink', run: openHeart }],
+        };
+      }
+      case 'bridge':
+        return { title: game.heartUnlocked() ? "Kırık köprü · Bodrumdaki Kalp onarabilir" : `Kırık köprü · Seviye ${HEART_LEVEL}'de bir ipucu gelir`, actions: [] };
+      case 'factory': {
+        const d = FACTORY_BY_ID[t.id];
+        const f = s.factories[t.id];
+        if (!f.built) {
+          if (!game.factoryUnlocked(t.id)) return { title: `${d.name} · Seviye ${d.level}'de kurulur`, actions: [] };
+          return { title: d.name, actions: [{ id: 'workshop', icon: cropIcon(t.id), label: 'Kur', sub: `${coinChip(d.coins)} ${ICONS.wood}${d.wood}`, style: 'pink', run: () => openWorkshop(t.id) }] };
+        }
+        const st = factoryStatus(f, now());
+        const panel: Action = { id: 'workshop', icon: cropIcon(t.id), label: 'Atölye', sub: `${f.queue.length}/${factorySlots(s, t.id)}`, style: 'blue', run: () => openWorkshop(t.id) };
+        const cur = f.queue.find((j) => j.endsAt > now());
+        const title = cur ? `${d.name} · ${RECIPE_BY_ID[cur.recipe] ? itemLabel(RECIPE_BY_ID[cur.recipe].output) : ''} ${formatDuration(st.secondsLeft)}` : d.name;
+        if (st.ready) return { title, actions: [panel, { id: 'collect', icon: ICONS.basket, label: 'Topla', sub: `${st.ready}`, style: 'gold', run: () => collectWorkshop(t.id) }] };
+        return { title, actions: [panel] };
+      }
       case 'nine':
         return talkAction('nine');
       case 'guest':
@@ -1000,6 +1197,7 @@ async function boot(): Promise<void> {
     if (!phase) return { title: '', actions: [] };
     switch (phase.kind) {
       case 'locked': {
+        if (i >= FARM_PLOT_COUNT) return { title: 'Vadi tarlası · Kalbin Kıyı kökü açar', actions: [] };
         const next = game.nextLockedPlot() === i;
         const cost = PLOT_UNLOCK_COSTS[i];
         const wood = PLOT_UNLOCK_WOOD[i];
@@ -1043,7 +1241,15 @@ async function boot(): Promise<void> {
     });
     return best as THREE.Vector3 | null;
   };
-  const exitOf = (w: Where) => (w === 'dairy' ? DAIRY_EXIT : EXIT_POS);
+  const exitOf = (w: Where) => (w === 'dairy' ? DAIRY_EXIT : w === 'basement' ? BASEMENT_EXIT : EXIT_POS);
+
+  /** Bodrumdaki Kalbe giden yol: dışarıdan eve, evden kapağa, bodrumda kalbe. */
+  const heartRoute = (): { dest: THREE.Vector3 | null; y: number; in: Where } => {
+    if (where === 'basement') return { dest: HEART_POS, y: 3.4, in: 'basement' };
+    if (where === 'house') return { dest: TRAPDOOR_POS, y: 1.7, in: 'house' };
+    if (where === 'out') return { dest: DOOR_FRONT, y: 2.6, in: 'out' };
+    return { dest: exitOf(where), y: 1.6, in: where };
+  };
 
   /** Bir görev verenin yanına giden ilk adım (bulunulan sahneye göre). */
   const giverDest = (g: GiverId): { dest: THREE.Vector3; y: number } => {
@@ -1080,7 +1286,7 @@ async function boot(): Promise<void> {
         if (goal.crop === 'egg') return { dest: COOP_FRONT, y: 4.4, in: 'out' };
         if (goal.crop === 'milk') {
           if (where !== 'dairy') return { dest: DAIRY_FRONT, y: 5.8, in: 'out' };
-          const i = s.dairy.cows.findIndex((c) => cowPhase(c, nowMs).kind === 'ready');
+          const i = s.dairy.cows.findIndex((c) => cowPhase(c, nowMs, herdMultiplier(s)).kind === 'ready');
           return { dest: i >= 0 ? cowTop(i, 0) : null, y: 2.9, in: 'dairy' };
         }
         return { dest: plotTarget, y: 2.4, in: 'out' };
@@ -1109,6 +1315,25 @@ async function boot(): Promise<void> {
         const cheapest = Math.min(...UPGRADES.map((u) => upgradeCost(u.id, s.upgrades[u.id])));
         return s.coins >= cheapest ? { dest: SHOP_POS, y: 4.6, in: 'out' } : money();
       }
+      case 'offer': return heartRoute();
+      case 'workshop': {
+        const d = FACTORY_BY_ID[goal.id];
+        if (s.factories[goal.id].built) return { dest: null, y: 0, in: 'out' };
+        if (!game.bridgeOpen()) return heartRoute();
+        if (s.wood < d.wood) return wood();
+        if (s.coins < d.coins) return money();
+        return { dest: FACTORY_POS[goal.id], y: 5.2, in: 'out' };
+      }
+      case 'craft': {
+        const rc = goal.item ? Object.values(RECIPE_BY_ID).find((r) => r.output === goal.item) : RECIPE_BY_ID.flour;
+        const id = rc?.factory ?? 'mill';
+        const f = s.factories[id];
+        if (!f.built) return { dest: FACTORY_POS[id], y: 5.2, in: 'out' };
+        const st = factoryStatus(f, nowMs);
+        const canStart = !!rc && f.queue.length < factorySlots(s, id) && game.missingFor(rc.id).length === 0;
+        if (st.ready || st.working || canStart) return { dest: FACTORY_POS[id], y: 5.2, in: 'out' };
+        return { dest: plotTarget, y: 2.4, in: 'out' };
+      }
     }
   };
 
@@ -1133,7 +1358,7 @@ async function boot(): Promise<void> {
       if (s.dairy.cows.length === 0 && next === 0 && s.level >= COWS[0].minLevel) {
         return { text: 'Bölmeye yaklaş, ilk ineğini al!', dest: cowTop(0, 0), marker: true, y: 2.6 };
       }
-      const ready = s.dairy.cows.findIndex((c) => cowPhase(c, nowMs).kind === 'ready');
+      const ready = s.dairy.cows.findIndex((c) => cowPhase(c, nowMs, herdMultiplier(s)).kind === 'ready');
       if (s.stats.milk === 0 && ready >= 0) return { text: 'İneğin yanına git, süt sağ', dest: cowTop(ready, 0), marker: true, y: 2.9 };
     }
     // Ziyaret bekleyen biri: önce bu sahnedeki, sonra Nine, sonra misafirler.
@@ -1203,6 +1428,13 @@ async function boot(): Promise<void> {
     dairyExit: DAIRY_EXIT,
     board: BOARD_FRONT,
     get boardOpen() { return hud.boardOpen; },
+    get panel() { return hud.livePanel; },
+    trapdoor: TRAPDOOR_POS,
+    heartFront: HEART_FRONT,
+    basementExit: BASEMENT_EXIT,
+    bridge: BRIDGE_FRONT,
+    factoryFront: (id: FactoryId) => factoryFront(id),
+    get valleyOpen() { return valley.isOpen; },
     cowFront: COW_FRONT,
     guestPos: (id: string) => guestPos(id),
     get where() { return where; },
@@ -1303,10 +1535,13 @@ async function boot(): Promise<void> {
       pushOut(dairy.obstacles);
       p.x = THREE.MathUtils.clamp(p.x, AISLE.minX, AISLE.maxX);
       p.z = THREE.MathUtils.clamp(p.z, AISLE.minZ, AISLE.maxZ);
+    } else if (where === 'basement') {
+      pushOut(basement.obstacles);
+      const r = Math.hypot(p.x, p.z);
+      if (r > BASEMENT_WALK_R) { p.x *= BASEMENT_WALK_R / r; p.z *= BASEMENT_WALK_R / r; }
     } else {
       pushOut(outsideObstacles);
-      const r = Math.hypot(p.x, p.z);
-      if (r > WALK_RADIUS) { p.x *= WALK_RADIUS / r; p.z *= WALK_RADIUS / r; }
+      clampWalk(p, game.bridgeOpen());
     }
 
     // Kamerayı önce güncelle: ekrana bağlı butonlar aynı karede doğru yerde dursun.
@@ -1324,8 +1559,9 @@ async function boot(): Promise<void> {
     const plotPh = s.plots.map((pl) => plotPhase(s, pl, nowMs));
     const treePh = s.trees.map((t) => treePhase(t, nowMs));
     const target = frozen ? null : findTarget();
-    const coopPh = coopPhase(s.coop, nowMs);
-    const cowPh = s.dairy.cows.map((c) => cowPhase(c, nowMs));
+    const herd = herdMultiplier(s);
+    const coopPh = coopPhase(s.coop, nowMs, herd);
+    const cowPh = s.dairy.cows.map((c) => cowPhase(c, nowMs, herd));
 
     if (where === 'out') {
       plotPh.forEach((ph, i) => {
@@ -1336,7 +1572,7 @@ async function boot(): Promise<void> {
         if (isTarget) labels.remove(`p${i}`); // eylem butonları zaten orada
         else if (ph.kind === 'ripe') labels.set(`p${i}`, top, `<div class="bubble icon-bubble">${cropIcon(ph.cropId)}</div>`, 'ripe');
         else if (ph.kind === 'growing') labels.set(`p${i}`, top, `<div class="bubble"><span class="timer-bar"><i style="width:${(ph.progress * 100).toFixed(0)}%"></i></span></div>`, 'timer');
-        else if (ph.kind === 'locked' && game.nextLockedPlot() === i) labels.set(`p${i}`, PLOT_POSITIONS[i].clone().setY(1.6), `<div class="bubble">${ICONS.lock}${ICONS.coin}${PLOT_UNLOCK_COSTS[i]} ${ICONS.wood}${PLOT_UNLOCK_WOOD[i]}</div>`, 'lock');
+        else if (ph.kind === 'locked' && i < FARM_PLOT_COUNT && game.nextLockedPlot() === i) labels.set(`p${i}`, PLOT_POSITIONS[i].clone().setY(1.6), `<div class="bubble">${ICONS.lock}${ICONS.coin}${PLOT_UNLOCK_COSTS[i]} ${ICONS.wood}${PLOT_UNLOCK_WOOD[i]}</div>`, 'lock');
         else labels.remove(`p${i}`);
       });
       coop.setLevel(s.coop.level);
@@ -1368,6 +1604,39 @@ async function boot(): Promise<void> {
       else if (!game.boardUnlocked()) labels.set('board', BOARD_POS.clone().setY(2.0).setZ(BOARD_POS.z + 0.4), `<div class="bubble">${ICONS.lock}Sv ${BOARD_UNLOCK_LEVEL}</div>`, 'lock');
       else if (readyOrd) labels.set('board', BOARD_POS.clone().setY(3.7), `<div class="bubble">${ICONS.board}✓${readyOrd}</div>`, 'ripe');
       else labels.remove('board');
+      // Arka Vadi: köprü kilidi, vadi tarlaları, atölyeler
+      const bridgeOpen = game.bridgeOpen();
+      if (!bridgeOpen && target?.kind !== 'bridge') {
+        labels.set('bridge', BRIDGE_FRONT.clone().setY(2.3), `<div class="bubble">${ICONS.lock}${game.heartUnlocked() ? ICONS.heart : `Sv ${HEART_LEVEL}`}</div>`, 'lock');
+      } else labels.remove('bridge');
+      const lockedValley = bridgeOpen && s.plots.slice(FARM_PLOT_COUNT).some((pl) => !pl.unlocked);
+      if (lockedValley) {
+        const c = new THREE.Vector3((VALLEY_FIELD_BOUNDS.minX + VALLEY_FIELD_BOUNDS.maxX) / 2, 1.4, VALLEY_FIELD_BOUNDS.maxZ - 0.6);
+        labels.set('vfield', c, `<div class="bubble">${ICONS.lock}${ICONS.shore}Kıyı kökü</div>`, 'lock');
+      } else labels.remove('vfield');
+      for (const d of FACTORIES) {
+        const v = workshops[d.id];
+        const f = s.factories[d.id];
+        v.setBuilt(f.built);
+        const st = f.built ? factoryStatus(f, nowMs) : null;
+        v.setWorking(!!st?.working);
+        const hl = target?.kind === 'factory' && target.id === d.id;
+        v.setHighlighted(hl);
+        v.update(time, dt);
+        const key = `f-${d.id}`;
+        const top = FACTORY_POS[d.id].clone().setY(d.id === 'mill' ? 5.4 : 4.4);
+        const cur = f.queue.find((j) => j.endsAt > nowMs);
+        if (hl || !bridgeOpen) labels.remove(key);
+        else if (!f.built) {
+          if (game.factoryUnlocked(d.id)) labels.set(key, FACTORY_POS[d.id].clone().setY(2.6), `<div class="bubble icon-bubble">${cropIcon(d.id)}</div>`, 'ripe');
+          else labels.set(key, FACTORY_POS[d.id].clone().setY(2.2), `<div class="bubble">${ICONS.lock}Sv ${d.level}</div>`, 'lock');
+        } else if (st!.ready) {
+          const out = RECIPE_BY_ID[f.queue.find((j) => j.endsAt <= nowMs)!.recipe]?.output ?? '';
+          labels.set(key, top, `<div class="bubble">${cropIcon(out)}×${st!.ready}</div>`, 'ripe');
+        } else if (cur) {
+          labels.set(key, top, `<div class="bubble">${cropIcon(RECIPE_BY_ID[cur.recipe]?.output ?? '')}<span class="timer-bar"><i style="width:${(st!.progress * 100).toFixed(0)}%"></i></span></div>`, 'timer');
+        } else labels.remove(key);
+      }
       treePh.forEach((ph, i) => {
         trees[i].update(ph, time);
         trees[i].setHighlighted(target?.kind === 'tree' && target.index === i && ph.kind === 'standing', time);
@@ -1383,6 +1652,16 @@ async function boot(): Promise<void> {
       else labels.remove('nine');
       // Nine konuşmuyorken oyuncuyu gözüyle takip eder
       if (!dialog.isOpen) nine.lookAt(player.position.distanceTo(NINE_POS) < 5 ? player.position : NINE_POS.clone().setZ(NINE_POS.z + 3));
+      // Bodrum kapağı: henüz inilmediyse merak balonu
+      trapdoor.root.visible = game.heartUnlocked();
+      trapdoor.setHighlighted(target?.kind === 'trapdoor');
+      if (game.heartUnlocked() && !s.heart.visited && target?.kind !== 'trapdoor') labels.set('trap', TRAPDOOR_POS.clone().setY(1.3), `<div class="bubble icon-bubble">${ICONS.root}</div>`, 'ripe');
+      else labels.remove('trap');
+    } else if (where === 'basement') {
+      basement.setHighlighted(target?.kind === 'heart');
+      const fill = game.openBaskets().some((b) => (game.basketLines(b.key) ?? []).some((l) => game.canOffer(b.key, l.id)));
+      if (target?.kind !== 'heart' && fill) labels.set('heart', HEART_POS.clone().setY(3.3), `<div class="bubble icon-bubble">${ICONS.heart}</div>`, 'ripe');
+      else labels.remove('heart');
     } else {
       dairy.cows.forEach((cv, i) => {
         const owned = i < s.dairy.cows.length;
@@ -1436,6 +1715,11 @@ async function boot(): Promise<void> {
         case 'nine': anchor = NINE_POS.clone().setY(2.2); break;
         case 'guest': anchor = guestPos(target.id).setY(npcTop(target.id) + 0.4); break;
         case 'cow': anchor = cowTop(target.index, 2.2); break;
+        case 'trapdoor': anchor = TRAPDOOR_POS.clone().setY(1.5); break;
+        case 'bexit': anchor = BASEMENT_EXIT.clone().setY(1.8); break;
+        case 'heart': anchor = HEART_POS.clone().setY(3.2); break;
+        case 'bridge': anchor = BRIDGE_FRONT.clone().setY(2.4); break;
+        case 'factory': anchor = FACTORY_POS[target.id].clone().setY(4.6); break;
       }
       const a = toScreen(anchor);
       hud.placeActions(a.x, a.y);
@@ -1468,11 +1752,14 @@ async function boot(): Promise<void> {
     particlesOut.update(dt);
     particlesIn.update(dt);
     particlesDairy.update(dt);
+    particlesCellar.update(dt);
     if (where === 'house') interior.update(time, dt);
     else if (where === 'dairy') dairy.update(time, dt);
+    else if (where === 'basement') basement.update(time, dt);
     else {
       env.update(time, dt);
       house.update(time, dt);
+      valley.update(time);
     }
     hud.update();
     renderer.render(activeScene(), rig.camera);

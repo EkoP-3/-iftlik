@@ -157,6 +157,51 @@ export const ICONS = {
     <rect x="4" y="14" width="24" height="13" rx="2.5" fill="#d9874a"/>
     <path d="M4 18h24M10 7.5V27M22 7.5V27" stroke-width="1.8"/>
     <rect x="13.5" y="15" width="5" height="6" rx="1.5" fill="#ffd45c"/>`),
+  flour: svg(`
+    <path d="M8 11c0-3 3-5 8-5s8 2 8 5l1 14c0 2-4 4-9 4s-9-2-9-4z" fill="#fff8ec"/>
+    <path d="M9 11c2 1.5 12 1.5 14 0" stroke-width="1.6"/>
+    <path d="M13 3.5l3 2.5 3-2.5" stroke-width="2"/>
+    <path d="M16 15v8M13 17l3 3 3-3" stroke="#e0b25c" stroke-width="2"/>`),
+  cornmeal: svg(`
+    <path d="M8 11c0-3 3-5 8-5s8 2 8 5l1 14c0 2-4 4-9 4s-9-2-9-4z" fill="#ffe07a"/>
+    <path d="M9 11c2 1.5 12 1.5 14 0" stroke-width="1.6"/>
+    <path d="M13 3.5l3 2.5 3-2.5" stroke-width="2"/>
+    <ellipse cx="16" cy="19" rx="3" ry="4.6" fill="#ffc93c" stroke-width="1.6"/>`),
+  bread: svg(`
+    <path d="M4 18c0-6 5-10 12-10s12 4 12 10c0 3-2 5-4 5H8c-2 0-4-2-4-5z" fill="#e0a45c"/>
+    <path d="M10 12l2 4M16 11v4.5M22 12l-2 4" stroke="#fff3d6" stroke-width="2"/>
+    <path d="M6 23h20" stroke-width="1.6"/>`),
+  cornbread: svg(`
+    <rect x="5" y="11" width="22" height="13" rx="3.5" fill="#f2c14e"/>
+    <path d="M5 15.5h22" stroke-width="1.6"/>
+    <path d="M12 11v13M20 11v13" stroke-width="1.4"/>
+    <circle cx="8.5" cy="19.5" r="1" fill="#e0a12c" stroke="none"/><circle cx="16" cy="20.5" r="1" fill="#e0a12c" stroke="none"/><circle cx="23.5" cy="19.5" r="1" fill="#e0a12c" stroke="none"/>`),
+  carrotcake: svg(`
+    <path d="M5 14l11-7 11 7v11H5z" fill="#e88a3a"/>
+    <path d="M5 14h22" stroke-width="1.6"/>
+    <path d="M5 19c3 1.5 5-1 8 0s5 1.5 8 0 4 0 6 0" fill="none" stroke="#fff3e0" stroke-width="2.4"/>
+    <path d="M14 7.5c1-2 3-2 4-3.5" stroke="#3f9f3e" stroke-width="2"/>
+    <path d="M14.5 9l2.5-2.5 1 2.5z" fill="#ff8a2b" stroke-width="1.4"/>`),
+  mill: svg(`
+    <path d="M11 28l2-15h6l2 15z" fill="#fff3e0"/>
+    <path d="M10.5 13.5L16 8l5.5 5.5z" fill="#e8594f"/>
+    <path d="M14.5 28v-4h3v4" stroke-width="1.6"/>
+    <path d="M16 11l-8-6M16 11l9-5M16 11l-7 8M16 11l8 7" stroke-width="2.4"/>
+    <circle cx="16" cy="11" r="1.6" fill="#ffd45c" stroke-width="1.4"/>`),
+  bakery: svg(`
+    <path d="M5 28V17a11 9 0 0122 0v11z" fill="#d9874a"/>
+    <path d="M5 17a11 9 0 0122 0" fill="#fff3e0"/>
+    <path d="M11 28v-6a5 5 0 0110 0v6" fill="#5a3b28" stroke-width="1.6"/>
+    <path d="M13 26.5h6" stroke="#ff8a2b" stroke-width="2"/>
+    <rect x="20" y="4" width="4" height="7" rx="1" fill="#c0653d" stroke-width="1.6"/>`),
+  shore: svg(`
+    <path d="M3 20c3-6 8-9 13-9s10 3 13 9" fill="#8fd16a"/>
+    <path d="M3 20h26" stroke-width="1.6"/>
+    <path d="M3 25c2.5-2 5-2 7.5 0s5 2 7.5 0 5-2 7.5 0" stroke="#5aa8ff" stroke-width="2.2"/>
+    <path d="M16 11V6M16 6c2-2 4-2 6-1M16 6c-2-2-4-2-6-1" stroke="#3f9f3e" stroke-width="1.8"/>`),
+  root: svg(`
+    <path d="M16 3v10M16 13c-2 4-6 6-9 7M16 13c2 4 6 6 9 7M16 13v9c0 3-2 5-4 6M16 22c1 3 3 4 5 5" stroke="#8a5a36" stroke-width="2.6"/>
+    <circle cx="16" cy="7" r="3.4" fill="#ff6b8a" stroke-width="1.6"/>`),
 } as const;
 
 export type IconName = keyof typeof ICONS;

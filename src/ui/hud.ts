@@ -1,11 +1,13 @@
 import { formatDuration, now } from '../core/time';
 import { COOP_LEVELS, COOP_MAX_LEVEL } from '../data/animals';
 import { GUEST_BY_ID } from '../data/guests';
+import { FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from '../data/factories';
+import { MILESTONES, ROOT_MAX, ROOTS, ROOTS_DEF, type BasketKey, type RootId } from '../data/heart';
 import { CUSTOMERS, DAILY_ORDER_GOAL, KIND_INFO, ORDER_NOTES, chestReward } from '../data/orders';
 import { dative, itemLabel } from '../data/quests';
 import { UPGRADES } from '../data/upgrades';
 import type { Game, GiverId } from '../game/game';
-import { basketCapacity, basketCount, upgradeCost, xpToNext } from '../game/rules';
+import { basketCapacity, basketCount, craftMultiplier, factorySlots, itemName, itemPrice, upgradeCost, xpToNext } from '../game/rules';
 import { critterPortrait, ninePortrait } from './dialog';
 import { cropIcon, ICONS, type IconName } from './icons';
 
@@ -36,6 +38,8 @@ export class Hud {
   /** Sipariş panosu açıkken: değişince yeniden çizilir, sayaçlar her karede güncellenir. */
   private boardRender: (() => void) | null = null;
   private boardSig = '';
+  /** Atölye / Kalp paneli açıkken: imza değişince yeniden çizilir. */
+  private live: { kind: string; render: () => void; sig: () => string; last: string } | null = null;
   onShopChange: (() => void) | null = null;
 
   constructor(root: HTMLElement, private game: Game) {
@@ -97,6 +101,10 @@ export class Hud {
     this.updateTimers();
     if (this.boardRender) {
       if (this.boardSignature() !== this.boardSig) this.boardRender();
+    }
+    if (this.live) {
+      const sig = this.live.sig();
+      if (sig !== this.live.last) this.live.render();
     }
     const need = xpToNext(s.level);
     this.el.level.textContent = String(s.level);
@@ -203,11 +211,17 @@ export class Hud {
       if (b.textContent !== txt) b.textContent = txt;
       el.classList.toggle('hurry', left !== null && left < 60);
     });
-    if (this.boardRender) {
+    if (this.boardRender || this.live) {
       const t = now();
       this.el.modal.querySelectorAll<HTMLElement>('[data-at]').forEach((el) => {
         const txt = formatDuration(Math.max(0, (+el.dataset.at! - t) / 1000));
         if (el.textContent !== txt) el.textContent = txt;
+      });
+      // İlerleme çubukları: data-from / data-to arası.
+      this.el.modal.querySelectorAll<HTMLElement>('[data-to]').forEach((el) => {
+        const a = +el.dataset.from!, b = +el.dataset.to!;
+        const v = b > a ? Math.min(1, Math.max(0, (t - a) / (b - a))) : 1;
+        el.style.width = `${(v * 100).toFixed(1)}%`;
       });
     }
   }
@@ -350,6 +364,7 @@ export class Hud {
 
   openShop(onBuy: (id: (typeof UPGRADES)[number]['id']) => void): void {
     this.shopOpen = true;
+    this.live = null;
     const render = () => {
       const s = this.game.state;
       const rows = UPGRADES.map((u) => {
@@ -389,6 +404,7 @@ export class Hud {
    */
   openCoop(onUpgrade: () => void): void {
     this.shopOpen = true;
+    this.live = null;
     const sec = (n: number) => `${n} sn`;
     const render = () => {
       const s = this.game.state;
@@ -462,6 +478,7 @@ export class Hud {
    */
   openBoard(onDeliver: (slot: number) => void, onDiscard: (slot: number) => void): void {
     this.shopOpen = true;
+    this.live = null;
     const game = this.game;
     let confirm = -1;
     let confirmTimer = 0;
@@ -530,6 +547,192 @@ export class Hud {
     this.onShopChange?.();
   }
 
+  /** Panel iskeleti: başlık, kapatma, arka plana dokununca kapanma. */
+  private mountPanel(cls: string, title: string, body: string): void {
+    this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive ${cls}">
+      <div class="panel-head"><span style="width:42px"></span><h2>${title}</h2><button class="close">✕</button></div>
+      ${body}
+    </div></div>`;
+    this.el.modal.querySelector('.close')!.addEventListener('click', () => this.closeShop());
+    this.el.modal.querySelector('.modal-back')!.addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) this.closeShop();
+    });
+  }
+
+  private openLive(kind: string, sig: () => string, draw: () => void): void {
+    this.shopOpen = true;
+    this.boardRender = null;
+    const live = { kind, sig, last: '', render: () => { live.last = sig(); draw(); } };
+    this.live = live;
+    live.render();
+    this.onShopChange?.();
+  }
+
+  /** Açık olan canlı panel ('workshop:mill', 'heart' …). */
+  get livePanel(): string | null {
+    return this.live?.kind ?? null;
+  }
+
+  /**
+   * Atölye paneli. Kurulmadıysa: tanıtım + "Kur". Kuruluysa: üretim sırası (yuvalar, sayaçlar, "Topla")
+   * ve tarif kartları (girdiler elde / istenen, süre, değer, "Başlat").
+   */
+  openWorkshop(id: FactoryId, h: { build(): void; start(recipe: string): void; collect(): void }): void {
+    const game = this.game;
+    const def = FACTORY_BY_ID[id];
+    const icon = (k: string) => cropIcon(k);
+    const sig = () => {
+      const s = game.state;
+      const f = s.factories[id];
+      const t = now();
+      const inputs = new Set(def.recipes.flatMap((r) => Object.keys(r.inputs)));
+      return [s.level, s.coins >= def.coins, s.wood >= def.wood, f.built, factorySlots(s, id), basketCount(s) >= basketCapacity(s),
+        f.queue.map((j) => `${j.recipe}${j.endsAt <= t ? '+' : ''}`).join(','),
+        [...inputs].map((k) => s.basket[k] ?? 0).join(',')].join('|');
+    };
+    const draw = () => {
+      const s = game.state;
+      const f = s.factories[id];
+      if (!f.built) {
+        const lacks: string[] = [];
+        if (!game.factoryUnlocked(id)) lacks.push(s.level < def.level ? `Seviye ${def.level} olmalısın` : 'Önce köprü onarılmalı');
+        else {
+          if (s.coins < def.coins) lacks.push('Altın yetmiyor');
+          if (s.wood < def.wood) lacks.push('Odun yetmiyor');
+        }
+        const list = def.recipes.map((r) => `<div class="wk-pre">${Object.entries(r.inputs).map(([k, n]) => `<span>${icon(k)}${n}</span>`).join('')}<b>→</b><span>${icon(r.output)}${r.amount}</span>${r.level > def.level ? `<em>Sv ${r.level}</em>` : ''}</div>`).join('');
+        this.mountPanel('wk-panel', def.name, `
+          <div class="c-hero"><div class="c-big wk-big">${icon(id)}</div><div><div class="c-lv">Henüz kurulmadı</div><div class="wk-blurb">${def.blurb}</div></div></div>
+          <div class="wk-pres">${list}</div>
+          <button class="buy wide ${lacks.length ? 'cant' : ''}" data-build>${def.name} kur<span class="c-cost">${ICONS.coin}${fmt(def.coins)} ${ICONS.wood}${def.wood}</span></button>
+          ${lacks.length ? `<div class="c-why">${lacks.join(' · ')}</div>` : ''}`);
+        this.el.modal.querySelector('[data-build]')!.addEventListener('click', () => h.build());
+        return;
+      }
+      const t = now();
+      const slots = factorySlots(s, id);
+      const ready = f.queue.filter((j) => j.endsAt <= t).length;
+      const cells = Array.from({ length: slots }, (_, k) => {
+        const j = f.queue[k];
+        if (!j) return `<div class="wk-slot empty"><span>Boş</span></div>`;
+        const r = RECIPE_BY_ID[j.recipe];
+        if (j.endsAt <= t) return `<div class="wk-slot done"><span class="wk-ic">${icon(r.output)}</span><b>Hazır</b></div>`;
+        const waiting = j.startsAt > t;
+        return `<div class="wk-slot ${waiting ? 'wait' : 'run'}"><span class="wk-ic">${icon(r.output)}</span>
+          <b data-at="${j.endsAt}">${formatDuration(Math.max(0, (j.endsAt - t) / 1000))}</b>
+          <span class="timer-bar"><i data-from="${j.startsAt}" data-to="${j.endsAt}" style="width:0%"></i></span></div>`;
+      }).join('');
+      const full = f.queue.length >= slots;
+      const mult = craftMultiplier(s);
+      const all = def.recipes.filter((r) => r.level <= s.level + 2);
+      const cards = all.map((r) => {
+        if (r.level > s.level) {
+          return `<div class="rc locked"><span class="rc-ic">${icon(r.output)}</span><div class="rc-body"><div class="rc-name">${itemName(r.output)}</div><div class="rc-sub">${ICONS.lock} Seviye ${r.level}'de açılır</div></div></div>`;
+        }
+        const miss = game.missingFor(r.id);
+        const ins = Object.entries(r.inputs).map(([k, n]) => {
+          const have = s.basket[k] ?? 0;
+          return `<span class="oi ${have >= n ? 'ok' : ''}"><span class="oi-ic">${icon(k)}</span><span class="oi-n">${Math.min(have, n)}/${n}</span></span>`;
+        }).join('');
+        const can = !miss.length && !full;
+        return `<div class="rc ${can ? 'can' : ''}">
+          <span class="rc-ic">${icon(r.output)}</span>
+          <div class="rc-body">
+            <div class="rc-name">${itemName(r.output)}${r.amount > 1 ? ` ×${r.amount}` : ''} <span class="rc-val">${ICONS.coin}${itemPrice(r.output) * r.amount}</span></div>
+            <div class="rc-ins">${ins}</div>
+            <div class="rc-sub">${ICONS.clock}${formatDuration(r.seconds * mult)} · +${r.xp} XP</div>
+          </div>
+          <button class="buy ${can ? '' : 'cant'}" data-start="${r.id}">Başlat</button>
+        </div>`;
+      }).join('');
+      this.mountPanel('wk-panel', def.name, `
+        <div class="wk-queue-head"><span>Üretim sırası</span><small>${f.queue.length}/${slots}</small></div>
+        <div class="wk-slots" style="--n:${slots}">${cells}</div>
+        ${ready ? `<button class="buy wide wk-collect" data-collect>${ICONS.basket} Topla<span class="c-cost">${ready} ürün hazır</span></button>` : ''}
+        ${full ? '<div class="c-why">Sıra dolu: bir ürün bitince yenisini başlat</div>' : ''}
+        <div class="rc-list">${cards}</div>`);
+      this.el.modal.querySelector('[data-collect]')?.addEventListener('click', () => h.collect());
+      this.el.modal.querySelectorAll<HTMLButtonElement>('[data-start]').forEach((b) => b.addEventListener('click', () => h.start(b.dataset.start!)));
+    };
+    this.openLive(`workshop:${id}`, sig, draw);
+  }
+
+  /**
+   * Adanın Kalbi paneli: üstte harcanabilir kalpler ve kilometre taşları; uyanmadıysa tek "Uyanış" sepeti,
+   * uyandıysa 4 kök sekmesi; seçili kökün sepeti (kalem kalem "Bırak" + "Hepsini bırak").
+   */
+  openHeart(h: { offer(key: BasketKey, id: string): void; offerAll(key: BasketKey): void }): void {
+    const game = this.game;
+    const rootIcon: Record<RootId, string> = { soil: ICONS.sprout, herd: ICONS.chicken, craft: ICONS.mill, shore: ICONS.shore };
+    const lineIcon = (k: string) => (k === 'wood' ? ICONS.wood : k === 'heart' ? ICONS.heart : cropIcon(k));
+    let tab: RootId = (ROOTS.find((r) => game.state.heart.roots[r] === 0) ?? 'soil');
+    const sig = () => {
+      const s = game.state;
+      return [tab, s.heart.total, JSON.stringify(s.heart.roots), JSON.stringify(s.heart.given), s.wood, game.spendableHearts(), JSON.stringify(s.basket)].join('|');
+    };
+    const basketHtml = (key: BasketKey, title: string, gives: string) => {
+      const lines = game.basketLines(key);
+      if (!lines) return `<div class="hb soon"><div class="hb-title">${title}</div><div class="hb-gives">Yakında: kök daha da derine uzanacak…</div></div>`;
+      const rows = lines.map((l) => {
+        const done = l.given >= l.need;
+        const can = game.canOffer(key, l.id);
+        const pct = Math.round((l.given / l.need) * 100);
+        return `<div class="hl ${done ? 'done' : ''}">
+          <span class="hl-ic">${lineIcon(l.id)}</span>
+          <div class="hl-body"><div class="hl-top"><b>${l.given}/${l.need}</b><small>${done ? 'Tamam' : `elinde ${l.have}`}</small></div>
+            <span class="timer-bar"><i style="width:${pct}%"></i></span></div>
+          ${done ? `<span class="hl-ok">✓</span>` : `<button class="buy small ${can ? '' : 'cant'}" data-offer="${key}|${l.id}">Bırak</button>`}
+        </div>`;
+      }).join('');
+      const any = lines.some((l) => game.canOffer(key, l.id));
+      return `<div class="hb">
+        <div class="hb-title">${title}</div>
+        <div class="hb-gives">${ICONS.star} ${gives}</div>
+        <div class="hb-lines">${rows}</div>
+        <button class="buy wide ${any ? '' : 'cant'}" data-offer-all="${key}">Elindekileri bırak</button>
+      </div>`;
+    };
+    const draw = () => {
+      const s = game.state;
+      const hs = s.heart;
+      const total = hs.total;
+      const miles = MILESTONES.map((m) => `<div class="hm ${total >= m.total ? 'on' : ''}"><b>${m.total}</b><span>${m.text}${m.reward?.gems ? ` · ${ICONS.gem}${m.reward.gems}` : ''}</span></div>`).join('');
+      let body: string;
+      if (!game.bridgeOpen()) {
+        body = basketHtml('awaken', 'Uyanış ikramı', 'Kalp uyanır, Arka Vadi\'ye giden köprü onarılır');
+      } else {
+        const tabs = ROOTS.map((r) => {
+          const lv = hs.roots[r];
+          const pips = Array.from({ length: ROOT_MAX }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('');
+          return `<button class="ht ${r === tab ? 'sel' : ''}" data-tab="${r}"><span class="ht-ic">${rootIcon[r]}</span><span class="ht-name">${ROOTS_DEF[r].name}</span><span class="ht-pips">${pips}</span></button>`;
+        }).join('');
+        const def = ROOTS_DEF[tab];
+        const next = hs.roots[tab] + 1;
+        const tier = def.tiers[next - 1];
+        body = `<div class="ht-row">${tabs}</div>
+          <div class="hr-blurb">${rootIcon[tab]}<span><b>${def.name} kökü</b> · ${def.blurb}</span></div>
+          ${next > ROOT_MAX ? '<div class="hb soon"><div class="hb-title">Kök tamamen büyüdü!</div></div>'
+            : basketHtml(`${tab}:${next}`, `${next}. basamak`, tier?.gives ?? '')}`;
+      }
+      this.mountPanel('heart-panel', 'Adanın Kalbi', `
+        <div class="hh"><span class="hh-heart">${ICONS.heart}<b>${game.spendableHearts()}</b></span><span class="hh-txt">Nine'nin kalplerini de ikram edebilirsin; dostluğunuz azalmaz.</span></div>
+        ${body}
+        <div class="hm-row"><div class="hm-title">Toplam ikram: <b>${total}</b></div>${miles}</div>`);
+      this.el.modal.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+        tab = b.dataset.tab as RootId;
+        this.live?.render();
+      }));
+      this.el.modal.querySelectorAll<HTMLButtonElement>('[data-offer]').forEach((b) => b.addEventListener('click', () => {
+        const [key, id] = b.dataset.offer!.split('|');
+        h.offer(key, id);
+      }));
+      this.el.modal.querySelector<HTMLButtonElement>('[data-offer-all]')?.addEventListener('click', (e) => {
+        h.offerAll((e.currentTarget as HTMLElement).dataset.offerAll!);
+      });
+    };
+    this.openLive('heart', sig, draw);
+  }
+
   /** Panodaki bir kartı zıplatır (teslimde). */
   bumpOrder(slot: number): void {
     const el = this.el.modal.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
@@ -543,6 +746,7 @@ export class Hud {
   closeShop(): void {
     this.shopOpen = false;
     this.boardRender = null;
+    this.live = null;
     this.el.modal.innerHTML = '';
     this.onShopChange?.();
   }
