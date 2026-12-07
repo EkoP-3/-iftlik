@@ -27,7 +27,7 @@ async function run(name, viewport, isMobile) {
   await page.waitForFunction(() => window.__farm);
   if (!(await page.locator('.slot-tag').count())) throw new Error('test kaydında TEST etiketi yok');
   // Temiz test kaydıyla başla
-  await page.goto(url + '?reset&debug&slot=test');
+  await page.goto(url + '?reset&debug&slot=test&nopop');
   await page.waitForFunction(() => window.__farm);
   await page.waitForTimeout(800);
   const shot = (n) => page.screenshot({ path: `${out}/${name}-${n}.png` });
@@ -292,7 +292,7 @@ async function run(name, viewport, isMobile) {
 
   // Kayıt: sayfayı yenileyince ilerleme kalmalı
   await page.evaluate(() => window.__farm.save());
-  await page.goto(url + '?debug&slot=test');
+  await page.goto(url + '?debug&slot=test&nopop');
   await page.waitForFunction(() => window.__farm);
   s = await state();
   if (s.upgrades.basket !== 1 || s.level < 1 || s.wood !== 3 || s.quest.index !== 1) throw new Error('kayıt yüklenmedi');
@@ -326,7 +326,7 @@ async function run(name, viewport, isMobile) {
     s = await state();
     if (s.basket.egg !== 2) throw new Error(`2 yumurta bekleniyordu: ${JSON.stringify(s.basket)}`);
     await f(() => window.__farm.save());
-    await page.goto(url + '?debug&slot=test');
+    await page.goto(url + '?debug&slot=test&nopop');
     await page.waitForFunction(() => window.__farm);
     s = await state();
     if (s.coop.level !== 1 || s.basket.egg !== 2) throw new Error('kümes kaydı yüklenmedi');
@@ -510,6 +510,93 @@ async function run(name, viewport, isMobile) {
     await page.waitForTimeout(400);
     await shot('23-valley');
   }
+  // --- Faz 4: giriş takvimi, mevsim ve festival, tüccar, Defter ---
+  {
+    const reloaded = async () => {
+      await page.waitForFunction(() => window.__farm && !window.__farm.switching, null, { timeout: 15000 });
+      await page.waitForTimeout(900);
+    };
+    const admin = async (a) => {
+      await page.locator('.admin-btn').click();
+      await page.locator('.admin-panel').waitFor({ timeout: 3000 });
+      await page.locator(`[data-a="${a}"]`).click();
+    };
+    const closeModal = async () => {
+      await page.locator('.modal-back .close').click();
+      await page.waitForFunction(() => !window.__farm.modalOpen, null, { timeout: 3000 });
+    };
+    // Giriş takvimi (otomatik kartlar e2e'de kapalı; elle çağrılır)
+    await f(() => window.__farm.popups());
+    await page.locator('.login-card').waitFor({ timeout: 3000 });
+    await shot('24-login-card');
+    const c0 = (await state()).coins;
+    await page.locator('[data-login]').click();
+    await page.waitForFunction(() => !window.__farm.modalOpen, null, { timeout: 3000 });
+    s = await state();
+    if (s.login.total !== 1 || s.coins !== c0 + 60) throw new Error(`giriş ödülü alınmadı: ${JSON.stringify(s.login)}`);
+    // Admin: mevsim ilkbahar, festival açık (ikisi de sayfayı yeniler)
+    await admin('season');
+    await reloaded();
+    await admin('fest');
+    await reloaded();
+    s = await state();
+    if (s.cal.season !== 'spring' || s.cal.fest !== true) throw new Error(`mevsim/festival ayarlanmadı: ${JSON.stringify(s.cal)}`);
+    if (!(await f(() => window.__farm.tentUp))) throw new Error('festival çadırı kurulmadı');
+    // Mevsim kartı
+    await f(() => { window.__farm.game.state.cal.seen = ''; window.__farm.popups(); });
+    await page.locator('.season-card').waitFor({ timeout: 3000 });
+    await shot('25-season-card');
+    await page.locator('[data-season-go]').click();
+    await page.waitForFunction(() => !window.__farm.modalOpen, null, { timeout: 3000 });
+    // Festival çadırına yürü
+    await f(() => window.__farm.player.position.set(0, 0, 12.5));
+    const tp = await f(() => window.__farm.tentPos);
+    await walk(-8, 12.6);
+    await walk(tp.x, tp.z);
+    const tt = await f(() => window.__farm.target());
+    if (tt?.kind !== 'tent') throw new Error(`çadır hedeflenmedi: ${JSON.stringify(tt)}`);
+    await shot('26-festival-tent');
+    await page.locator('[data-action="tent"]').click();
+    await page.locator('.book-panel').waitFor({ timeout: 3000 });
+    await closeModal();
+    await admin('festDone');
+    await page.waitForTimeout(200);
+    await closeModal();
+    await page.locator('.book-btn').click();
+    await page.locator('.book-panel').waitFor({ timeout: 3000 });
+    if ((await state()).fest.tokens < 20) throw new Error('festival jetonu eklenmedi');
+    await page.locator('[data-fest-buy="hat"]').click();
+    await page.waitForTimeout(400);
+    s = await state();
+    if (s.hat !== 'flower' || !s.hats.includes('flower')) throw new Error(`festival şapkası alınmadı: ${s.hat}`);
+    await shot('27-book-festival');
+    for (const [tab, n] of [['album', '28-book-album'], ['mastery', '29-book-mastery'], ['badges', '30-book-badges']]) {
+      await page.locator(`[data-tab="${tab}"]`).click();
+      await page.waitForTimeout(300);
+      await shot(n);
+    }
+    await closeModal();
+    // Gezgin tüccar
+    await admin('trader');
+    await closeModal();
+    await page.waitForFunction(() => window.__farm.traderHere, null, { timeout: 4000 });
+    const trp = await f(() => window.__farm.traderPos);
+    await walk(-8, 12.6);
+    await walk(trp.x, trp.z + 1.3);
+    const tg = await f(() => window.__farm.target());
+    if (tg?.kind !== 'trader') throw new Error(`tüccar hedeflenmedi: ${JSON.stringify(tg)}`);
+    await shot('31-trader');
+    await page.locator('[data-action="trader"]').click();
+    await page.locator('.trader-panel').waitFor({ timeout: 3000 });
+    await f(() => { window.__farm.game.state.coins += 2000; window.__farm.game.touch(); });
+    await page.waitForTimeout(300);
+    await page.locator('[data-trade="0"]').click();
+    await page.waitForTimeout(400);
+    await shot('32-trader-panel');
+    s = await state();
+    if (!s.trader.bought.includes(0)) throw new Error(`tüccardan alınamadı: ${JSON.stringify(s.trader)}`);
+    await closeModal();
+  }
   // Asıl kayıt ("Oyunum") test kaydından etkilenmemeli.
   if (await f(() => localStorage.getItem('ciftlik.save'))) throw new Error('test oynanırken asıl kayıt yazıldı');
   const dbg = await page.textContent('.debug');
@@ -518,8 +605,10 @@ async function run(name, viewport, isMobile) {
 }
 
 try {
-  await run('mobile', { width: 390, height: 844 }, true);
-  await run('desktop', { width: 1280, height: 720 }, false);
+  // ONLY=mobile ya da ONLY=desktop ile tek görünüm çalıştırılabilir.
+  const only = process.env.ONLY;
+  if (only !== 'desktop') await run('mobile', { width: 390, height: 844 }, true);
+  if (only !== 'mobile') await run('desktop', { width: 1280, height: 720 }, false);
 } finally {
   await browser.close();
 }

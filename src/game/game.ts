@@ -3,7 +3,7 @@ import { now } from '../core/time';
 import {
   COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL, COWS, DAIRY_UNLOCK_LEVEL,
 } from '../data/animals';
-import { CROP_BY_ID, CROPS } from '../data/crops';
+import { CROP_BY_ID, CROPS, isRequestCrop } from '../data/crops';
 import { FACTORIES, FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from '../data/factories';
 import {
   basketItems, basketKey, HEART_LEVEL, MILESTONES, ROOT_MAX, ROOTS_DEF, SHORE_PLOTS_PER_TIER, type BasketKey, type RootId,
@@ -19,9 +19,10 @@ import {
 } from '../data/quests';
 import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES, type UpgradeId } from '../data/upgrades';
 import {
-  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, craftMultiplier, dayKey, factorySlots, factoryStatus,
-  harvestYield, herdMultiplier, itemPrice, plotPhase, treePhase, upgradeCost, WOOD_PER_TREE, xpToNext,
+  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, craftMultiplier, cropAvailable, dayKey, factorySlots, factoryStatus,
+  harvestYield, herdMultiplier, plotPhase, sellPrice, treePhase, upgradeCost, woodPerTree, xpToNext,
 } from './rules';
+import { checkProgress, festHarvest, tryDrop } from './meta';
 import { createNewState, newQuestState, PLACES, type BoardState, type GameState, type Place, type QuestState } from './state';
 
 export const SPEED_UP_GEMS = 1;
@@ -72,6 +73,16 @@ export interface GameEvents extends Record<string, unknown> {
   factoryBuilt: { id: FactoryId };
   craftStarted: { id: FactoryId; recipe: string };
   craftCollected: { id: FactoryId; items: Record<string, number>; left: number };
+  /** Albüme nadir eşya girdi (setDone: tamamlanan set). */
+  albumFound: { item: string; first: boolean; setDone: string | null; gems: number };
+  masteryStar: { id: string; stars: number; gems: number };
+  badgeEarned: { id: string; gems: number };
+  loginClaimed: { step: number; item: string | null };
+  traderBought: { index: number };
+  weekChest: { index: number; item: string | null };
+  festTokens: { amount: number; total: number };
+  festBought: { id: string };
+  hatChanged: { hat: string };
 }
 
 /** Sayaç hedeflerinin sayaç anahtarı (teslim / durum hedeflerinde null). */
@@ -131,6 +142,7 @@ export class Game {
 
   private changed(): void {
     this.refreshQuests();
+    checkProgress(this);
     this.events.emit('changed', undefined);
   }
 
@@ -141,7 +153,7 @@ export class Game {
     const plot = s.plots[plotIndex];
     const crop = CROP_BY_ID[cropId];
     if (!plot || !crop) return { ok: false, reason: 'empty' };
-    if (!plot.unlocked || crop.unlockLevel > s.level) return { ok: false, reason: 'locked' };
+    if (!plot.unlocked || !cropAvailable(s, cropId, now())) return { ok: false, reason: 'locked' };
     if (plot.cropId) return { ok: false, reason: 'busy' };
     if (s.coins < crop.seedCost) return { ok: false, reason: 'no_coins' };
     s.coins -= crop.seedCost;
@@ -167,7 +179,11 @@ export class Game {
     plot.cropId = null;
     plot.plantedAt = 0;
     s.stats.harvested += amount;
+    this.count('harvest', amount);
+    this.count(`got:${phase.cropId}`, amount);
     this.events.emit('harvested', { plot: plotIndex, cropId: phase.cropId, amount });
+    festHarvest(this, phase.cropId);
+    tryDrop(this, 'harvest');
     this.addXp(CROP_BY_ID[phase.cropId].xp);
     this.changed();
     return { ok: true, cropId: phase.cropId, amount };
@@ -205,7 +221,7 @@ export class Game {
     let coins = 0;
     const sold: Record<string, number> = {};
     for (const [id, qty] of list) {
-      const price = itemPrice(id);
+      const price = sellPrice(s, id);
       if (!price || qty <= 0) continue;
       amount += qty;
       coins += qty * price;
@@ -282,15 +298,17 @@ export class Game {
     }
     tree.hits = 0;
     tree.choppedAt = t;
-    s.wood += WOOD_PER_TREE;
+    const wood = woodPerTree(s);
+    s.wood += wood;
     s.stats.chopped += 1;
     this.count('chop');
     this.learn('grove');
     this.events.emit('chopped', { tree: treeIndex, hits: CHOP_HITS });
-    this.events.emit('treeFelled', { tree: treeIndex, wood: WOOD_PER_TREE });
+    this.events.emit('treeFelled', { tree: treeIndex, wood });
+    tryDrop(this, 'chop');
     this.addXp(1);
     this.changed();
-    return { ok: true, hits: CHOP_HITS, felled: true, wood: WOOD_PER_TREE };
+    return { ok: true, hits: CHOP_HITS, felled: true, wood };
   }
 
   // --- Tavuk kümesi ---
@@ -330,7 +348,7 @@ export class Game {
   collectEggs(): Result<{ amount: number; left: number }> {
     const s = this.state;
     const c = s.coop;
-    const ph = coopPhase(c, now(), herdMultiplier(s));
+    const ph = coopPhase(c, now(), herdMultiplier(s, 'egg'));
     if (ph.kind === 'unbuilt') return { ok: false, reason: 'locked' };
     if (ph.kind !== 'ready') return { ok: false, reason: 'not_ready' };
     const free = basketCapacity(s) - basketCount(s);
@@ -341,8 +359,10 @@ export class Game {
     c.waiting = ph.eggs - amount;
     s.basket.egg = (s.basket.egg ?? 0) + amount;
     s.stats.eggs += amount;
+    this.count('got:egg', amount);
     this.learn('coop');
     this.events.emit('eggsCollected', { amount, left: c.waiting });
+    tryDrop(this, 'egg');
     this.addXp(Math.max(1, Math.round(amount / 2)));
     this.changed();
     return { ok: true, amount, left: c.waiting };
@@ -383,7 +403,7 @@ export class Game {
     const s = this.state;
     const cow = s.dairy.cows[cowIndex];
     if (!cow) return { ok: false, reason: 'empty' };
-    const ph = cowPhase(cow, now(), herdMultiplier(s));
+    const ph = cowPhase(cow, now(), herdMultiplier(s, 'milk'));
     if (ph.kind !== 'ready') return { ok: false, reason: 'not_ready' };
     const free = basketCapacity(s) - basketCount(s);
     if (free <= 0) return { ok: false, reason: 'basket_full' };
@@ -392,8 +412,10 @@ export class Game {
     cow.waiting = ph.milk - amount;
     s.basket.milk = (s.basket.milk ?? 0) + amount;
     s.stats.milk += amount;
+    this.count('got:milk', amount);
     this.learn('dairy');
     this.events.emit('milkCollected', { cow: cowIndex, amount, left: cow.waiting });
+    tryDrop(this, 'milk');
     this.addXp(1);
     this.changed();
     return { ok: true, amount, left: cow.waiting };
@@ -610,6 +632,7 @@ export class Game {
     const left = f.queue.filter((j) => j.endsAt <= t).length;
     if (id === 'mill') this.learn('mill');
     this.events.emit('craftCollected', { id, items, left });
+    tryDrop(this, 'craft');
     this.addXp(xp);
     this.changed();
     return { ok: true, items, left };
@@ -674,7 +697,7 @@ export class Game {
       basketCap: basketCapacity(s),
       coop: s.coop.level,
       cows: s.dairy.cows.length,
-      crops: this.availableCrops().map((c) => c.id),
+      crops: this.requestCrops().map((c) => c.id),
       upgradesLeft: UPGRADES.reduce((a, u) => a + (u.maxLevel - s.upgrades[u.id]), 0),
       plotsLocked: s.plots.filter((p) => !p.unlocked).length,
       givers: this.givers(),
@@ -930,6 +953,7 @@ export class Game {
     st.acceptedAt = undefined;
     st.bonusOk = undefined;
     this.ensureGen(g, st, prev);
+    this.count('quest');
     this.events.emit('questCompleted', { giver: g, quest, reward: r, hearts: s.hearts, early, bonus });
     if (r.xp) this.addXp(r.xp);
     this.changed();
@@ -944,7 +968,7 @@ export class Game {
 
   private orderCtx(): OrderCtx {
     const s = this.state;
-    const pool = this.availableCrops().map((c) => c.id);
+    const pool = this.requestCrops().map((c) => c.id);
     if (s.coop.level > 0) pool.push('egg');
     if (s.dairy.cows.length > 0) pool.push('milk');
     return { level: s.level, basketCap: basketCapacity(s), pool, goods: this.availableGoods() };
@@ -1027,6 +1051,7 @@ export class Game {
       s.gems += chest.gems ?? 0;
     }
     this.events.emit('orderDelivered', { slot, order, chest });
+    tryDrop(this, 'order');
     this.addXp(order.xp + (chest?.xp ?? 0));
     this.changed();
     return { ok: true, order, chest };
@@ -1070,8 +1095,15 @@ export class Game {
     this.changed();
   }
 
+  /** Şu an ekilebilen ekinler (seviye + mevsim). */
   availableCrops() {
-    return CROPS.filter((c) => c.unlockLevel <= this.state.level);
+    const t = now();
+    return CROPS.filter((c) => cropAvailable(this.state, c.id, t));
+  }
+
+  /** Görev, sipariş ve şenlikte istenebilecek ekinler (mevsimlik ve uzun süreli olmayanlar). */
+  requestCrops() {
+    return CROPS.filter((c) => isRequestCrop(c) && c.unlockLevel <= this.state.level);
   }
 
   private addXp(amount: number): void {
@@ -1081,7 +1113,7 @@ export class Game {
     while (s.xp >= xpToNext(s.level)) {
       s.xp -= xpToNext(s.level);
       s.level += 1;
-      const unlocked = CROPS.filter((c) => c.unlockLevel === s.level).map((c) => c.id);
+      const unlocked = CROPS.filter((c) => c.unlockLevel === s.level && cropAvailable(s, c.id, now())).map((c) => c.id);
       s.gems += 1;
       this.events.emit('levelUp', { level: s.level, unlocked });
       for (const g of GUESTS) {

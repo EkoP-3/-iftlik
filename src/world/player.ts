@@ -36,6 +36,41 @@ export class Player {
   private wasMoving = false;
   facing = 0;
   readonly velocity = new THREE.Vector3();
+  private hatMesh: THREE.Mesh | null = null;
+  private hatMat!: THREE.Material;
+  private hatId = '';
+
+  /** Şapkayı değiştirir (hasır, çiçek tacı, plaj şapkası, örgü bere, ponponlu bere). */
+  setHat(id: string): void {
+    if (id === this.hatId) return;
+    this.hatId = id;
+    if (this.hatMesh) this.body.remove(this.hatMesh);
+    const T = [0.08, 0, 0] as [number, number, number];
+    const parts: THREE.BufferGeometry[] = [];
+    if (id === 'flower') {
+      parts.push(part(G.torus, 0x6cc24a, [0, 1.64, 0], [Math.PI / 2 + 0.08, 0, 0], [0.34, 0.34, 0.5]));
+      [0xff9ec7, 0xffffff, 0xffd45c, 0xc9a7ff, 0xff7b9c, 0xffffff, 0xff9ec7].forEach((c, i) => {
+        const a = (i / 7) * Math.PI * 2;
+        parts.push(part(G.sphereLow, c, [Math.cos(a) * 0.34, 1.66 + Math.sin(a) * 0.03, Math.sin(a) * 0.34], [0, 0, 0], 0.075));
+      });
+    } else if (id === 'sunhat') {
+      parts.push(part(G.cylinder, 0xfff1c4, [0, 1.66, 0], T, [0.72, 0.04, 0.72]));
+      parts.push(part(G.sphere, 0xfff1c4, [0, 1.7, 0], T, [0.31, 0.2, 0.31]));
+      parts.push(part(G.cylinder, 0x5aa8ff, [0, 1.72, 0], T, [0.32, 0.07, 0.32]));
+    } else if (id === 'beanie' || id === 'bobble') {
+      const c = id === 'beanie' ? 0xff9a3c : 0xff5e5e;
+      parts.push(part(G.sphere, c, [0, 1.62, -0.02], T, [0.4, 0.3, 0.39]));
+      parts.push(part(G.cylinder, id === 'beanie' ? 0xffd45c : 0xffffff, [0, 1.55, -0.01], T, [0.405, 0.1, 0.395]));
+      if (id === 'bobble') parts.push(part(G.sphereLow, 0xffffff, [0, 1.95, 0.02], [0, 0, 0], 0.11));
+    } else {
+      parts.push(part(G.cylinder, HAT, [0, 1.66, 0], T, [0.6, 0.05, 0.6]));
+      parts.push(part(G.sphere, HAT, [0, 1.7, 0], T, [0.32, 0.22, 0.32]));
+      parts.push(part(G.cylinder, 0xff6b6b, [0, 1.72, 0], T, [0.33, 0.06, 0.33]));
+    }
+    this.hatMesh = vcMesh(merge(parts), this.hatMat);
+    this.hatMesh.castShadow = true;
+    this.body.add(this.hatMesh);
+  }
 
   constructor() {
     const mat = toon(0xffffff, { vertexColors: true });
@@ -57,12 +92,10 @@ export class Player {
       part(G.sphere, 0xff9e9e, [-0.24, 1.3, 0.29], [0, 0, 0], [0.07, 0.04, 0.03]),
       part(G.sphereLow, 0xffb98d, [0, 1.33, 0.38], [0, 0, 0], 0.045),
       part(G.sphere, 0x8a5a36, [0, 1.6, -0.05], [0, 0, 0], [0.38, 0.18, 0.36]),
-      // Hasır şapka
-      part(G.cylinder, HAT, [0, 1.66, 0], [0.08, 0, 0], [0.6, 0.05, 0.6]),
-      part(G.sphere, HAT, [0, 1.7, 0], [0.08, 0, 0], [0.32, 0.22, 0.32]),
-      part(G.cylinder, 0xff6b6b, [0, 1.72, 0], [0.08, 0, 0], [0.33, 0.06, 0.33]),
     ]);
     this.body.add(vcMesh(torso, mat), vcMesh(head, mat));
+    this.hatMat = mat;
+    this.setHat('straw');
 
     this.legL = limb(OVERALL, 0.38, 0.11);
     this.legR = limb(OVERALL, 0.38, 0.11);

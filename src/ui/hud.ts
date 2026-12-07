@@ -8,7 +8,10 @@ import { CUSTOMERS, DAILY_ORDER_GOAL, KIND_INFO, ORDER_NOTES, chestReward } from
 import { dative, itemLabel } from '../data/quests';
 import { UPGRADE_BY_ID, UPGRADES } from '../data/upgrades';
 import type { Game, GiverId } from '../game/game';
-import { basketCapacity, basketCount, craftMultiplier, factorySlots, itemName, itemPrice, upgradeCost, xpToNext } from '../game/rules';
+import { basketCapacity, basketCount, craftMultiplier, factorySlots, itemName, itemPrice, seasonDef, sellPrice, upgradeCost, xpToNext } from '../game/rules';
+import { festival, pendingRewards, traderVisit } from '../game/meta';
+import type { SeasonDef } from '../data/seasons';
+import { BOOK_TABS, bookBody, loginCardHtml, seasonCardHtml, traderHtml, type BookTab } from './book';
 import { critterPortrait, ninePortrait } from './dialog';
 import { cropIcon, ICONS, type IconName } from './icons';
 
@@ -25,6 +28,15 @@ export interface AdminHandlers {
   fps(): boolean; toggleFps(): void;
   clockText(): string;
   switchSlot(): void; resetSlot(): void;
+  luck(): void; mastery(): void; weekDone(): void; newWeek(): void; trader(): void; login(): void;
+  season(): void; fest(): void; festDone(): void;
+}
+
+export interface BookHandlers {
+  chest(i: number): void;
+  festTask(i: number): void;
+  festBuy(id: string): void;
+  hat(id: string): void;
 }
 
 export interface Action {
@@ -59,6 +71,9 @@ export class Hud {
   onBag: (() => void) | null = null;
   /** Anahtar (admin) düğmesine dokununca. */
   onAdmin: (() => void) | null = null;
+  /** Defter düğmesine dokununca. */
+  onBook: (() => void) | null = null;
+  private bookDot = -1;
   /** Oyuncu pazar tezgâhının yanında mı (çanta panelinde satış açılır). */
   private nearMarket = false;
   /** Ekranda en fazla 3 bildirim; fazlası sırada bekler. */
@@ -85,6 +100,7 @@ export class Hud {
             <button class="bag-btn interactive" data-k="bag" aria-label="Çanta">${ICONS.bag}</button>
             <div class="pill" data-k="basket"><span class="ic">${ICONS.basket}</span><span data-k="basketV">0</span></div>
           </div>
+          <button class="book-btn interactive" data-k="book" aria-label="Defter">${ICONS.book}<b class="dot" data-k="bookDot"></b></button>
         </div>
       </div>
       <div class="fade" data-k="fade"></div>
@@ -97,6 +113,7 @@ export class Hud {
     root.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => (this.el[e.dataset.k!] = e));
     this.el.bag.addEventListener('click', () => this.onBag?.());
     this.el.admin.addEventListener('click', () => this.onAdmin?.());
+    this.el.book.addEventListener('click', () => this.onBook?.());
   }
 
   /** Her karede çağrılır; yalnızca değişen değerleri DOM'a yazar. */
@@ -139,6 +156,13 @@ export class Hud {
     this.el.level.textContent = String(s.level);
     this.el.xpFill.style.width = `${Math.min(100, (s.xp / need) * 100)}%`;
     this.el.xpText.textContent = `${s.xp}/${need}`;
+    const dot = pendingRewards(this.game);
+    if (dot !== this.bookDot) {
+      this.bookDot = dot;
+      this.el.bookDot.textContent = dot ? String(dot) : '';
+      this.el.bookDot.classList.toggle('on', dot > 0);
+      if (dot > 0) this.bump(this.el.book);
+    }
     if (s.level !== this.last.level) {
       this.el.chap.textContent = `Bölüm ${chapterOf(s.level).n}`;
       if (this.last.level >= 0) this.bump(this.el.level);
@@ -380,11 +404,11 @@ export class Hud {
   }
 
   /** Seviye atlama kartı: başlık ve altında en fazla üç küçük satır (yeni ekin, açılan yer …). */
-  levelCard(level: number, lines: { icon: string; text: string }[]): void {
+  levelCard(level: number, lines: { icon: string; text: string }[], ms = 4200): void {
     const rows = lines.slice(0, 3).map((l) => `<div class="lc-row"><span class="lc-ic">${l.icon}</span><span>${l.text}</span></div>`).join('');
     const html = `<div class="lc-head"><span class="lc-badge">${level}</span><span>Seviye ${level}!</span><span class="lc-gem">+1 ${ICONS.gem}</span></div>${rows}`;
     // Seviye kartı sıranın önüne geçer.
-    this.toastQueue.unshift({ html, cls: 'level-card', ms: 4200 });
+    this.toastQueue.unshift({ html, cls: 'level-card', ms });
     this.pumpToasts();
   }
 
@@ -517,7 +541,8 @@ export class Hud {
     const sig = () => {
       const s = game.state;
       const q = game.questState('nine');
-      return [s.level, s.xp, s.coins, s.gems, s.wood, s.hearts, JSON.stringify(s.basket), q.index, q.status, q.done, h.clockText(), h.fps(), sure].join('|');
+      return [s.level, s.xp, s.coins, s.gems, s.wood, s.hearts, JSON.stringify(s.basket), q.index, q.status, q.done, h.clockText(), h.fps(), sure,
+        s.luck, s.cal.season, s.cal.fest, !!festival(game)].join('|');
     };
     const btn = (a: string, label: string, cls = '') => `<button class="buy small ${cls}" data-a="${a}">${label}</button>`;
     const draw = () => {
@@ -538,6 +563,10 @@ export class Hud {
           <div class="adm-row">${btn('t60', '+1 dk')}${btn('t600', '+10 dk')}${btn('t3600', '+1 sa')}${btn('day', `Yarına atla ${ICONS.moon}`)}</div></div>
         <div class="adm-sec"><div class="adm-h">Görevler · Nine: <b>${q.title}</b> (${({ new: 'yeni', active: 'sürüyor', ready: 'hazır', locked: 'seviye bekliyor', resting: 'yarın' } as Record<string, string>)[game.giverStatus('nine')] ?? game.giverStatus('nine')})</div>
           <div class="adm-row">${btn('qready', 'Görevi hazır yap')}${btn('qskip', 'Hikâyede ileri')}${btn('daily', 'Günlük hakları yenile')}${btn('guests', 'Misafirler hazır')}</div></div>
+        <div class="adm-sec"><div class="adm-h">Uzun vadeli · ${seasonDef(s, now()).name}${s.cal.season ? ' (seçili)' : ''} · festival ${festival(game) ? 'açık' : 'kapalı'}${s.cal.fest === null ? '' : ' (elle)'}</div>
+          <div class="adm-row">${btn('season', 'Mevsim değiştir')}${btn('fest', 'Festival aç/kapa')}${btn('festDone', `Festival görevleri + 20 ${ICONS.token}`)}</div>
+          <div class="adm-row">${btn('luck', s.luck ? 'Nadir eşya: her işte' : 'Nadir eşya: normal', s.luck ? 'on' : 'cant')}${btn('mastery', 'Ustalık +1 yıldız')}${btn('trader', 'Tüccarı çağır')}</div>
+          <div class="adm-row">${btn('weekDone', 'Şenlik görevlerini bitir')}${btn('newWeek', 'Yeni hafta')}${btn('login', 'Giriş ödülünü yenile')}</div></div>
         <div class="adm-sec"><div class="adm-row">${btn('fps', h.fps() ? 'FPS gizle' : 'FPS göster', 'cant')}</div></div>
       </div></div>`;
       const m = this.el.modal;
@@ -562,6 +591,89 @@ export class Hud {
     this.openLive('admin', sig, draw);
   }
 
+  /** Defter: Şenlik / Albüm / Ustalık / Rozetler. */
+  openBook(h: BookHandlers, start: BookTab = 'fest'): void {
+    const game = this.game;
+    let tab: BookTab = start;
+    let scroll = 0;
+    const sig = () => {
+      const s = game.state;
+      return [tab, s.coins, s.gems, JSON.stringify(s.counters), JSON.stringify(s.album), JSON.stringify(s.week.claimed), JSON.stringify(s.fest), s.hat,
+        s.badges.length, JSON.stringify(s.mastery), Math.floor(now() / 60000), s.cal.season, s.cal.fest].join('|');
+    };
+    const draw = () => {
+      const old = this.el.modal.querySelector<HTMLElement>('.bk-body');
+      if (old) scroll = old.scrollTop;
+      const tabs = BOOK_TABS.map(([id, label, ic]) => `<button class="bk-tab ${tab === id ? 'on' : ''}" data-tab="${id}">${ICONS[ic]}<span>${label}</span></button>`).join('');
+      this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive book-panel">
+        <div class="panel-head"><span style="width:42px"></span><h2>Defter</h2><button class="close">✕</button></div>
+        <div class="bk-tabs">${tabs}</div>
+        <div class="bk-body">${bookBody(game, tab)}</div>
+      </div></div>`;
+      const m = this.el.modal;
+      const body = m.querySelector<HTMLElement>('.bk-body')!;
+      body.scrollTop = scroll;
+      m.querySelector('.close')!.addEventListener('click', () => this.closeShop());
+      m.querySelector('.modal-back')!.addEventListener('click', (e) => { if (e.target === e.currentTarget) this.closeShop(); });
+      m.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab as BookTab; scroll = 0; body.scrollTop = 0; this.live?.render(); m.querySelector<HTMLElement>('.bk-body')!.scrollTop = 0; }));
+      m.querySelectorAll<HTMLElement>('[data-chest]').forEach((b) => b.addEventListener('click', () => h.chest(Number(b.dataset.chest))));
+      m.querySelectorAll<HTMLElement>('[data-fest-task]').forEach((b) => b.addEventListener('click', () => h.festTask(Number(b.dataset.festTask))));
+      m.querySelectorAll<HTMLElement>('[data-fest-buy]').forEach((b) => b.addEventListener('click', () => h.festBuy(b.dataset.festBuy!)));
+      m.querySelectorAll<HTMLElement>('[data-hat]').forEach((b) => b.addEventListener('click', () => h.hat(b.dataset.hat!)));
+    };
+    this.openLive('book', sig, draw);
+  }
+
+  /** Giriş takvimi kartı: "Al" ile ödül alınır, kart kapanır. */
+  loginCard(onClaim: () => void): void {
+    this.shopOpen = true;
+    this.live = null;
+    this.boardRender = null;
+    this.el.modal.innerHTML = loginCardHtml(this.game);
+    const btn = this.el.modal.querySelector<HTMLButtonElement>('[data-login]')!;
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      onClaim();
+      this.el.modal.querySelector('.lg-day.now')?.classList.add('got');
+      setTimeout(() => this.closeShop(), 650);
+    });
+    this.onShopChange?.();
+  }
+
+  /** Yeni mevsim kartı. */
+  seasonCard(def: SeasonDef, onClose: () => void): void {
+    this.shopOpen = true;
+    this.live = null;
+    this.boardRender = null;
+    this.el.modal.innerHTML = seasonCardHtml(def);
+    this.el.modal.querySelector('[data-season-go]')!.addEventListener('click', () => {
+      this.closeShop();
+      onClose();
+    });
+    this.onShopChange?.();
+  }
+
+  /** Gezgin tüccar paneli. */
+  openTrader(buy: (i: number) => void): void {
+    const game = this.game;
+    const sig = () => [traderVisit(game), JSON.stringify(game.state.trader.bought), game.state.coins, Math.floor(now() / 60000)].join('|');
+    const draw = () => {
+      this.el.modal.innerHTML = traderHtml(game);
+      const m = this.el.modal;
+      m.querySelector('.close')!.addEventListener('click', () => this.closeShop());
+      m.querySelector('.modal-back')!.addEventListener('click', (e) => { if (e.target === e.currentTarget) this.closeShop(); });
+      m.querySelectorAll<HTMLElement>('[data-trade]').forEach((b) => b.addEventListener('click', () => buy(Number(b.dataset.trade))));
+    };
+    this.openLive('trader', sig, draw);
+  }
+
+  /** Albüm / ustalık / rozet bildirimi: ikonlu, renkli. */
+  rareToast(icon: string, title: string, sub: string, cls = 'rare'): void {
+    const html = `<span class="rt-ic">${icon}</span><span class="rt-t"><b>${title}</b><small>${sub}</small></span>`;
+    this.toastQueue.push({ html, cls: `rare-toast ${cls}`, ms: 3600 });
+    this.pumpToasts();
+  }
+
   setNearMarket(v: boolean): void {
     this.nearMarket = v;
   }
@@ -582,10 +694,10 @@ export class Hud {
       if (sel && !s.basket[sel]) sel = null;
       if (sel) qty = Math.max(1, Math.min(qty, s.basket[sel]));
       const bc = basketCount(s), cap = basketCapacity(s);
-      const total = items.reduce((a, [id, n]) => a + n * itemPrice(id), 0);
+      const total = items.reduce((a, [id, n]) => a + n * sellPrice(s, id), 0);
       const tiles = items.map(([id, n]) => `<div class="bag-tile ${sel === id ? 'sel' : ''}" data-id="${id}">
           <div class="bt-ic">${cropIcon(id)}</div><b class="bt-n">${n}</b>
-          <div class="bt-p">${ICONS.coin}${itemPrice(id)}</div></div>`).join('');
+          <div class="bt-p">${ICONS.coin}${sellPrice(s, id)}</div></div>`).join('');
       const near = this.nearMarket;
       const fill = Math.min(100, Math.round((bc / cap) * 100));
       let foot = '';
@@ -594,7 +706,7 @@ export class Hud {
         const step = sel ? `<div class="bag-step">
             <span class="bs-ic">${cropIcon(sel)}</span><span class="bs-name">${itemName(sel)}</span>
             <button class="bs-b" data-q="-1">–</button><b class="bs-q">${qty}</b><button class="bs-b" data-q="1">+</button>
-            <button class="buy small" data-sell-one>Sat ${ICONS.coin}${qty * itemPrice(sel)}</button></div>` : '';
+            <button class="buy small" data-sell-one>Sat ${ICONS.coin}${qty * sellPrice(s, sel)}</button></div>` : '';
         foot = `<div class="bag-stall ${bounce ? 'bump' : ''}" data-k2="stall">${ICONS.shop}<span>Satmak istediğin ürünü <b>tezgâha sürükle</b></span></div>
           ${step}
           <button class="buy wide" data-sell-all>Hepsini sat<span class="c-cost">${ICONS.coin}${fmt(total)}</span></button>`;

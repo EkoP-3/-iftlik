@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seasonLook } from './season';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
 import {
@@ -70,7 +71,8 @@ function stall(stripeA: number, stripeB: number, goods: number[]): THREE.BufferG
 }
 
 function tree(r: () => number): THREE.BufferGeometry {
-  const leaf = [0x63c25a, 0x52b04f, 0x78d16a][Math.floor(r() * 3)];
+  const L = seasonLook().leaves;
+  const leaf = L[Math.floor(r() * L.length)];
   const parts = [part(G.cylinderLow, 0x9a6440, [0, 0.8, 0], [0, 0, 0], [0.22, 1.6, 0.22])];
   parts.push(part(G.sphere, leaf, [0, 2.1, 0], [0, 0, 0], [1.15, 1.0, 1.15]));
   parts.push(part(G.sphere, leaf, [0.55, 1.75, 0.2], [0, 0, 0], 0.75));
@@ -145,7 +147,7 @@ export function buildEnvironment(): Environment {
     const a = (i / 10) * (Math.PI / 2);
     top.push(new THREE.Vector2(R - 1.2 + Math.sin(a) * 1.2, -1.2 + Math.cos(a) * 1.2));
   }
-  const grass = new THREE.Mesh(new THREE.LatheGeometry(top.reverse(), 64), toon(0x8fd16a, { rim: 0.1 }));
+  const grass = new THREE.Mesh(new THREE.LatheGeometry(top.reverse(), 64), toon(seasonLook().grass, { rim: 0.1 }));
   grass.receiveShadow = true;
   const dirtProfile = [
     new THREE.Vector2(R - 0.05, -1.0), new THREE.Vector2(R - 0.4, -2.6),
@@ -249,7 +251,7 @@ export function buildEnvironment(): Environment {
     part(G.sphereLow, 0xffffff, [0, 0.18, 0], [0, 0, 0], [0.11, 0.07, 0.11]),
     part(G.sphereLow, 0xffe066, [0, 0.21, 0], [0, 0, 0], 0.04),
   ]);
-  const flowerColors = [0xff9ec7, 0xffffff, 0xc9a7ff, 0xffd45c, 0xff7b7b];
+  const flowerColors = seasonLook().flowers;
   const flowers = new THREE.InstancedMesh(flowerGeo, toon(0xffffff, { vertexColors: true, rim: 0 }), 140);
   const m4 = new THREE.Matrix4();
   const col = new THREE.Color();

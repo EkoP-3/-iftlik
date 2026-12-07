@@ -135,10 +135,26 @@ Eski kayıtlarda önceden açılmış şeyler (kurulmuş kümes, alınmış inek
 - **Yön oku:** yeni oyuncunun karakterinin yanında, gidilecek yeri (mantar ev, tarla, koru, pazar, dükkân, kümes, mandıra, pano) gösteren küçük altın bir ok döner. Bu yerlerin hepsi bir kez kullanılınca ok kaybolur (kümes, mandıra ve pano, açıldıktan sonra listeye girer).
 - **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir.
 
+## Uzun vadeli oyun (Faz 4)
+Aylarca oynanan çiftlik oyunlarından (FarmVille, Hay Day, Stardew Valley, Animal Crossing) alınan dersler: geri dönme nedeni, uzun hedefler, takvim ve sürpriz. Hepsi sağ üstteki **Defter** düğmesinden izlenir. Hazır ödül varsa düğmede kırmızı sayı çıkar.
+
+- **Ustalık yıldızları:** her ekin, yumurta ve süt topladıkça 3 yıldıza kadar ustalaşılır. Yıldızlar ve verdikleri bonuslar: ★1 satış fiyatı +%10, ★2 her hasatta +1 ürün, ★3 büyüme süresi -%15. Her yıldız 1, 3 ya da 5 elmas verir. Eşikler `src/data/mastery.ts` içinde.
+- **Rozetler:** 35 uzun vadeli başarı (hasat, kazanç, kesim, sipariş, albüm, giriş, festival...). Hepsi elmas verir.
+- **Koleksiyon albümü:** işler yapılırken nadir eşyalar düşer. 5 iş seti var: hasat, kesim, kümes ve ahır, sipariş, atölye. 4 festival seti de var. Eksik eşyaların çıkma olasılığı daha yüksektir. Set tamamlanınca elmas ve kalıcı %5 bonus gelir (büyüme, odun, sürü, fiyat, atölye). Veri `src/data/collections.ts` içinde.
+- **Günlük giriş takvimi** (seviye 2+): 7 günlük ödül şeridi. Bir gün kaçırılırsa sıfırlanmaz, kaldığın yerden devam eder.
+- **Gezgin tüccar Çıngıl** (seviye 3+): günde iki kez, ikişer saatliğine dükkânla pano arasına gelir. 3 teklif getirir (nadir albüm eşyası, indirimli ürün, odun, elmas), her biri ziyaret başına bir kez alınır.
+- **Uzun süreli ekinler:** ay çiçeği (4 saat, seviye 6) ve lavanta (8 saat, seviye 10). Sabah ekip akşam toplamak için.
+- **Hasat Şenliği (haftalık):** her pazartesi 8 görevlik yeni bir liste gelir. Görevler puan doldurur; 30, 50 ve 80 puanda birer sandık açılır.
+- **Mevsimler:** gerçek takvimin ayına göre adanın çimi, yaprakları, çiçekleri, gökyüzü ve sisi değişir. Kışın kar, ilkbaharda pembe yaprak, sonbaharda turuncu yaprak yağar. Her mevsimin yalnızca o mevsim ekilebilen bir ekini var (lale, karpuz, balkabağı, kış lahanası). Mevsim değişince "Yeni mevsim" kartı çıkar.
+- **Festivaller** (seviye 3+): her ayın 10–13'ünde dükkânın batısında renkli bir çadır kurulur. Festival görevleri ve mevsim ekini jeton kazandırır. Jetonlarla tezgâhtan festival albüm parçaları, elmas, altın ve festivale özel şapka alınır. Dört festival var: Bahar Çiçek Şenliği, Yaz Karpuz Şenliği, Hasat Panayırı ve Kış Fener Gecesi.
+- **Admin:** "Uzun vadeli" bölümünden mevsim seçilir, festival açılıp kapatılır, festival jetonu, düşme garantisi, ustalık, haftalık görevler, tüccar ve giriş takvimi denenir.
+
+Takvimler oyun saatini kullanır (admin "zaman atla" ile birlikte ilerler). Kayıt sürümü 9: eski kayıtlar yeni alanları varsayılanla alır.
+
 ## Yapı
 - `src/game/` — oyun kuralları (Three.js'ten bağımsız, test edilir)
 - `src/data/` — ekin, güçlendirme ve fiyat tabloları (denge ayarı buradan)
-- `src/world/` — 3D dünya: ada, harita (`layout.ts`), tarlalar, ağaçlar, mantar ev, iç mekân, Nane Nine, kümes, mandıra ve inekler (`dairy.ts`), sipariş panosu (`board.ts`), Arka Vadi ve köprü (`valley.ts`), atölyeler (`factories.ts`), bodrum ve Kalp (`basement.ts`), misafir figürleri (`critter.ts`), karakter, kamera
+- `src/world/` — 3D dünya: ada, harita (`layout.ts`), tarlalar, ağaçlar, mantar ev, iç mekân, Nane Nine, kümes, mandıra ve inekler (`dairy.ts`), sipariş panosu (`board.ts`), Arka Vadi ve köprü (`valley.ts`), atölyeler (`factories.ts`), bodrum ve Kalp (`basement.ts`), misafir figürleri (`critter.ts`), mevsim görünümü ve kar (`season.ts`), festival çadırı (`festival.ts`), karakter ve şapkalar, kamera
 - `src/render/` — toon materyal, parçacıklar, yer tutucu model yardımcıları
-- `src/ui/` — arayüz, SVG ikonlar, diyalog, joystick, dükkân, pano, atölye ve Kalp panelleri
+- `src/ui/` — arayüz, SVG ikonlar, diyalog, joystick, dükkân, pano, atölye ve Kalp panelleri, Defter (`book.ts`)
 - `PLAN.md` — yol haritası

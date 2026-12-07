@@ -2,8 +2,12 @@
  * Admin paneli işlemleri (iki kayıtta da açık): seviye, kaynak, görev kısayolları.
  * Saat ileri sarma main.ts'te (kayda yazılan ofsetle) yapılır.
  */
+import { now } from '../core/time';
+import { MASTERY_ITEMS, masteryGoals } from '../data/mastery';
 import { STORY_QUESTS } from '../data/quests';
+import type { SeasonId } from '../data/seasons';
 import type { Game, GiverId } from './game';
+import { festival, festTasks, week } from './meta';
 import { xpToNext } from './rules';
 
 export const MAX_ADMIN_LEVEL = 30;
@@ -71,4 +75,77 @@ export function storySkip(g: Game): boolean {
 export function resetDaily(g: Game): void {
   for (const giver of g.givers()) g.questState(giver).done = 0;
   g.touch();
+}
+
+// --- Faz 4: uzun vadeli sistemler ---
+
+/** Nadir eşya her işte düşsün (aç/kapa). */
+export function toggleLuck(g: Game): boolean {
+  g.state.luck = !g.state.luck;
+  g.touch();
+  return g.state.luck;
+}
+
+/** Bütün ürünleri bir sonraki ustalık yıldızına taşır. */
+export function masteryUp(g: Game): void {
+  const c = g.state.counters;
+  for (const id of MASTERY_ITEMS) {
+    const n = c[`got:${id}`] ?? 0;
+    const next = masteryGoals(id).find((goal) => goal > n);
+    if (next !== undefined) c[`got:${id}`] = next;
+  }
+  g.touch();
+}
+
+/** Haftanın Hasat Şenliği görevlerini bitirir. */
+export function weekDone(g: Game): void {
+  const w = week(g);
+  for (const t of w.tasks) w.base[t.key] = (g.state.counters[t.key] ?? 0) - t.goal;
+  g.touch();
+}
+
+/** Yeni bir Hasat Şenliği listesi kurar (haftayı ilerletmiş gibi). */
+export function newWeek(g: Game): void {
+  g.state.week.id = '';
+  week(g, now() + 7 * 86400000);
+  g.touch();
+}
+
+/** Tüccarı 30 dakikalığına çağırır. */
+export function callTrader(g: Game): void {
+  g.state.trader.until = now() + 30 * 60 * 1000;
+  g.touch();
+}
+
+/** Giriş ödülünü yeniden alınabilir yapar. */
+export function resetLogin(g: Game): void {
+  g.state.login.day = '';
+  g.touch();
+}
+
+const SEASON_CYCLE: (SeasonId | null)[] = [null, 'spring', 'summer', 'autumn', 'winter'];
+/** Mevsimi sırayla değiştirir: takvim → ilkbahar → yaz → sonbahar → kış → takvim. */
+export function cycleSeason(g: Game): SeasonId | null {
+  const cal = g.state.cal;
+  cal.season = SEASON_CYCLE[(SEASON_CYCLE.indexOf(cal.season) + 1) % SEASON_CYCLE.length];
+  g.touch();
+  return cal.season;
+}
+
+/** Festivali sırayla: takvim → açık → kapalı → takvim. */
+export function cycleFestival(g: Game): boolean | null {
+  const cal = g.state.cal;
+  cal.fest = cal.fest === null ? true : cal.fest ? false : null;
+  g.touch();
+  return cal.fest;
+}
+
+/** Festival görevlerini bitirir ve 20 jeton verir. */
+export function festDone(g: Game): boolean {
+  const f = festival(g);
+  if (!f) return false;
+  for (const t of festTasks(g)) f.base[t.key] = (g.state.counters[t.key] ?? 0) - t.goal;
+  f.tokens += 20;
+  g.touch();
+  return true;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { seasonLook } from './season';
 import { ease, tween } from '../core/tween';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
@@ -23,7 +24,7 @@ function islandMeshes(): THREE.Object3D[] {
     const a = (i / 10) * (Math.PI / 2);
     top.push(new THREE.Vector2(R - 1.2 + Math.sin(a) * 1.2, -1.2 + Math.cos(a) * 1.2));
   }
-  const grass = new THREE.Mesh(new THREE.LatheGeometry(top.reverse(), 48), toon(0x98d670, { rim: 0.1 }));
+  const grass = new THREE.Mesh(new THREE.LatheGeometry(top.reverse(), 48), toon(seasonLook().valleyGrass, { rim: 0.1 }));
   grass.receiveShadow = true;
   const dirt = new THREE.Mesh(new THREE.LatheGeometry([
     new THREE.Vector2(R - 0.05, -1.0), new THREE.Vector2(R - 0.4, -2.6),
@@ -108,7 +109,8 @@ function fieldFence(obstacles: Obstacle[]): THREE.BufferGeometry {
 }
 
 function tree(r: () => number): THREE.BufferGeometry {
-  const leaf = [0x63c25a, 0x52b04f, 0x78d16a, 0x8ad36a][Math.floor(r() * 4)];
+  const L = seasonLook().leaves;
+  const leaf = L[Math.floor(r() * L.length)];
   return merge([
     part(G.cylinderLow, 0x9a6440, [0, 0.8, 0], [0, 0, 0], [0.22, 1.6, 0.22]),
     part(G.sphere, leaf, [0, 2.1, 0], [0, 0, 0], [1.1, 1.0, 1.1]),

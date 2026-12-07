@@ -92,7 +92,8 @@ Her faz sonunda size **telefonda açılan bir oyun linki**, ekran görüntüleri
   - Altın HUD'u, 2 güçlendirme, kayıt
 - **Faz 2 — Görsel kimlik:** Stil rehberi, Higgsfield modelleri ve optimizasyon, toon materyali, juice efektleri, yuvarlak UI, sesler.
 - **Faz 3 — İçerik:** Hayvanlar, üretim binaları, sipariş panosu, teslimat kamyonu, XP ve seviye, ambar, arazi genişletme, yardımcı işçi, tutorial.
-- **Faz 4 — Etkinlikler:** Günlük görevler, giriş ödülü, haftalık ve mevsimsel etkinlikler, başarımlar, yerel bildirimler (Capacitor).
+- **Faz 4 — Uzun vadeli oyun (tamam):** ustalık yıldızları ve rozetler, koleksiyon albümü, günlük giriş takvimi, gezgin tüccar, uzun süreli ekinler, haftalık Hasat Şenliği, mevsimler ve aylık festivaller (ayrıntı README'de).
+- **Sırada:** misafirlerle dostluk seviyeleri (kalpler, hediye, küçük sahneler), sonra dekorasyon ve çiftlik düzenleme; yerel bildirimler (Capacitor) APK aşamasında.
 - **Faz 5 — APK ve yayın:**
   - Capacitor Android projesi, uygulama ikonu ve açılış ekranı
   - İmzalı APK/AAB

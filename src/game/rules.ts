@@ -1,5 +1,8 @@
 import { COOP_LEVELS, COW_CYCLE_S, MILK_PER_COW, PRODUCTS } from '../data/animals';
+import { SET_BONUS_FACTOR, SET_BY_ID, type SetBonus } from '../data/collections';
 import { CROP_BY_ID } from '../data/crops';
+import { masteryGoals } from '../data/mastery';
+import { festivalDay, seasonOfMonth, SEASONS, type SeasonId } from '../data/seasons';
 import { FACTORY_BY_ID, type FactoryId } from '../data/factories';
 import { CRAFT_SLOT_TIER, TIER_SPEEDUP } from '../data/heart';
 import { UPGRADE_BY_ID, type UpgradeId } from '../data/upgrades';
@@ -22,19 +25,70 @@ export function moveSpeed(s: GameState): number {
   return 4.2 * (1 + 0.12 * s.upgrades.speed);
 }
 
-export function growthMultiplier(s: GameState): number {
-  return (1 - 0.1 * s.upgrades.growth) * (1 - TIER_SPEEDUP * (s.heart?.roots.soil ?? 0));
+// --- Ustalık ve albüm bonusları ---
+
+/** Ürünün ustalık yıldızı (0-3), toplanan adetten. */
+export function masteryStars(s: GameState, id: string): number {
+  const n = s.counters?.[`got:${id}`] ?? 0;
+  return masteryGoals(id).filter((g) => n >= g).length;
 }
 
-/** Kümes ve ineklerin süre çarpanı (Adanın Kalbi, Sürü kökü). */
-export function herdMultiplier(s: GameState): number {
-  return 1 - TIER_SPEEDUP * (s.heart?.roots.herd ?? 0);
+/** Tamamlanmış albüm setlerinin verdiği bonus açık mı? */
+export function hasSetBonus(s: GameState, bonus: SetBonus): boolean {
+  return !!bonus && (s.album?.done ?? []).some((id) => SET_BY_ID[id]?.bonus === bonus);
+}
+const setK = (s: GameState, bonus: SetBonus) => (hasSetBonus(s, bonus) ? 1 - SET_BONUS_FACTOR : 1);
+
+export function growthMultiplier(s: GameState, cropId?: string): number {
+  const mastery = cropId && masteryStars(s, cropId) >= 3 ? 0.85 : 1;
+  return (1 - 0.1 * s.upgrades.growth) * (1 - TIER_SPEEDUP * (s.heart?.roots.soil ?? 0)) * setK(s, 'growth') * mastery;
 }
 
-/** Atölyelerin süre çarpanı (Atölye kökü). */
+/** Kümes ve ineklerin süre çarpanı (Adanın Kalbi Sürü kökü, albüm, yumurta / süt ustalığı). */
+export function herdMultiplier(s: GameState, kind?: 'egg' | 'milk'): number {
+  const mastery = kind && masteryStars(s, kind) >= 3 ? 0.9 : 1;
+  return (1 - TIER_SPEEDUP * (s.heart?.roots.herd ?? 0)) * setK(s, 'herd') * mastery;
+}
+
+/** Atölyelerin süre çarpanı (Atölye kökü, albüm). */
 export function craftMultiplier(s: GameState): number {
-  return 1 - TIER_SPEEDUP * (s.heart?.roots.craft ?? 0);
+  return (1 - TIER_SPEEDUP * (s.heart?.roots.craft ?? 0)) * setK(s, 'craft');
 }
+
+/** Pazarda satış fiyatı: temel fiyat + ustalık ve albüm bonusları. */
+export function sellPrice(s: GameState, id: string): number {
+  const base = itemPrice(id);
+  if (!base) return 0;
+  const st = masteryStars(s, id);
+  const animal = !CROP_BY_ID[id];
+  const k = 1 + (st >= 1 ? 0.1 : 0) + (animal && st >= 2 ? 0.1 : 0) + (hasSetBonus(s, 'price') ? SET_BONUS_FACTOR : 0);
+  return Math.max(base, Math.round(base * k));
+}
+
+/** Ağaç başına odun (Koru seti +1). */
+export function woodPerTree(s: GameState): number {
+  return WOOD_PER_TREE + (hasSetBonus(s, 'wood') ? 1 : 0);
+}
+
+// --- Mevsim ve festival ---
+
+/** Şu anki mevsim (admin seçtiyse o, değilse takvim). */
+export function seasonOf(s: GameState, ms: number): SeasonId {
+  return s.cal?.season ?? seasonOfMonth(new Date(ms).getMonth());
+}
+
+/** Festival kurulu mu? (admin açtı / kapattıysa o, değilse takvim) */
+export function festivalOn(s: GameState, ms: number): boolean {
+  return s.cal?.fest ?? festivalDay(ms);
+}
+
+/** Ekin şu an ekilebilir mi (seviye + mevsim)? */
+export function cropAvailable(s: GameState, cropId: string, ms: number): boolean {
+  const c = CROP_BY_ID[cropId];
+  return !!c && c.unlockLevel <= s.level && (!c.season || c.season === seasonOf(s, ms));
+}
+
+export const seasonDef = (s: GameState, ms: number) => SEASONS[seasonOf(s, ms)];
 
 /** Atölyenin üretim yuvası (sıra uzunluğu). */
 export function factorySlots(s: GameState, id: FactoryId): number {
@@ -53,7 +107,7 @@ export function factoryStatus(f: FactoryState, nowMs: number): { ready: number; 
 }
 
 export function harvestYield(s: GameState, cropId: string): number {
-  return CROP_BY_ID[cropId].yield + s.upgrades.yield;
+  return CROP_BY_ID[cropId].yield + s.upgrades.yield + (masteryStars(s, cropId) >= 2 ? 1 : 0);
 }
 
 export function upgradeCost(id: UpgradeId, currentLevel: number): number {
@@ -71,7 +125,7 @@ export function plotPhase(s: GameState, plot: PlotState, nowMs: number): PlotPha
   if (!plot.unlocked) return { kind: 'locked' };
   if (!plot.cropId) return { kind: 'empty' };
   const crop = CROP_BY_ID[plot.cropId];
-  const totalMs = crop.growSeconds * 1000 * growthMultiplier(s);
+  const totalMs = crop.growSeconds * 1000 * growthMultiplier(s, plot.cropId);
   const progress = Math.min(1, Math.max(0, (nowMs - plot.plantedAt) / totalMs));
   if (progress >= 1) return { kind: 'ripe', cropId: plot.cropId };
   const stage = (progress < 1 / 3 ? 0 : progress < 2 / 3 ? 1 : 2) as 0 | 1 | 2;

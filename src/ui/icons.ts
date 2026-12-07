@@ -210,6 +210,50 @@ export const ICONS = {
   root: svg(`
     <path d="M16 3v10M16 13c-2 4-6 6-9 7M16 13c2 4 6 6 9 7M16 13v9c0 3-2 5-4 6M16 22c1 3 3 4 5 5" stroke="#8a5a36" stroke-width="2.6"/>
     <circle cx="16" cy="7" r="3.4" fill="#ff6b8a" stroke-width="1.6"/>`),
+  sunflower: svg(`
+    <path d="M16 30V17" stroke="#3f9f3e" stroke-width="2.4"/><path d="M16 25c-3-3-6-3-8-2 2 2 5 3 8 2z" fill="#7be07c" stroke-width="1.6"/>
+    <g fill="#ffc928">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<ellipse cx="16" cy="5" rx="2.6" ry="4" transform="rotate(${a} 16 11)"/>`).join('')}</g>
+    <circle cx="16" cy="11" r="4.2" fill="#8a5a36"/>`),
+  lavender: svg(`
+    <path d="M16 30V12M12 30c0-6 1-10 0-14M20 30c0-6-1-10 0-14" stroke="#4f9a4a" stroke-width="2"/>
+    <g fill="#9a7ae0" stroke-width="1.4">${[4, 8, 12].map((y) => `<ellipse cx="16" cy="${y}" rx="2.4" ry="2.2"/>`).join('')}${[10, 14].map((y) => `<ellipse cx="12" cy="${y}" rx="2" ry="2"/><ellipse cx="20" cy="${y}" rx="2" ry="2"/>`).join('')}</g>`),
+  tulip: svg(`
+    <path d="M16 30V16" stroke="#3f9f3e" stroke-width="2.4"/><path d="M16 26c-4-2-7-6-6-10 3 2 5 5 6 10zM16 24c3-1 6-4 6-8-3 1-5 4-6 8z" fill="#7be07c" stroke-width="1.6"/>
+    <path d="M10 5c2 1 3 3 3 3l3-4 3 4s1-2 3-3c1 6-1 11-6 11s-7-5-6-11z" fill="#ff5e8a"/>`),
+  watermelon: svg(`
+    <path d="M3 13c0 8 6 14 13 14s13-6 13-14z" fill="#5cc85a"/>
+    <path d="M6 13c0 6 4.5 11 10 11s10-5 10-11z" fill="#ff5e6e" stroke-width="1.6"/>
+    <circle cx="12" cy="17" r=".9" fill="#3a2a30" stroke="none"/><circle cx="17" cy="19" r=".9" fill="#3a2a30" stroke="none"/><circle cx="20" cy="15.5" r=".9" fill="#3a2a30" stroke="none"/>`),
+  pumpkin: svg(`
+    <path d="M16 8c0-2 1-4 3-5" stroke="#5c9a3a" stroke-width="2.6"/>
+    <ellipse cx="10.5" cy="18" rx="6.5" ry="9" fill="#ff9a3c"/><ellipse cx="21.5" cy="18" rx="6.5" ry="9" fill="#ff9a3c"/>
+    <ellipse cx="16" cy="18" rx="6" ry="9.5" fill="#ffad55"/>`),
+  cabbage: svg(`
+    <circle cx="16" cy="18" r="11" fill="#7fbf6a"/>
+    <path d="M16 8c-5 3-6 13 0 20M16 8c5 3 6 13 0 20M6 15c4 1 7 4 10 10M26 15c-4 1-7 4-10 10" stroke-width="1.6"/>
+    <circle cx="16" cy="16" r="4.5" fill="#c5f0b0" stroke-width="1.6"/>`),
+  book: svg(`
+    <path d="M5 6c4-1 8-1 11 2v19c-3-3-7-3-11-2z" fill="#ff9ec7"/>
+    <path d="M27 6c-4-1-8-1-11 2v19c3-3 7-3 11-2z" fill="#ffd6e7"/>
+    <path d="M19 12c2-1 4-1 6 0M19 16c2-1 4-1 6 0M19 20c2-1 4-1 6 0" stroke-width="1.4"/>`),
+  calendar: svg(`
+    <rect x="4" y="6" width="24" height="22" rx="4" fill="#fff6e6"/><path d="M4 12h24" /><rect x="4" y="6" width="24" height="6" rx="3" fill="#ff6b6b"/>
+    <path d="M10 3v6M22 3v6" stroke-width="2.4"/><path d="M11 20l3 3 7-7" stroke="#3f9f3e" stroke-width="2.6"/>`),
+  token: svg(`
+    <circle cx="16" cy="16" r="12" fill="#ff8fb8"/><circle cx="16" cy="16" r="8" fill="#ffc4da" stroke-width="1.6"/>
+    <path d="M16 11l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="#fff" stroke-width="1.2"/>`),
+  trader: svg(`
+    <path d="M7 12h18l-2 16H9z" fill="#c08a4a"/><path d="M11 12c0-5 2-8 5-8s5 3 5 8" fill="none" stroke-width="2.4"/>
+    <path d="M7 17h18" stroke-width="1.6"/><circle cx="16" cy="21" r="2.4" fill="#ffd45c" stroke-width="1.6"/>`),
+  tent: svg(`
+    <path d="M16 4L3 27h26z" fill="#ff8fb8"/><path d="M16 4l-4 23M16 4l4 23" stroke-width="1.6"/><path d="M13 27l3-9 3 9z" fill="#5a3b28"/>
+    <path d="M16 4V1M16 1l5 2-5 2" fill="#ffd45c" stroke-width="1.6"/>`),
+  medal: svg(`
+    <path d="M10 3l4 9M22 3l-4 9" stroke="#5aa8ff" stroke-width="3"/>
+    <circle cx="16" cy="20" r="8.5" fill="#ffd45c"/><path d="M16 15.5l1.4 2.9 3.2.5-2.3 2.2.5 3.2-2.8-1.5-2.8 1.5.5-3.2-2.3-2.2 3.2-.5z" fill="#fff3a8" stroke-width="1.2"/>`),
+  snow: svg(`<path d="M16 3v26M5 9.5l22 13M27 9.5l-22 13M12 5l4 3 4-3M12 27l4-3 4 3" stroke="#8ac4ff" stroke-width="2.2"/>`),
+  leaf: svg(`<path d="M6 26C6 13 13 6 27 5c0 14-7 21-21 21z" fill="#ff9a3c"/><path d="M6 26L19 13" stroke-width="1.8"/>`),
+  sun: svg(`<circle cx="16" cy="16" r="6.5" fill="#ffd45c"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M25 7l-3 3M10 22l-3 3" stroke="#ff9a3c" stroke-width="2.2"/>`),
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -217,4 +261,31 @@ export type IconName = keyof typeof ICONS;
 /** Ürün kimliğinden ikon (yoksa yıldız). */
 export function cropIcon(id: string): string {
   return (ICONS as Record<string, string>)[id] ?? ICONS.star;
+}
+
+
+/** Albüm eşyası ikonu: şablon + eşyanın rengi. */
+export function albumIcon(shape: string, c: string): string {
+  const body: Record<string, string> = {
+    butterfly: `<path d="M16 9v15" stroke-width="2.2"/><path d="M16 14C12 5 4 5 5 11c1 4 6 5 11 3zM16 14c4-9 12-9 11-3-1 4-6 5-11 3z" fill="${c}"/>
+      <path d="M16 16c-4 0-9 2-8 6s6 2 8-4zM16 16c4 0 9 2 8 6s-6 2-8-4z" fill="${c}"/><path d="M14 6l2 3 2-3" stroke-width="1.4"/>`,
+    acorn: `<path d="M8 13c0 8 3 14 8 14s8-6 8-14z" fill="${c}"/><path d="M6 13c0-4 4-6 10-6s10 2 10 6z" fill="#8a5a36"/><path d="M16 7V3" stroke-width="2.2"/>`,
+    feather: `<path d="M24 4C12 6 7 15 8 26c10-1 17-9 16-22z" fill="${c}"/><path d="M6 29L20 9M11 21l5 1M13 17l5 1M15 13l5 1" stroke-width="1.5"/>`,
+    bug: `<ellipse cx="16" cy="18" rx="9" ry="10" fill="${c}"/><path d="M16 8v20" stroke-width="1.6"/><circle cx="16" cy="8" r="4" fill="#3a2a30"/>
+      <circle cx="11.5" cy="15" r="1.6" fill="#3a2a30" stroke="none"/><circle cx="20.5" cy="15" r="1.6" fill="#3a2a30" stroke="none"/><circle cx="12" cy="22" r="1.6" fill="#3a2a30" stroke="none"/><circle cx="20" cy="22" r="1.6" fill="#3a2a30" stroke="none"/>`,
+    stone: `<path d="M5 22c-1-6 3-12 10-13s12 3 12 9-5 9-11 9-10-1-11-5z" fill="${c}"/><path d="M9 13c3 1 5 0 7-2M18 20c2 1 4 1 6-1" stroke="#5a8a4a" stroke-width="2.2"/>`,
+    bell: `<path d="M8 22c2-2 2-6 2-9a6 6 0 0112 0c0 3 0 7 2 9z" fill="${c}"/><path d="M6 22h20" stroke-width="2.4"/><circle cx="16" cy="25.5" r="2.2" fill="#8a5a36"/><path d="M16 4v3" stroke-width="2.2"/>`,
+    horseshoe: `<path d="M8 6v9a8 8 0 0016 0V6h-5v9a3 3 0 01-6 0V6z" fill="${c}"/><circle cx="10.5" cy="9" r=".9" fill="#5a3b28" stroke="none"/><circle cx="21.5" cy="9" r=".9" fill="#5a3b28" stroke="none"/><circle cx="11" cy="16" r=".9" fill="#5a3b28" stroke="none"/><circle cx="21" cy="16" r=".9" fill="#5a3b28" stroke="none"/>`,
+    egg: `<path d="M16 4c5 0 9 8 9 14a9 9 0 01-18 0c0-6 4-14 9-14z" fill="${c}"/><circle cx="12" cy="15" r="1.6" fill="#c08a4a" stroke="none"/><circle cx="19" cy="12" r="1.3" fill="#c08a4a" stroke="none"/><circle cx="18" cy="21" r="1.8" fill="#c08a4a" stroke="none"/>`,
+    star: `<path d="M16 3l3.8 7.9 8.7 1.2-6.3 6 1.6 8.6L16 22.6 8.2 26.7l1.6-8.6-6.3-6 8.7-1.2z" fill="${c}"/>`,
+    coin: `<circle cx="16" cy="16" r="11" fill="${c}"/><circle cx="16" cy="16" r="7" stroke-width="1.6"/><circle cx="14" cy="14" r="1" fill="#5a3b28" stroke="none"/><circle cx="18" cy="14" r="1" fill="#5a3b28" stroke="none"/><circle cx="14" cy="18" r="1" fill="#5a3b28" stroke="none"/><circle cx="18" cy="18" r="1" fill="#5a3b28" stroke="none"/>`,
+    stamp: `<rect x="6" y="5" width="20" height="22" rx="2" fill="#fff" stroke-dasharray="2 2"/><rect x="9" y="8" width="14" height="16" rx="1.5" fill="${c}"/><path d="M11 20l4-5 3 3 3-4" stroke="#fff" stroke-width="1.6"/>`,
+    orb: `<circle cx="16" cy="17" r="10" fill="${c}"/><path d="M11 12a6 6 0 014-3" stroke="#fff" stroke-width="2.2"/>`,
+    tool: `<path d="M20 4c4 0 7 3 7 7s-4 6-7 4L10 27c-1.5 1.5-4 .5-4-1.5 0-1 .5-1.5 1-2L17 13c-2-3 0-9 3-9z" fill="${c}"/>`,
+    flower: `<g fill="${c}">${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="16" cy="8.5" rx="4" ry="5.5" transform="rotate(${a} 16 15)"/>`).join('')}</g><circle cx="16" cy="15" r="3.6" fill="#ffd45c"/><path d="M16 21v9" stroke="#3f9f3e" stroke-width="2.2"/>`,
+    shell: `<path d="M16 5c7 0 12 6 11 13l-11 9L5 18C4 11 9 5 16 5z" fill="${c}"/><path d="M16 27V7M16 27l-6-18M16 27l6-18M16 27L7 13M16 27l9-14" stroke-width="1.3"/>`,
+    leaf: `<path d="M16 3l2.5 6 5-3-1 6 6 1-4 4 3 4-6 .5 1 5.5-5.5-3L16 30l-1-6-5.5 3 1-5.5-6-.5 3-4-4-4 6-1-1-6 5 3z" fill="${c}"/>`,
+    lantern: `<path d="M16 3v3M12 6h8" stroke-width="2.2"/><path d="M9 10c0-2 3-4 7-4s7 2 7 4v12c0 2-3 4-7 4s-7-2-7-4z" fill="${c}"/><path d="M9 14h14M9 19h14" stroke-width="1.4"/><path d="M14 26v3h4v-3" stroke-width="1.8"/><circle cx="16" cy="16" r="2.6" fill="#fff3a8" stroke="none"/>`,
+  };
+  return svg(body[shape] ?? body.star);
 }

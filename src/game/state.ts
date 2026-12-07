@@ -2,10 +2,12 @@ import { FACTORY_IDS, type FactoryId } from '../data/factories';
 import { ROOTS, type RootId } from '../data/heart';
 import { ORDER_KINDS, type OrderState } from '../data/orders';
 import type { QuestGen } from '../data/quests';
+import type { WeekTask } from '../data/daily';
+import type { SeasonId } from '../data/seasons';
 import type { UpgradeId } from '../data/upgrades';
 import { PLOT_UNLOCK_COSTS, VALLEY_PLOT_COUNT } from '../data/upgrades';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 export const TREE_COUNT = 9;
 
 export interface PlotState {
@@ -133,6 +135,70 @@ export const newHeart = (): HeartState => ({
   total: 0, roots: Object.fromEntries(ROOTS.map((r) => [r, 0])) as Record<RootId, number>, given: {}, visited: false,
 });
 
+/** Koleksiyon albümü: bulunan eşyalar (adet) ve tamamlanan setler. */
+export interface AlbumState {
+  items: Record<string, number>;
+  done: string[];
+}
+
+/** Giriş takvimi: son ödül günü, sıradaki adım (0-6), toplam alınan gün. */
+export interface LoginState {
+  day: string;
+  step: number;
+  total: number;
+}
+
+/** Gezgin tüccar: şu anki ziyaret, alınan teklifler, admin çağrısı. */
+export interface TraderState {
+  visit: string;
+  bought: number[];
+  /** Admin ile çağrıldıysa bu ana kadar kalır. */
+  until: number;
+}
+
+/** Hasat Şenliği (haftalık). */
+export interface WeekState {
+  id: string;
+  tasks: WeekTask[];
+  base: Record<string, number>;
+  claimed: number[];
+  /** Bütün sandıkları açılmış hafta sayısı. */
+  full: number;
+}
+
+/** Festival: bu ayki festival, görev sayaçları, jetonlar. */
+export interface FestState {
+  key: string;
+  base: Record<string, number>;
+  /** Ödülü alınan festival görevleri. */
+  claimed: number[];
+  tokens: number;
+  /** Katılınan festival sayısı. */
+  joined: number;
+  /** Tezgâhtan alınan sayılı teklifler (gems, coins) bu festivalde. */
+  bought: Record<string, number>;
+}
+
+/** Takvim: admin ile seçilen mevsim / festival ve en son gösterilen mevsim kartı. */
+export interface CalendarState {
+  season: SeasonId | null;
+  fest: boolean | null;
+  seen: string;
+}
+
+export const newMeta = () => ({
+  mastery: {} as Record<string, number>,
+  badges: [] as string[],
+  album: { items: {}, done: [] } as AlbumState,
+  login: { day: '', step: 0, total: 0 } as LoginState,
+  trader: { visit: '', bought: [], until: 0 } as TraderState,
+  week: { id: '', tasks: [], base: {}, claimed: [], full: 0 } as WeekState,
+  fest: { key: '', base: {}, claimed: [], tokens: 0, joined: 0, bought: {} } as FestState,
+  cal: { season: null, fest: null, seen: '' } as CalendarState,
+  hats: ['straw'] as string[],
+  hat: 'straw',
+});
+
 export interface GameState {
   version: number;
   coins: number;
@@ -173,6 +239,21 @@ export interface GameState {
   clock: number;
   /** Son kaydın oyun saati (ms). Yüklemede saat bunun gerisine düşmez. */
   savedAt: number;
+  /** Ürün → ödülü verilmiş ustalık yıldızı. */
+  mastery: Record<string, number>;
+  /** Kazanılan rozetler. */
+  badges: string[];
+  album: AlbumState;
+  login: LoginState;
+  trader: TraderState;
+  week: WeekState;
+  fest: FestState;
+  cal: CalendarState;
+  /** Sahip olunan şapkalar ve takılı olan. */
+  hats: string[];
+  hat: string;
+  /** Admin: nadir eşya her işte düşsün (test için). */
+  luck?: boolean;
 }
 
 export function createNewState(nowMs: number): GameState {
@@ -206,5 +287,6 @@ export function createNewState(nowMs: number): GameState {
     createdAt: nowMs,
     clock: 0,
     savedAt: nowMs,
+    ...newMeta(),
   };
 }

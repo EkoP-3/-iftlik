@@ -476,3 +476,136 @@ html, body {
 .ch-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; text-align: left; }
 .ch-list div { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 10px; font-size: 14px; font-weight: 600; }
 .ch-list .icon { width: 18px; height: 18px; flex: none; }
+
+/* --- Faz 4: Defter düğmesi --- */
+.book-btn { position: relative; width: 44px; height: 44px; padding: 7px; border-radius: 14px; border: 3px solid #fff; background: radial-gradient(circle at 35% 30%, #fff6d8, #ffd77a); box-shadow: var(--shadow); cursor: pointer; line-height: 0; }
+.book-btn:active { transform: scale(0.9); }
+.book-btn .dot { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; border: 2px solid #fff; background: var(--red); color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; display: none; }
+.book-btn .dot.on { display: block; animation: pulse 1.4s ease-in-out infinite; }
+
+/* Defter paneli */
+.panel.book-panel { width: min(96vw, 520px); display: flex; flex-direction: column; overflow: hidden; padding: 12px; max-height: 86vh; }
+.bk-tabs { display: flex; gap: 5px; margin: 8px 0; }
+.bk-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; border: 3px solid #fff; border-radius: 14px; padding: 5px 2px; background: #f3e6d4; font-family: inherit; font-weight: 700; font-size: 12.5px; color: var(--ink-soft); cursor: pointer; box-shadow: 0 3px 0 #d9c3a3; }
+.bk-tab .icon { width: 22px; height: 22px; }
+.bk-tab.on { background: linear-gradient(#fff7cf, #ffe07a); color: var(--ink); box-shadow: 0 3px 0 #c9970c; }
+.bk-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 2px 6px; }
+.bk-card { background: #fff; border-radius: 18px; padding: 10px 12px; margin-bottom: 10px; box-shadow: 0 3px 0 rgba(90,59,40,0.08); }
+.bk-card.soft { background: #fff8ea; }
+.bk-card.done { background: linear-gradient(#fffbe6, #fff2bf); }
+.bk-card.fest { background: linear-gradient(color-mix(in srgb, var(--fc) 22%, #fff), #fff 70%); border: 2px solid color-mix(in srgb, var(--fc) 45%, #fff); }
+.bk-h { display: flex; align-items: center; gap: 7px; font-size: 16px; margin-bottom: 4px; }
+.bk-h .icon { width: 24px; height: 24px; flex: none; }
+.bk-h b { flex: 1; }
+.bk-p { margin: 2px 0 8px; font-size: 13.5px; color: var(--ink-soft); font-weight: 600; line-height: 1.35; }
+.bk-note { font-size: 13px; color: var(--ink-soft); font-weight: 600; margin: 0 4px 8px; }
+.bk-sub { font-weight: 700; font-size: 14px; margin: 10px 0 6px; }
+.bk-tokens, .bk-time { display: inline-flex; align-items: center; gap: 3px; background: #fff3c4; border-radius: 12px; padding: 2px 9px; font-weight: 700; font-size: 14px; }
+.bk-time { background: #eef5ff; font-size: 12.5px; }
+.bk-tokens .icon, .bk-time .icon, .bk-tok .icon, .bk-done .icon, .bd-gem .icon { width: 16px; height: 16px; }
+.bk-bar { height: 8px; border-radius: 6px; background: #eadbc6; overflow: hidden; margin: 3px 0 1px; }
+.bk-bar i { display: block; height: 100%; background: linear-gradient(#a6ec7c, var(--green)); border-radius: 6px; }
+.bk-tasks { display: flex; flex-direction: column; gap: 6px; }
+.bk-task { display: flex; align-items: center; gap: 8px; background: #fbf4ea; border-radius: 12px; padding: 6px 9px; }
+.bk-task.claimed { opacity: 0.6; }
+.bk-tl { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; }
+.bk-tl small { font-size: 11.5px; color: var(--ink-soft); }
+.bk-tok, .bk-pt, .bd-gem { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; font-size: 13px; color: var(--ink-soft); white-space: nowrap; }
+.bk-done { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; font-size: 12.5px; color: var(--green-dark); white-space: nowrap; }
+.bk-offers { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 7px; }
+.bk-offers.col { grid-template-columns: 1fr; }
+.bk-offer { display: flex; flex-direction: column; align-items: center; gap: 3px; background: #fbf4ea; border-radius: 14px; padding: 7px 5px; text-align: center; }
+.bk-offer.wide { flex-direction: row; text-align: left; padding: 8px 10px; gap: 10px; }
+.bk-offer.wide .bo-n { flex: 1; }
+.bk-offer.sold { opacity: 0.55; }
+.bo-ic { width: 40px; height: 40px; line-height: 0; }
+.bo-ic .icon, .bo-ic svg { width: 100%; height: 100%; }
+.bo-n { font-weight: 700; font-size: 13px; line-height: 1.2; }
+.bo-n small { display: block; font-size: 11px; color: var(--ink-soft); font-weight: 600; }
+.bk-offer .buy.small { min-width: 58px; font-size: 13.5px; }
+
+/* Haftalık Hasat Şenliği şeridi */
+.wk-track { position: relative; height: 14px; border-radius: 8px; background: #eadbc6; margin: 22px 22px 30px 4px; }
+.wk-fill { height: 100%; border-radius: 8px; background: linear-gradient(#ffe07a, var(--gold)); transition: width 0.4s; }
+.wk-chest { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 42px; height: 42px; padding: 5px; border-radius: 50%; border: 3px solid #fff; background: #e8d6c0; box-shadow: 0 3px 0 rgba(90,59,40,0.2); cursor: pointer; line-height: 0; filter: grayscale(0.6); }
+.wk-chest small { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 10.5px; line-height: 1; font-weight: 700; color: var(--ink-soft); display: flex; gap: 1px; }
+.wk-chest small .icon { width: 12px; height: 12px; }
+.wk-chest.ready { background: radial-gradient(circle, #fff6c4, var(--gold)); filter: none; animation: pulse 1.2s ease-in-out infinite; }
+.wk-chest.open { background: #d8f2c8; filter: none; }
+.wk-pts { font-size: 12.5px; color: var(--ink-soft); font-weight: 700; margin-bottom: 8px; }
+
+/* Albüm */
+.al-n { font-weight: 700; background: #f3e6d4; border-radius: 10px; padding: 1px 8px; font-size: 13px; }
+.al-prize, .al-done { display: block; font-size: 12px; color: var(--ink-soft); font-weight: 600; margin-bottom: 6px; }
+.al-done { color: var(--green-dark); font-weight: 700; }
+.al-done .icon { width: 14px; height: 14px; vertical-align: -2px; }
+.al-prize .icon { width: 13px; height: 13px; vertical-align: -2px; }
+.al-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+.al-tile { position: relative; background: #f5ede2; border-radius: 12px; padding: 5px 2px 4px; text-align: center; border: 2px dashed #ddc8ab; }
+.al-tile.has { background: #fffdf6; border: 2px solid #ffe07a; }
+.al-ic { width: 38px; height: 38px; margin: 0 auto; display: grid; place-items: center; font-weight: 700; font-size: 20px; color: #cdb896; line-height: 0; }
+.al-ic svg { width: 100%; height: 100%; }
+.al-tile small { display: block; font-size: 10px; line-height: 1.15; font-weight: 600; margin-top: 2px; min-height: 2.3em; }
+.al-x { position: absolute; top: -5px; right: -3px; background: var(--blue); color: #fff; border-radius: 8px; font-size: 10px; padding: 0 4px; }
+.hat-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.hat-b { border: 3px solid #fff; border-radius: 14px; padding: 5px 11px; background: #f3e6d4; font-family: inherit; font-weight: 700; font-size: 13.5px; color: var(--ink); cursor: pointer; box-shadow: 0 3px 0 #d9c3a3; }
+.hat-b.on { background: linear-gradient(#c8f5b0, #8fdc6e); box-shadow: 0 3px 0 #4f9e3c; }
+
+/* Ustalık ve rozetler */
+.ms-row, .bd-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed #eadbc6; }
+.ms-row:last-child, .bd-row:last-child { border-bottom: 0; }
+.ms-ic, .bd-ic { width: 38px; height: 38px; flex: none; line-height: 0; background: #fbf4ea; border-radius: 12px; padding: 4px; }
+.ms-ic .icon, .bd-ic .icon, .ms-ic svg, .bd-ic svg { width: 100%; height: 100%; }
+.bd-row:not(.has) .bd-ic { filter: grayscale(1); opacity: 0.55; }
+.bd-row.has .bd-ic { background: #fff3c4; }
+.ms-mid { flex: 1; min-width: 0; }
+.ms-mid small { font-size: 11.5px; color: var(--ink-soft); font-weight: 600; }
+.ms-name { display: flex; align-items: center; gap: 5px; font-weight: 700; font-size: 14px; }
+.ms-stars { margin-left: auto; display: inline-flex; gap: 1px; }
+.st { width: 17px; height: 17px; line-height: 0; filter: grayscale(1); opacity: 0.35; }
+.st .icon { width: 100%; height: 100%; }
+.st.on { filter: none; opacity: 1; }
+.ms-tag { font-style: normal; font-size: 10.5px; background: #eef5ff; color: #3d7bc4; border-radius: 8px; padding: 0 6px; }
+.ms-max { color: var(--green-dark) !important; font-weight: 700 !important; }
+
+/* Giriş takvimi */
+.login-card { text-align: center; background: linear-gradient(#fffaf0, #fff1d0); }
+.login-card h2 { margin: 2px 0 6px; }
+.lg-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.lg-day { background: #fff; border-radius: 14px; padding: 5px 2px 6px; border: 3px solid transparent; transition: transform 0.25s; }
+.lg-day small { font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+.lg-day.big { grid-column: span 2; background: linear-gradient(#fff6c4, #ffe9a0); }
+.lg-day.past { opacity: 0.5; }
+.lg-day.past .lg-r::after { content: '✓'; color: var(--green-dark); font-weight: 700; margin-left: 2px; }
+.lg-day.now { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255,201,60,0.35); animation: pulse 1.4s ease-in-out infinite; }
+.lg-day.got { transform: scale(1.12); background: #d8f2c8; border-color: var(--green); animation: none; }
+.lg-r { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px; font-size: 13px; min-height: 24px; }
+.lg-r .icon { width: 18px; height: 18px; }
+
+/* Mevsim kartı */
+.season-card.spring { background: linear-gradient(#fff4fa, #ffd9ea); }
+.season-card.summer { background: linear-gradient(#fffbe6, #ffe48a); }
+.season-card.autumn { background: linear-gradient(#fff3e6, #ffc993); }
+.season-card.winter { background: linear-gradient(#f5fbff, #cfe8ff); }
+.season-card .ch-kicker { color: #c46a2e; }
+.season-card.winter .ch-kicker { color: #3d7bc4; }
+.season-card.spring .ch-kicker { color: #d1497f; }
+
+/* Gezgin tüccar */
+.panel.trader-panel { background: linear-gradient(#f3f6ff, var(--cream) 40%); }
+.tr-top { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; }
+.tr-face { width: 72px; height: 72px; flex: none; border-radius: 50%; overflow: hidden; background: #eef3ff; border: 3px solid #fff; box-shadow: 0 3px 0 rgba(90,59,40,0.12); }
+.tr-face > * { width: 100%; height: 100%; }
+.tr-top p { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.35; }
+.tr-top small { display: flex; align-items: center; gap: 3px; margin-top: 3px; font-size: 12px; color: var(--ink-soft); }
+.tr-top small .icon { width: 14px; height: 14px; }
+
+/* Nadir buluntu bildirimi */
+.toast.rare-toast { display: flex; align-items: center; gap: 9px; text-align: left; padding: 6px 12px 6px 7px; background: linear-gradient(#f4f0ff, #e2d8ff); border-color: #fff; }
+.toast.rare-toast.gold { background: linear-gradient(#fff7cf, #ffe07a); }
+.toast.rare-toast.badge { background: linear-gradient(#eaf7ff, #c8e8ff); }
+.rt-ic { width: 38px; height: 38px; flex: none; line-height: 0; background: #fff; border-radius: 12px; padding: 4px; animation: pulse 1.2s ease-in-out 2; }
+.rt-ic .icon, .rt-ic svg { width: 100%; height: 100%; }
+.rt-t { display: flex; flex-direction: column; line-height: 1.2; }
+.rt-t small { font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+.al-prize .icon, .al-done .icon, .bk-p .icon, .bk-note .icon, .bk-tl .icon, .bo-n .icon, .ms-mid small .icon, .rt-t .icon, .tr-top p .icon { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }

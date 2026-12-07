@@ -89,8 +89,96 @@ function strawberry(stage: VisualStage, r: () => number): THREE.BufferGeometry[]
   return out;
 }
 
+/** Ortak gövde: sap + yapraklar (boy aşamaya göre). */
+function stemWithLeaves(stage: VisualStage, r: () => number, h: number, leafC = LEAF): THREE.BufferGeometry[] {
+  const out = [part(G.capsuleLow, LEAF_DARK, [0, h / 2, 0], [0, 0, 0], [0.035, h * 0.8, 0.035])];
+  const n = [2, 3, 4, 4][stage];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + r();
+    out.push(part(G.sphereLow, leafC, [Math.cos(a) * 0.08, h * (0.25 + 0.4 * (i / n)), Math.sin(a) * 0.08],
+      [Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9], [0.045, 0.12 + h * 0.15, 0.03]));
+  }
+  return out;
+}
+
+function sunflower(stage: VisualStage, r: () => number): THREE.BufferGeometry[] {
+  const h = [0.2, 0.5, 0.85, 1.0][stage];
+  const out = stemWithLeaves(stage, r, h);
+  if (stage >= 2) {
+    const k = stage === 3 ? 1 : 0.6;
+    const petal = stage === 3 ? 0xffc928 : 0xd8e07a;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      out.push(part(G.sphereLow, petal, [Math.cos(a) * 0.1 * k, h + 0.02, 0.03 + Math.sin(a) * 0.1 * k], [0.5, 0, 0], [0.05 * k, 0.025, 0.05 * k]));
+    }
+    out.push(part(G.sphereLow, 0x8a5a36, [0, h + 0.03, 0.04], [0.5, 0, 0], [0.07 * k, 0.03, 0.07 * k]));
+  }
+  return out;
+}
+
+function lavender(stage: VisualStage, r: () => number): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const stems = [3, 5, 6, 7][stage];
+  const h = [0.14, 0.28, 0.42, 0.5][stage];
+  for (let i = 0; i < stems; i++) {
+    const a = (i / stems) * Math.PI * 2 + r();
+    const tilt = 0.15 + r() * 0.15;
+    const x = Math.cos(a) * 0.06, z = Math.sin(a) * 0.06;
+    out.push(part(G.capsuleLow, 0x7fae6a, [x, h / 2, z], [Math.sin(a) * tilt, 0, -Math.cos(a) * tilt], [0.02, h * 0.8, 0.02]));
+    if (stage >= 2) {
+      const c = stage === 3 ? 0x9a7ae0 : 0xb7c9a0;
+      out.push(part(G.capsuleLow, c, [x + Math.sin(a) * tilt * h * 0.0 + Math.cos(a) * tilt * h * 0.5, h + 0.03, z + Math.sin(a) * tilt * h * 0.5], [Math.sin(a) * tilt, 0, -Math.cos(a) * tilt], [0.035, 0.07, 0.035]));
+    }
+  }
+  return out;
+}
+
+function tulip(stage: VisualStage, r: () => number): THREE.BufferGeometry[] {
+  const h = [0.12, 0.25, 0.36, 0.4][stage];
+  const out = stemWithLeaves(stage, r, h, 0x7bd96a);
+  if (stage >= 2) {
+    const c = stage === 3 ? 0xff5e8a : 0xa8d88a;
+    const k = stage === 3 ? 1 : 0.7;
+    out.push(part(G.sphere, c, [0, h + 0.04, 0], [0, 0, 0], [0.07 * k, 0.09 * k, 0.07 * k]));
+  }
+  return out;
+}
+
+/** Yere yayılan sarmaşık + iri meyve (karpuz, balkabağı). */
+function vineFruit(stage: VisualStage, r: () => number, fruit: number, ribbed: boolean): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const leaves = [2, 3, 4, 5][stage];
+  for (let i = 0; i < leaves; i++) {
+    const a = (i / leaves) * Math.PI * 2 + r();
+    const d = 0.08 + stage * 0.04;
+    out.push(part(G.sphereLow, i % 2 ? LEAF : LEAF_DARK, [Math.cos(a) * d, 0.05, Math.sin(a) * d], [0, a, 0], [0.09, 0.04, 0.07]));
+  }
+  if (stage >= 2) {
+    const s = stage === 3 ? 0.14 : 0.08;
+    const c = stage === 3 ? fruit : 0xa8d88a;
+    out.push(part(G.sphere, c, [0, s * 0.85, 0], [0, 0, 0], ribbed ? [s * 1.15, s * 0.85, s * 1.15] : [s * 1.25, s * 0.95, s]));
+    if (ribbed && stage === 3) out.push(part(G.capsuleLow, 0x5c9a3a, [0, s * 1.7, 0], [0.3, 0, 0], [0.02, 0.04, 0.02]));
+    if (!ribbed && stage === 3) out.push(part(G.sphere, 0x2f8a3a, [0, s * 0.86, 0], [0, 0, 0], [s * 1.27, s * 0.5, s * 1.02]));
+  }
+  return out;
+}
+const watermelon = (st: VisualStage, r: () => number) => vineFruit(st, r, 0x5cc85a, false);
+const pumpkin = (st: VisualStage, r: () => number) => vineFruit(st, r, 0xff9a3c, true);
+
+function cabbage(stage: VisualStage, r: () => number): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const s = [0.07, 0.12, 0.17, 0.2][stage];
+  const n = [3, 5, 6, 7][stage];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + r() * 0.3;
+    out.push(part(G.sphereLow, i % 2 ? 0x9ed98a : 0x7fbf6a, [Math.cos(a) * s * 0.6, s * 0.55, Math.sin(a) * s * 0.6], [Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7], [s * 0.7, s * 0.45, s * 0.25]));
+  }
+  if (stage >= 2) out.push(part(G.sphere, stage === 3 ? 0xd6f5c4 : 0xa8d88a, [0, s * 0.75, 0], [0, 0, 0], s * 0.6));
+  return out;
+}
+
 const BUILDERS: Record<string, (s: VisualStage, r: () => number) => THREE.BufferGeometry[]> = {
-  wheat, carrot, corn, strawberry,
+  wheat, carrot, corn, strawberry, sunflower, lavender, tulip, watermelon, pumpkin, cabbage,
 };
 
 const cache = new Map<string, THREE.BufferGeometry>();

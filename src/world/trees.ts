@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { leafColors } from './season';
 import { ease, squash, tween, tweenOn } from '../core/tween';
 import type { TreePhase } from '../game/rules';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
@@ -6,7 +7,7 @@ import { toon } from '../render/toon';
 import { TREE_SPOTS } from './layout';
 
 const BARK = 0x9a6440;
-const LEAVES = [0x63c25a, 0x52b04f, 0x78d16a];
+
 
 /** Yuvarlak, pofuduk kesilebilir ağaç (gövde + taç ayrı: taç sallanır). */
 function trunkGeometry(): THREE.BufferGeometry {
@@ -22,6 +23,7 @@ function trunkGeometry(): THREE.BufferGeometry {
 
 function crownGeometry(seed: number): THREE.BufferGeometry {
   const r = seeded(seed);
+  const LEAVES = leafColors();
   const leaf = LEAVES[Math.floor(r() * LEAVES.length)];
   const light = 0x8fe07a;
   const parts = [

@@ -5,7 +5,7 @@ import { ORDER_KINDS } from '../data/orders';
 import { STORY_QUESTS } from '../data/quests';
 import { getOffset, now } from './time';
 import {
-  createNewState, newBoard, newFactories, newHeart, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState,
+  createNewState, newBoard, newFactories, newHeart, newMeta, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState,
 } from '../game/state';
 
 /** İki kayıt: "Oyunum" (asıl, hiç silinmez) ve "Test kaydı" (her yeni sürümde sıfırlanır). */
@@ -219,6 +219,38 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
       }
     }
   }
+  // v9: ustalık, rozetler, albüm, giriş takvimi, tüccar, Hasat Şenliği, festival, mevsim, şapkalar.
+  const meta = newMeta();
+  const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+  const nums = (v: unknown): Record<string, number> => obj(v) ? Object.fromEntries(Object.entries(v).map(([k, n]) => [k, Math.max(0, +(n as number) || 0)])) : {};
+  const strs = (v: unknown): string[] => Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  const ints = (v: unknown): number[] => Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number') : [];
+  merged.mastery = nums(data.mastery);
+  merged.badges = strs(data.badges);
+  merged.album = { items: nums(data.album?.items), done: strs(data.album?.done) };
+  const lg = data.login;
+  merged.login = obj(lg) ? { day: String(lg.day ?? ''), step: Math.max(0, Math.min(6, +lg.step || 0)), total: +lg.total || 0 } : meta.login;
+  const tr = data.trader;
+  merged.trader = obj(tr) ? { visit: String(tr.visit ?? ''), bought: ints(tr.bought), until: +tr.until || 0 } : meta.trader;
+  const wk = data.week;
+  merged.week = obj(wk) ? {
+    id: String(wk.id ?? ''),
+    tasks: Array.isArray(wk.tasks) ? wk.tasks.filter((t) => t && typeof t.key === 'string').map((t) => ({ key: t.key, goal: Math.max(1, +t.goal || 1) })) : [],
+    base: nums(wk.base), claimed: ints(wk.claimed), full: +wk.full || 0,
+  } : meta.week;
+  const fs = data.fest;
+  merged.fest = obj(fs) ? {
+    key: String(fs.key ?? ''), base: nums(fs.base), claimed: ints(fs.claimed), tokens: +fs.tokens || 0, joined: +fs.joined || 0, bought: nums(fs.bought),
+  } : meta.fest;
+  const cal = data.cal;
+  merged.cal = obj(cal) ? {
+    season: (['spring', 'summer', 'autumn', 'winter'] as const).find((x) => x === cal.season) ?? null,
+    fest: typeof cal.fest === 'boolean' ? cal.fest : null,
+    seen: String(cal.seen ?? ''),
+  } : meta.cal;
+  merged.hats = [...new Set(['straw', ...strs(data.hats)])];
+  merged.hat = typeof data.hat === 'string' && merged.hats.includes(data.hat) ? data.hat : 'straw';
+  merged.luck = !!data.luck;
   if (Array.isArray(data.learned)) {
     merged.learned = data.learned.filter((p): p is Place => (PLACES as readonly string[]).includes(p));
   } else {

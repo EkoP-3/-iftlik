@@ -12,6 +12,10 @@ import { HEART_LEVEL } from './data/heart';
 import { GUEST_BY_ID } from './data/guests';
 import { BOARD_UNLOCK_LEVEL, DAILY_ORDER_GOAL } from './data/orders';
 import { CHAPTERS, chapterStartingAt, type ChapterDef } from './data/chapters';
+import { ALBUM_ITEM, SET_BY_ID } from './data/collections';
+import { TRADER_LOOK, TRADER_NAME } from './data/daily';
+import { BADGES, masteryPerks } from './data/mastery';
+import * as meta from './game/meta';
 import * as admin from './game/admin';
 import { giverName } from './data/names';
 import {
@@ -21,7 +25,7 @@ import type { Mood } from './data/quests';
 import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason, type GiverId } from './game/game';
 import {
-  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, factorySlots, factoryStatus, herdMultiplier, itemPrice, moveSpeed, plotPhase, secondsToNextDay, treePhase,
+  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, factorySlots, factoryStatus, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, sellPrice, treePhase,
   upgradeCost, type CoopPhase, type CowPhase, type PlotPhase, type TreePhase,
 } from './game/rules';
 import { G } from './render/build';
@@ -30,6 +34,7 @@ import { toon } from './render/toon';
 import { Dialog, type Choice } from './ui/dialog';
 import { Hud, type Action } from './ui/hud';
 import { chooseSlot } from './ui/start';
+import { itemIcon, type BookTab } from './ui/book';
 import { cropIcon, ICONS } from './ui/icons';
 import { Input } from './ui/input';
 import { WorldLabels } from './ui/labels';
@@ -42,10 +47,13 @@ import { BASEMENT_ENTRY, BASEMENT_EXIT, BASEMENT_WALK_R, buildBasement, buildTra
 import { AISLE, buildDairy, COW_FRONT, COW_SPOTS, DAIRY_ENTRY, DAIRY_EXIT } from './world/dairy';
 import { BoardView, type NoteState } from './world/board';
 import { buildEnvironment } from './world/environment';
+import { buildFestivalTent } from './world/festival';
+import { setSeasonLook, Weather } from './world/season';
 import { buildInterior, EXIT_POS, INTERIOR_ENTRY, NINE_POS, ROOM_WALK_R, TALK_SPOT } from './world/interior';
 import {
   BARN_POS, BOARD_FRONT, BOARD_POS, BRIDGE_FRONT, clampWalk, COOP_FRONT, COOP_POS, DAIRY_FRONT, DOOR_FRONT, FACTORY_POS, factoryFront,
-  FARM_PLOT_COUNT, HOUSE_POS, MARKET_FRONT, MARKET_POS, PLOT_POSITIONS, SHOP_FRONT, SHOP_POS, SPAWN, TREE_SPOTS, VALLEY_FIELD_BOUNDS,
+  FARM_PLOT_COUNT, FEST_FRONT, FEST_POS, HOUSE_POS, MARKET_FRONT, MARKET_POS, PLOT_POSITIONS, SHOP_FRONT, SHOP_POS, SPAWN, TRADER_POS, TREE_SPOTS,
+  VALLEY_FIELD_BOUNDS,
 } from './world/layout';
 import { FactoryView } from './world/factories';
 import { ValleyView } from './world/valley';
@@ -63,7 +71,7 @@ type Target =
   | { kind: 'cow'; index: number }
   | { kind: 'guest'; id: string }
   | { kind: 'factory'; id: FactoryId }
-  | { kind: 'market' | 'shop' | 'coop' | 'door' | 'exit' | 'nine' | 'dairy' | 'dexit' | 'board' | 'trapdoor' | 'heart' | 'bexit' | 'bridge' }
+  | { kind: 'market' | 'shop' | 'coop' | 'door' | 'exit' | 'nine' | 'dairy' | 'dexit' | 'board' | 'trapdoor' | 'heart' | 'bexit' | 'bridge' | 'trader' | 'tent' }
   | null;
 
 /** Konuşan figür: Nine ya da bir misafir. */
@@ -119,6 +127,11 @@ async function boot(): Promise<void> {
   // İleri sarılmış oyun saati kayıtla gelir: oyundan çıkıp girince bekleme süreleri geri gitmez.
   setOffset(clockOffsetFor(loaded, Date.now()));
   const game = new Game(loaded);
+  // Mevsim: dünya kurulmadan önce renkler seçilir (çim, yaprak, çiçek, gökyüzü).
+  const season = seasonDef(game.state, now());
+  setSeasonLook(season);
+  document.body.style.background = `linear-gradient(${season.sky[0]} 0%, ${season.sky[1]} 70%)`;
+  const noPopups = params.has('nopop');
 
   // --- Görüntü ---
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -130,7 +143,9 @@ async function boot(): Promise<void> {
 
   // Dış dünya
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xd6f2ff, 38, 85);
+  scene.fog = new THREE.Fog(season.fog, 38, 85);
+  const weather = season.fall ? new Weather(season.fall) : null;
+  if (weather) scene.add(weather.points);
   scene.add(new THREE.HemisphereLight(0xe4f6ff, 0xa5d67c, 1.5));
   const sun = new THREE.DirectionalLight(0xfff2da, 1.7);
   sun.castShadow = true;
@@ -166,6 +181,14 @@ async function boot(): Promise<void> {
     scene.add(v.root);
     return [d.id, v];
   })) as Record<FactoryId, FactoryView>;
+  // Festival çadırı (festival günlerinde) ve gezgin tüccar Çıngıl
+  const tent = buildFestivalTent(season.festival.colors);
+  tent.group.visible = false;
+  scene.add(tent.group);
+  const trader = new Critter(TRADER_LOOK);
+  trader.root.position.copy(TRADER_POS);
+  trader.root.visible = false;
+  scene.add(trader.root);
   const outsideObstacles = [
     ...env.obstacles, ...house.obstacles, ...coop.obstacles, ...valley.obstacles, ...FACTORIES.flatMap((d) => workshops[d.id].obstacles),
     { x: BOARD_POS.x - 0.8, z: BOARD_POS.z, r: 0.7 }, { x: BOARD_POS.x + 0.8, z: BOARD_POS.z, r: 0.7 },
@@ -185,6 +208,7 @@ async function boot(): Promise<void> {
   dairy.cows.forEach((c, i) => c.setOwned(i < game.state.dairy.cows.length));
 
   const player = new Player();
+  player.setHat(game.state.hat);
   player.position.copy(SPAWN);
   player.facing = Math.PI; // eve (kuzeye) bakar
   player.root.rotation.y = Math.PI;
@@ -1021,7 +1045,8 @@ async function boot(): Promise<void> {
         const all = levelCardLines ?? [];
         pendingLevel = null;
         levelCardLines = null;
-        hud.levelCard(p.level, all.slice(-3));
+        // Bölüm kartı da açılacaksa seviye kartı, oyuncu onu okurken kaybolmasın.
+        hud.levelCard(p.level, all.slice(-3), p.chapter ? 9000 : 4200);
         if (p.chapter) {
           const chap = p.chapter;
           setTimeout(() => {
@@ -1088,6 +1113,113 @@ async function boot(): Promise<void> {
     }, 1200);
   });
 
+  // --- Faz 4: Defter, albüm, ustalık, rozet, takvim, tüccar, festival ---
+  const albumLine = (id: string) => {
+    const set = SET_BY_ID[ALBUM_ITEM[id].set];
+    return `${set.name} · ${set.items.filter((i) => game.state.album.items[i.id]).length}/${set.items.length}`;
+  };
+  game.events.on('albumFound', (e) => {
+    const it = ALBUM_ITEM[e.item];
+    if (!it) return;
+    sfx.reward();
+    if (e.first) fx().burst(player.position.clone().setY(1.8), { color: new THREE.Color(it.color).getHex(), count: 14, speed: 2.6, up: 5, size: 0.1, life: 1.2 });
+    hud.rareToast(itemIcon(e.item), e.first ? `Nadir buluntu: ${it.name}` : `${it.name} (bir tane daha)`, albumLine(e.item));
+    if (e.setDone) {
+      const set = SET_BY_ID[e.setDone];
+      setTimeout(() => {
+        sfx.levelUp();
+        player.celebrate();
+        feedback('large');
+        hud.rareToast(ICONS.book, `${set.name} tamamlandı!`, `+${e.gems} elmas${set.bonusText ? ` · ${set.bonusText}` : ''}`, 'gold');
+      }, 1300);
+    }
+  });
+  game.events.on('masteryStar', (e) => {
+    sfx.levelUp();
+    const perk = masteryPerks(e.id)[e.stars - 1];
+    hud.rareToast(itemIcon(e.id), `${itemName(e.id)} ustalığı ${'★'.repeat(e.stars)}`, `${perk} · +${e.gems} elmas`, 'gold');
+  });
+  // Eski kayıtlarda birden çok rozet aynı anda gelebilir: tek bildirimde topla.
+  let badgeBatch: string[] = [];
+  game.events.on('badgeEarned', (e) => {
+    badgeBatch.push(e.id);
+    if (badgeBatch.length > 1) return;
+    setTimeout(() => {
+      const list = badgeBatch;
+      badgeBatch = [];
+      const gems = list.reduce((a, id) => a + (BADGES.find((b) => b.id === id)?.gems ?? 0), 0);
+      const first = BADGES.find((b) => b.id === list[0])!;
+      sfx.heart();
+      if (list.length === 1) hud.rareToast(ICONS.medal, `Rozet: ${first.name}`, `${first.desc} · +${gems} elmas`, 'badge');
+      else hud.rareToast(ICONS.medal, `${list.length} yeni rozet!`, `${first.name} ve diğerleri · +${gems} elmas`, 'badge');
+    }, 400);
+  });
+  game.events.on('weekChest', () => { sfx.levelUp(); feedback('medium'); });
+  game.events.on('festTokens', (e) => {
+    const sc = toScreen(player.position.clone().setY(2.4));
+    hud.floater(sc.x - 20, sc.y, `+${e.amount} ${ICONS.token}`);
+  });
+  game.events.on('festBought', () => sfx.buy());
+  game.events.on('traderBought', () => { sfx.buy(); refreshBasket(); });
+  game.events.on('hatChanged', (e) => { player.setHat(e.hat); sfx.tap(); });
+
+  const openBook = (tab: BookTab = 'fest') => {
+    sfx.tap();
+    hud.openBook({
+      chest: (i) => {
+        const r = meta.claimWeekChest(game, i);
+        if (!r.ok) { sfx.error(); return; }
+        const rw = r.reward;
+        hud.toast(`${ICONS.chest} <b>Sandık açıldı!</b> ${rw.coins ? `+${rw.coins} ${ICONS.coin} ` : ''}${rw.gems ? `+${rw.gems} ${ICONS.gem} ` : ''}${rw.xp ? `+${rw.xp} XP` : ''}`, true);
+      },
+      festTask: (i) => { if (meta.claimFestTask(game, i)) sfx.reward(); else sfx.error(); },
+      festBuy: (id) => {
+        const r = meta.buyFest(game, id);
+        if (!r.ok) { sfx.error(); hud.toast(r.reason === 'no_tokens' ? `${ICONS.token} Jeton yetmiyor` : 'Bu tezgâhta tükendi'); }
+      },
+      hat: (id) => { meta.wearHat(game, id); },
+    }, tab);
+  };
+  hud.onBook = () => openBook(meta.festival(game) || game.state.level >= meta.FEST_LEVEL ? 'fest' : 'album');
+  const openTrader = () => {
+    sfx.tap();
+    hud.openTrader((i) => {
+      const r = meta.buyTrader(game, i);
+      if (!r.ok) {
+        sfx.error();
+        hud.toast(r.reason === 'no_coins' ? `${ICONS.coin} Altın yetmiyor` : r.reason === 'basket_full' ? 'Sepet dolu' : 'Bu teklif kalmadı');
+      }
+    });
+  };
+
+  /** Açılış kartları: önce giriş takvimi, sonra yeni mevsim. Ekranda başka bir şey yokken. */
+  let popupBusy = false;
+  const autoPopups = (force = false) => {
+    if (popupBusy || hud.shopOpen || dialog.isOpen || levelCardLines) return;
+    if (!force && game.state.level < meta.LOGIN_LEVEL) return;
+    if (meta.loginReady(game)) {
+      popupBusy = true;
+      hud.loginCard(() => {
+        const r = meta.claimLogin(game);
+        if (r.ok) { sfx.reward(); feedback('medium'); refreshBasket(); }
+      });
+      setTimeout(() => { popupBusy = false; }, 900);
+      return;
+    }
+    const sd = seasonDef(game.state, now());
+    if (game.state.cal.seen !== sd.id) {
+      popupBusy = true;
+      sfx.reward();
+      hud.seasonCard(sd, () => {
+        game.state.cal.seen = sd.id;
+        game.touch();
+        popupBusy = false;
+        // Kayıttaki mevsim ile ekrandaki dünya farklıysa (gece yarısı geçişi) dünya yenilenir.
+        if (sd.id !== season.id) { save(); reloadTo(location.search.slice(1).replace(/(^|&)reset(&|$)/, '$1')); }
+      });
+    }
+  };
+
   // Teslim görevi hazır olunca (sepette yeterince ürün) bir kez haber ver.
   const wasDeliverable = new Set(game.givers().filter((g) => game.deliverable(g)));
   const watchDeliveries = () => {
@@ -1150,6 +1282,8 @@ async function boot(): Promise<void> {
       if (d < 1.9 && d < bestD) { bestD = d; best = { kind: 'tree', index: i }; }
     });
     if (best) return best;
+    if (trader.root.visible && p.distanceTo(TRADER_POS) < 1.9) return { kind: 'trader' };
+    if (tent.group.visible && p.distanceTo(FEST_FRONT) < 2.2) return { kind: 'tent' };
     if (p.distanceTo(DOOR_FRONT) < 1.6) return { kind: 'door' };
     if (p.distanceTo(DAIRY_FRONT) < 1.7) return { kind: 'dairy' };
     if (p.distanceTo(COOP_FRONT) < 2.0) return { kind: 'coop' };
@@ -1202,7 +1336,7 @@ async function boot(): Promise<void> {
     if (!t) return { title: '', actions: [] };
     switch (t.kind) {
       case 'market': {
-        const value = Object.entries(s.basket).reduce((a, [id, n]) => a + n * itemPrice(id), 0);
+        const value = Object.entries(s.basket).reduce((a, [id, n]) => a + n * sellPrice(s, id), 0);
         return {
           title: `Pazar · ${basketCount(s)} ürün`,
           actions: [
@@ -1242,6 +1376,12 @@ async function boot(): Promise<void> {
           title: 'Adanın Kalbi',
           actions: [{ id: 'heart', icon: ICONS.heart, label: game.bridgeOpen() ? 'İkram et' : 'Kalbi uyandır', sub: fill ? '✓' : undefined, style: fill ? 'gold' : 'pink', run: openHeart }],
         };
+      }
+      case 'trader':
+        return { title: TRADER_NAME, actions: [{ id: 'trader', icon: ICONS.trader, label: 'Tezgâha bak', style: 'gold', run: openTrader }] };
+      case 'tent': {
+        const ready = meta.pendingRewards(game);
+        return { title: meta.festivalDef(game).name, actions: [{ id: 'tent', icon: ICONS.tent, label: 'Festival', sub: ready ? `✓${ready}` : undefined, style: 'pink', run: () => openBook('fest') }] };
       }
       case 'bridge':
         return { title: game.heartUnlocked() ? "Kırık köprü · Bodrumdaki Kalp onarabilir" : `Kırık köprü · Seviye ${HEART_LEVEL}'de bir ipucu gelir`, actions: [] };
@@ -1387,7 +1527,7 @@ async function boot(): Promise<void> {
         if (crop === 'egg') return { dest: COOP_FRONT, y: 4.4, in: 'out' };
         if (crop === 'milk') {
           if (where !== 'dairy') return { dest: DAIRY_FRONT, y: 5.8, in: 'out' };
-          const i = s.dairy.cows.findIndex((c) => cowPhase(c, nowMs, herdMultiplier(s)).kind === 'ready');
+          const i = s.dairy.cows.findIndex((c) => cowPhase(c, nowMs, herdMultiplier(s, 'milk')).kind === 'ready');
           return { dest: i >= 0 ? cowTop(i, 0) : null, y: 2.9, in: 'dairy' };
         }
         const rc = Object.values(RECIPE_BY_ID).find((r) => r.output === crop);
@@ -1463,7 +1603,7 @@ async function boot(): Promise<void> {
       if (s.dairy.cows.length === 0 && next === 0 && s.level >= COWS[0].minLevel) {
         return { text: 'Bölmeye yaklaş, ilk ineğini al!', dest: cowTop(0, 0), marker: true, y: 2.6 };
       }
-      const ready = s.dairy.cows.findIndex((c) => cowPhase(c, nowMs, herdMultiplier(s)).kind === 'ready');
+      const ready = s.dairy.cows.findIndex((c) => cowPhase(c, nowMs, herdMultiplier(s, 'milk')).kind === 'ready');
       if (s.stats.milk === 0 && ready >= 0) return { text: 'İneğin yanına git, süt sağ', dest: cowTop(ready, 0), marker: true, y: 2.9 };
     }
     // Ziyaret bekleyen biri: önce bu sahnedeki, sonra Nine, sonra misafirler.
@@ -1532,6 +1672,7 @@ async function boot(): Promise<void> {
   const reloadTo = (q: string) => {
     const ps = new URLSearchParams(q);
     if (debug) ps.set('debug', '');
+    if (noPopups) ps.set('nopop', '');
     const qs = ps.toString().replace(/=(&|$)/g, '$1');
     location.href = location.pathname + (qs ? `?${qs}` : '');
   };
@@ -1560,6 +1701,16 @@ async function boot(): Promise<void> {
       clockText: () => (getOffset() < 60_000 ? 'gerçek saat' : `+${formatDuration(getOffset() / 1000)} ileri`),
       switchSlot: () => { save(); noSave = true; reloadTo(''); },
       resetSlot: () => { noSave = true; clearSave(); reloadTo(`slot=${getSlot()}`); },
+      luck: () => admin.toggleLuck(game),
+      mastery: () => admin.masteryUp(game),
+      weekDone: () => admin.weekDone(game),
+      newWeek: () => admin.newWeek(game),
+      trader: () => admin.callTrader(game),
+      login: () => { admin.resetLogin(game); hud.closeShop(); setTimeout(() => autoPopups(true), 200); },
+      // Mevsim değişince dünyanın renkleri yeniden kurulur: kaydet ve yeniden yükle.
+      season: () => { admin.cycleSeason(game); game.state.cal.seen = seasonDef(game.state, now()).id; save(); noSave = true; reloadTo(`slot=${getSlot()}`); },
+      fest: () => { admin.cycleFestival(game); save(); noSave = true; reloadTo(`slot=${getSlot()}`); },
+      festDone: () => admin.festDone(game),
     });
   };
   hud.onAdmin = openAdmin;
@@ -1580,6 +1731,14 @@ async function boot(): Promise<void> {
     board: BOARD_FRONT,
     get boardOpen() { return hud.boardOpen; },
     get panel() { return hud.livePanel; },
+    tentPos: FEST_FRONT,
+    traderPos: TRADER_POS,
+    get traderHere() { return trader.root.visible; },
+    get tentUp() { return tent.group.visible; },
+    get modalOpen() { return hud.shopOpen; },
+    popups: () => autoPopups(true),
+    book: (tab: BookTab) => openBook(tab),
+    trade: () => openTrader(),
     trapdoor: TRAPDOOR_POS,
     heartFront: HEART_FRONT,
     basementExit: BASEMENT_EXIT,
@@ -1651,6 +1810,8 @@ async function boot(): Promise<void> {
     return `<div class="bubble icon-bubble">${gift ? ICONS.gift : '<b class="exclaim">!</b>'}</div>`;
   };
 
+  let metaCheck = -10;
+  const traderObstacle = [{ x: TRADER_POS.x, z: TRADER_POS.z, r: 0.55 }];
   const frame = () => {
     timer.update();
     const dt = Math.min(Math.max(timer.getDelta(), 0), 0.05);
@@ -1700,6 +1861,8 @@ async function boot(): Promise<void> {
       if (r > BASEMENT_WALK_R) { p.x *= BASEMENT_WALK_R / r; p.z *= BASEMENT_WALK_R / r; }
     } else {
       pushOut(outsideObstacles);
+      if (tent.group.visible) pushOut(tent.obstacles);
+      if (trader.root.visible) pushOut(traderObstacle);
       clampWalk(p, game.bridgeOpen());
     }
 
@@ -1718,9 +1881,9 @@ async function boot(): Promise<void> {
     const plotPh = s.plots.map((pl) => plotPhase(s, pl, nowMs));
     const treePh = s.trees.map((t) => treePhase(t, nowMs));
     const target = frozen ? null : findTarget();
-    const herd = herdMultiplier(s);
-    const coopPh = coopPhase(s.coop, nowMs, herd);
-    const cowPh = s.dairy.cows.map((c) => cowPhase(c, nowMs, herd));
+    const coopPh = coopPhase(s.coop, nowMs, herdMultiplier(s, 'egg'));
+    const milkK = herdMultiplier(s, 'milk');
+    const cowPh = s.dairy.cows.map((c) => cowPhase(c, nowMs, milkK));
 
     if (where === 'out') {
       plotPh.forEach((ph, i) => {
@@ -1842,6 +2005,29 @@ async function boot(): Promise<void> {
       });
     }
 
+    // Gezgin tüccar ve festival çadırı (saniyede bir kontrol)
+    if (time - metaCheck > 1) {
+      metaCheck = time;
+      const here = !!meta.traderVisit(game);
+      if (here !== trader.root.visible) {
+        trader.root.visible = here;
+        if (here && where === 'out') { trader.popIn(); if (!noPopups) hud.toast(`${ICONS.trader} <b>${TRADER_NAME}</b> pazara geldi!`, true); }
+      }
+      tent.group.visible = !!meta.festival(game);
+      if (!noPopups) autoPopups();
+    }
+    if (where === 'out' && trader.root.visible) {
+      trader.update(dt, time);
+      trader.lookAt(p.distanceTo(TRADER_POS) < 4.5 ? p : TRADER_POS.clone().setZ(TRADER_POS.z + 3));
+      if (target?.kind !== 'trader') labels.set('trader', TRADER_POS.clone().setY(2.0), `<div class="bubble icon-bubble">${ICONS.trader}</div>`, 'ripe');
+      else labels.remove('trader');
+    } else labels.remove('trader');
+    if (where === 'out' && tent.group.visible && target?.kind !== 'tent') {
+      const ready = meta.pendingRewards(game);
+      labels.set('tent', FEST_POS.clone().setY(4.3), `<div class="bubble">${ICONS.token}${ready ? `✓${ready}` : game.state.fest.tokens}</div>`, ready ? 'ripe' : 'timer');
+    } else labels.remove('tent');
+    if (weather && where === 'out') weather.update(dt, p, time);
+
     // Misafirler: yakındaysa oyuncuya bakar; bir isteği varsa başında balon
     for (const [id, c] of critters) {
       const home = guestHome(id);
@@ -1883,6 +2069,8 @@ async function boot(): Promise<void> {
         case 'heart': anchor = HEART_POS.clone().setY(3.2); break;
         case 'bridge': anchor = BRIDGE_FRONT.clone().setY(2.4); break;
         case 'factory': anchor = FACTORY_POS[target.id].clone().setY(4.6); break;
+        case 'trader': anchor = TRADER_POS.clone().setY(2.3); break;
+        case 'tent': anchor = FEST_POS.clone().setY(4.4); break;
       }
       const a = toScreen(anchor);
       hud.placeActions(a.x, a.y);
