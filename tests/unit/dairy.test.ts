@@ -34,7 +34,7 @@ describe('mandıra', () => {
   });
 
   it('her inek ayrı sağılır; süt pazarda satılır', () => {
-    const g = rich(6);
+    const g = rich(DAIRY_UNLOCK_LEVEL);
     g.buyCow(); g.buyCow();
     expect(g.collectMilk(0)).toEqual({ ok: false, reason: 'not_ready' });
     skipTime(COW_CYCLE_S + 1);
@@ -90,15 +90,15 @@ describe('mandıra', () => {
 });
 
 describe('misafirler', () => {
-  it('seviye 9\'dan itibaren her 2 seviyede biri gelir, her biri günde 1 rica verir', () => {
+  it('seviye 17\'den itibaren her 2 seviyede biri gelir, her biri günde 1 rica verir', () => {
     const g = new Game(createNewState(now()));
     const arrived: string[] = [];
     g.events.on('guestArrived', (e) => arrived.push(e.guest));
-    expect(GUESTS.map((x) => x.level)).toEqual([9, 11, 13, 15, 17, 19]);
+    expect(GUESTS.map((x) => x.level)).toEqual([17, 19, 21, 23, 25, 27]);
     expect(g.givers()).toEqual(['nine']);
-    // Seviye 11'e kadar XP ver (görev ödülüyle)
+    // Seviye 19'a kadar XP ver (görev ödülüyle)
     const s = g.state;
-    while (s.level < 11) {
+    while (s.level < 19) {
       s.xp = xpToNext(s.level) - 1;
       s.quest = { ...newQuestState(), index: 0, status: 'ready' };
       g.claimQuest();

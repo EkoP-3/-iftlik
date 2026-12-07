@@ -1,9 +1,9 @@
 import './ui/styles.css';
 import * as THREE from 'three';
 import { BUILD_ID, RESET_ON_UPDATE } from './config';
-import { clearSave, loadState, resetIfNewBuild, saveState } from './core/save';
+import { clearSave, clockOffsetFor, getSlot, loadState, resetIfNewBuild, saveState, setSlot, type Slot } from './core/save';
 import { sfx, unlockAudio } from './core/sfx';
-import { formatDuration, now, skipTime } from './core/time';
+import { formatDuration, getOffset, now, setOffset, skipTime } from './core/time';
 import { activeTweenCount, ease, tween, updateTweens } from './core/tween';
 import { COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL, COWS, DAIRY_UNLOCK_LEVEL } from './data/animals';
 import { CROP_BY_ID } from './data/crops';
@@ -11,6 +11,8 @@ import { FACTORIES, FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from './data/f
 import { HEART_LEVEL } from './data/heart';
 import { GUEST_BY_ID } from './data/guests';
 import { BOARD_UNLOCK_LEVEL, DAILY_ORDER_GOAL } from './data/orders';
+import { CHAPTERS, chapterStartingAt, type ChapterDef } from './data/chapters';
+import * as admin from './game/admin';
 import { giverName } from './data/names';
 import {
   dative, durationWords, isDeliver, itemLabel, rewardWords, STORY_QUESTS, type Line, type QuestDef, type Reward,
@@ -27,6 +29,7 @@ import { Particles } from './render/particles';
 import { toon } from './render/toon';
 import { Dialog, type Choice } from './ui/dialog';
 import { Hud, type Action } from './ui/hud';
+import { chooseSlot } from './ui/start';
 import { cropIcon, ICONS } from './ui/icons';
 import { Input } from './ui/input';
 import { WorldLabels } from './ui/labels';
@@ -96,17 +99,26 @@ async function boot(): Promise<void> {
   } catch { /* yazı tipi yüklenemezse sistem yazı tipi kullanılır */ }
 
   const params = new URLSearchParams(location.search);
-  if (params.has('reset')) clearSave();
-  const wasReset = RESET_ON_UPDATE && resetIfNewBuild(BUILD_ID);
-  const debug = params.has('debug');
-
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const uiRoot = document.getElementById('ui')!;
+  // Yeni sürümde yalnızca test kaydı sıfırlanır; "Oyunum" hiç silinmez.
+  const testReset = RESET_ON_UPDATE && resetIfNewBuild(BUILD_ID);
+  const forced = params.get('slot');
+  const pick = forced === 'main' || forced === 'test' ? { slot: forced as Slot, fresh: false } : await chooseSlot(uiRoot, testReset);
+  setSlot(pick.slot);
+  if (params.has('reset') || pick.fresh) clearSave();
+  const wasReset = pick.slot === 'test' && testReset;
+  const debug = params.has('debug');
+  if (pick.slot === 'test') uiRoot.insertAdjacentHTML('beforeend', '<div class="slot-tag">TEST</div>');
+
   const labelLayer = document.createElement('div');
   const hudRoot = document.createElement('div');
   uiRoot.append(labelLayer, hudRoot);
 
-  const game = new Game(loadState(now()));
+  const loaded = loadState(now());
+  // İleri sarılmış oyun saati kayıtla gelir: oyundan çıkıp girince bekleme süreleri geri gitmez.
+  setOffset(clockOffsetFor(loaded, Date.now()));
+  const game = new Game(loaded);
 
   // --- Görüntü ---
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -679,7 +691,7 @@ async function boot(): Promise<void> {
     hud.openWorkshop(id, { build: () => buildWorkshop(id), start: (rc) => startCraft(id, rc), collect: () => collectWorkshop(id) });
   };
 
-  // --- Misafirler: seviye 9'dan sonra her 2 seviyede biri gelir ---
+  // --- Misafirler (5. bölüm): seviye 17'den sonra her 2 seviyede biri gelir ---
   const critters = new Map<string, Critter>();
   const guestHome = (id: string): Where => GUEST_BY_ID[id].where === 'house' ? 'house' : 'out';
   const guestPos = (id: string) => new THREE.Vector3(GUEST_BY_ID[id].pos[0], 0, GUEST_BY_ID[id].pos[1]);
@@ -818,6 +830,7 @@ async function boot(): Promise<void> {
   /** Test için: yerel gece yarısına atlar, günlük ricalar yenilenir. */
   const skipDay = () => {
     skipTime(secondsToNextDay(now()) + 2);
+    save();
     sfx.levelUp();
     hud.toast(`${ICONS.moon} <b>Yeni gün!</b> Ricalar yenilendi`, true);
   };
@@ -967,7 +980,9 @@ async function boot(): Promise<void> {
 
   // --- Oyun olayları ---
   // Seviye atlayınca tek kart: açılanlar kısa satırlar olarak altında (misafir gelişi de eklenir).
+  // Aynı anda birden çok seviye atlanırsa (admin) tek kart; bölüm başlarsa büyük bölüm kartı.
   let levelCardLines: { icon: string; text: string }[] | null = null;
+  let pendingLevel: { level: number; chapter: ChapterDef | null } | null = null;
   game.events.on('levelUp', (e) => {
     sfx.levelUp();
     feedback('large');
@@ -993,11 +1008,30 @@ async function boot(): Promise<void> {
     else if (e.level > DAIRY_UNLOCK_LEVEL && COWS.some((cw) => cw.minLevel === e.level)) lines.push({ icon: ICONS.cow, text: 'Mandırada yeni bölme açıldı' });
     const nst = game.questState('nine');
     if (nst.status === 'new' && STORY_QUESTS[nst.index]?.minLevel === e.level) lines.push({ icon: ICONS.gift, text: "Nine'nin sana anlatacağı bir şey var" });
-    levelCardLines = lines;
-    setTimeout(() => {
-      hud.levelCard(e.level, levelCardLines ?? lines);
-      levelCardLines = null;
-    }, 0);
+    const ch = chapterStartingAt(e.level);
+    if (pendingLevel && levelCardLines) {
+      pendingLevel.level = e.level;
+      if (ch) pendingLevel.chapter = ch;
+      levelCardLines.push(...lines);
+    } else {
+      pendingLevel = { level: e.level, chapter: ch };
+      levelCardLines = lines;
+      setTimeout(() => {
+        const p = pendingLevel!;
+        const all = levelCardLines ?? [];
+        pendingLevel = null;
+        levelCardLines = null;
+        hud.levelCard(p.level, all.slice(-3));
+        if (p.chapter) {
+          const chap = p.chapter;
+          setTimeout(() => {
+            sfx.reward();
+            for (let k = 0; k < 4; k++) fx().burst(player.position.clone().setY(2.4), { color: [0xff6b8a, 0xffc93c, 0x5aa8ff, 0x7be07c][k], count: 12, speed: 3.5, up: 7, size: 0.1, life: 1.5 });
+            hud.chapterCard(chap, () => sfx.tap());
+          }, dialog.isOpen ? 0 : 500);
+        }
+      }, 0);
+    }
     player.celebrate();
     for (let k = 0; k < 4; k++) {
       fx().burst(player.position.clone().setY(2), {
@@ -1465,21 +1499,70 @@ async function boot(): Promise<void> {
     const tip = story && game.inStory() && pr.progress < pr.count ? gd.tip ?? '' : '';
     return { text: tip, dest: gd.dest, marker: story, y: gd.y };
   };
-  if (wasReset) setTimeout(() => hud.toast('Yeni sürüm! Test için oyun sıfırdan başladı', true), 600);
+  if (wasReset) setTimeout(() => hud.toast('Yeni sürüm! Test kaydı sıfırdan başladı', true), 600);
 
   // --- Kayıt ---
-  const save = () => saveState(game.state);
+  let noSave = false; // kayıt silinip sayfa yenilenirken eski durum geri yazılmasın
+  const save = () => { if (!noSave) saveState(game.state); };
   setInterval(save, 15000);
+  // Her değişiklikten kısa süre sonra kaydet (gömülü sayfada pagehide her zaman gelmez).
+  let saveTimer = 0;
+  game.events.on('changed', () => {
+    clearTimeout(saveTimer);
+    saveTimer = window.setTimeout(save, 1000);
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);
 
   // --- Debug / test kancaları ---
   let debugEl: HTMLDivElement | null = null;
-  if (debug) {
-    debugEl = document.createElement('div');
-    debugEl.className = 'debug';
-    uiRoot.appendChild(debugEl);
-  }
+  const setFps = (on: boolean) => {
+    if (on && !debugEl) {
+      debugEl = document.createElement('div');
+      debugEl.className = 'debug';
+      uiRoot.appendChild(debugEl);
+    } else if (!on && debugEl) {
+      debugEl.remove();
+      debugEl = null;
+    }
+  };
+  setFps(debug);
+
+  // --- Admin paneli (iki kayıtta da) ---
+  const reloadTo = (q: string) => {
+    const ps = new URLSearchParams(q);
+    if (debug) ps.set('debug', '');
+    const qs = ps.toString().replace(/=(&|$)/g, '$1');
+    location.href = location.pathname + (qs ? `?${qs}` : '');
+  };
+  const adminSkip = (sec: number) => { skipTime(sec); save(); };
+  const openAdmin = () => {
+    sfx.tap();
+    hud.openAdmin({
+      slot: getSlot(),
+      level: (n) => admin.levelTo(game, n),
+      chapter: (n) => admin.levelTo(game, CHAPTERS[n - 1].level),
+      coins100: () => admin.give(game, { coins: 100 }),
+      coins1000: () => admin.give(game, { coins: 1000 }),
+      gems: () => admin.give(game, { gems: 10 }),
+      wood: () => admin.give(game, { wood: 20 }),
+      hearts: () => admin.give(game, { hearts: 10 }),
+      fill: () => { admin.fillBasket(game); refreshBasket(); },
+      empty: () => { admin.emptyBasket(game); refreshBasket(); },
+      skip: adminSkip,
+      day: () => skipDay(),
+      qready: () => { admin.questReady(game, 'nine'); },
+      qskip: () => { admin.storySkip(game); },
+      daily: () => admin.resetDaily(game),
+      guests: () => { for (const g of game.givers()) if (g !== 'nine') admin.questReady(game, g); },
+      fps: () => !!debugEl,
+      toggleFps: () => setFps(!debugEl),
+      clockText: () => (getOffset() < 60_000 ? 'gerçek saat' : `+${formatDuration(getOffset() / 1000)} ileri`),
+      switchSlot: () => { save(); noSave = true; reloadTo(''); },
+      resetSlot: () => { noSave = true; clearSave(); reloadTo(`slot=${getSlot()}`); },
+    });
+  };
+  hud.onAdmin = openAdmin;
   (window as unknown as { __farm: unknown }).__farm = {
     game,
     player,
@@ -1517,7 +1600,9 @@ async function boot(): Promise<void> {
     choose: (i: number) => dialog.choose(i),
     walkTo: (x: number, z: number) => { autoWalk = new THREE.Vector3(x, 0, z); },
     get walking() { return autoWalk !== null; },
-    skip: (sec: number) => skipTime(sec),
+    skip: (sec: number) => { skipTime(sec); save(); },
+    get clock() { return now(); },
+    plotLeft: (i: number) => { const ph = plotPhase(game.state, game.state.plots[i], now()); return ph.kind === 'growing' ? ph.secondsLeft : -1; },
     skipDay,
     action: () => hud.runPrimary(),
     target: () => findTarget(),

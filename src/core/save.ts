@@ -3,11 +3,21 @@ import { FACTORY_IDS } from '../data/factories';
 import { ROOT_MAX, ROOTS } from '../data/heart';
 import { ORDER_KINDS } from '../data/orders';
 import { STORY_QUESTS } from '../data/quests';
+import { getOffset, now } from './time';
 import {
   createNewState, newBoard, newFactories, newHeart, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState,
 } from '../game/state';
 
-const KEY = 'ciftlik.save';
+/** İki kayıt: "Oyunum" (asıl, hiç silinmez) ve "Test kaydı" (her yeni sürümde sıfırlanır). */
+export type Slot = 'main' | 'test';
+export const slotKey = (sl: Slot) => (sl === 'test' ? 'ciftlik.save.test' : 'ciftlik.save');
+let activeSlot: Slot = 'main';
+/** Bundan sonraki yükleme / kaydetme / silme bu kayda yapılır. */
+export function setSlot(sl: Slot): void {
+  activeSlot = sl;
+}
+export const getSlot = (): Slot => activeSlot;
+const key = () => slotKey(activeSlot);
 /** Kümes görevlerinin hikâyedeki yeri (v2 → v3 geçişi). */
 const COOP_QUEST_INDEX = 8;
 /** Mandıra görevlerinin hikâyedeki yeri (v3 → v4 geçişi). */
@@ -17,6 +27,8 @@ const BOARD_QUEST_INDEX = 10;
 /** v6: hikâyenin sonuna Kalp ve değirmen görevleri eklendi (eski hikâye 17 görevdi). */
 const HEART_QUEST_INDEX = 17;
 const HEART_QUESTS = 3;
+/** v8'e kadarki hikâye sırası (v8: görevler bölümlere göre dizildi). */
+const V7_ORDER = ['q1', 'q2', 'q3', 'q4', 'u1', 'q5', 'q6', 'q7', 'q8', 'c1', 'c2', 'o1', 'q9', 'q10', 'q11', 'd1', 'd2', 'q12', 'h1', 'm1', 'm2'];
 /** v7: q4'ten sonra güçlendirme görevi (u1) eklendi; hikâye ve günlük ricalar ayrı sayılır. */
 const UPGRADE_QUEST_INDEX = 4;
 
@@ -25,7 +37,7 @@ export function loadState(nowMs: number, storage: Storage | undefined = safeStor
   const fresh = createNewState(nowMs);
   if (!storage) return fresh;
   try {
-    const raw = storage.getItem(KEY);
+    const raw = storage.getItem(key());
     if (!raw) return fresh;
     const data = JSON.parse(raw) as Partial<GameState>;
     return migrate(data, fresh);
@@ -37,8 +49,8 @@ export function loadState(nowMs: number, storage: Storage | undefined = safeStor
 const BUILD_KEY = 'ciftlik.build';
 
 /**
- * Kayıt farklı bir sürümden kaldıysa siler (test dönemi: her güncellemede sıfırdan başla).
- * Sıfırlama yapıldıysa true döner. İlk açılışta yalnızca sürümü not eder.
+ * Yeni sürüm açıldıysa yalnızca **test kaydını** siler (asıl kayıt "Oyunum" hiç silinmez).
+ * Test kaydı silindiyse true döner. İlk açılışta yalnızca sürümü not eder.
  */
 export function resetIfNewBuild(build: string, storage: Storage | undefined = safeStorage()): boolean {
   if (!storage) return false;
@@ -46,18 +58,35 @@ export function resetIfNewBuild(build: string, storage: Storage | undefined = sa
     const prev = storage.getItem(BUILD_KEY);
     if (prev === build) return false;
     storage.setItem(BUILD_KEY, build);
-    if (prev === null && !storage.getItem(KEY)) return false;
-    storage.removeItem(KEY);
+    const test = slotKey('test');
+    if (!storage.getItem(test)) return false;
+    storage.removeItem(test);
     return true;
   } catch {
     return false;
   }
 }
 
+export interface SaveInfo { level: number; coins: number; savedAt: number }
+
+/** Açılış ekranı için kaydın özeti (yoksa null). */
+export function peekSave(sl: Slot, storage: Storage | undefined = safeStorage()): SaveInfo | null {
+  try {
+    const raw = storage?.getItem(slotKey(sl));
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Partial<GameState>;
+    return { level: Number(d.level) || 1, coins: Number(d.coins) || 0, savedAt: Number(d.savedAt ?? d.createdAt) || 0 };
+  } catch {
+    return null;
+  }
+}
+
 export function saveState(state: GameState, storage: Storage | undefined = safeStorage()): boolean {
   if (!storage) return false;
+  state.clock = getOffset();
+  state.savedAt = now();
   try {
-    storage.setItem(KEY, JSON.stringify(state));
+    storage.setItem(key(), JSON.stringify(state));
     return true;
   } catch {
     return false;
@@ -66,10 +95,40 @@ export function saveState(state: GameState, storage: Storage | undefined = safeS
 
 export function clearSave(storage: Storage | undefined = safeStorage()): void {
   try {
-    storage?.removeItem(KEY);
+    storage?.removeItem(key());
   } catch {
     /* yok say */
   }
+}
+
+/**
+ * Yüklenen kayıt için oyun saatinin ofseti: saat hiçbir zaman kaydın gerisine düşmez.
+ * Ofset kaydedilmemiş eski kayıtlarda en geç olay damgasından (ekim, kesim, kümes, inek, atölye) bulunur.
+ */
+export function clockOffsetFor(state: GameState, realNow: number): number {
+  const stamps = [
+    state.savedAt ?? 0,
+    ...state.plots.map((p) => p.plantedAt),
+    ...state.trees.map((t) => t.choppedAt),
+    state.coop.startedAt,
+    ...state.dairy.cows.map((c) => c.startedAt),
+    ...Object.values(state.factories).flatMap((f) => f.queue.map((j) => j.startsAt)),
+  ].filter((v) => Number.isFinite(v));
+  const latest = Math.max(0, ...stamps);
+  return Math.max(0, state.clock ?? 0, latest - realNow);
+}
+
+/** Eski sıradaki ilerlemeyi yeni hikâye sırasına çevirir (ileride kalan bitmiş görevler `skip`e yazılır). */
+export function remapStory(q: QuestState): void {
+  const done = new Set(V7_ORDER.slice(0, Math.min(q.index, V7_ORDER.length)));
+  const order = STORY_QUESTS.map((d) => d.id);
+  let i = 0;
+  while (i < order.length && done.has(order[i])) i += 1;
+  const skip = order.slice(i).filter((id) => done.has(id));
+  // Yarıda kalan hikâye görevi yeni sırada başka bir yere düştüyse baştan alınır.
+  if (q.index < V7_ORDER.length && q.cur !== 'daily' && V7_ORDER[q.index] !== order[i]) { q.status = 'new'; q.cur = undefined; q.progress = 0; }
+  q.index = i;
+  q.skip = skip.length ? skip : undefined;
 }
 
 function migrate(data: Partial<GameState>, fresh: GameState): GameState {
@@ -106,6 +165,8 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
     if (q.index > STORY_QUESTS.length) { q.daily = q.index - STORY_QUESTS.length; q.index = STORY_QUESTS.length; }
     q.cur = undefined;
   }
+  // v8: hikâye bölümlere göre yeniden dizildi; bitmiş görevler bitmiş kalır.
+  if ((data.version ?? 1) < 8) remapStory(merged.quest);
   merged.guests = Object.fromEntries(Object.entries(data.guests ?? {}).map(([k, q]) => [k, fixQuest(q)]));
   merged.counters = { ...(data.counters ?? {}) };
   merged.dairy = { cows: Array.isArray(data.dairy?.cows) ? data.dairy.cows.map((c) => ({ startedAt: +c.startedAt || 0, waiting: +c.waiting || 0 })) : [] };

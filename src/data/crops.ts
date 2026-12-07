@@ -29,7 +29,7 @@ export const CROPS: CropDef[] = [
   },
   {
     id: 'strawberry', name: 'Çilek', icon: '🍓', seedCost: 25, growSeconds: 180, yield: 4,
-    sellPrice: 22, xp: 16, unlockLevel: 6, colors: { stem: 0x4fae5a, fruit: 0xff4d6a },
+    sellPrice: 22, xp: 16, unlockLevel: 7, colors: { stem: 0x4fae5a, fruit: 0xff4d6a },
   },
 ];
 

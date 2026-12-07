@@ -2,6 +2,7 @@ import { formatDuration, now } from '../core/time';
 import { COOP_LEVELS, COOP_MAX_LEVEL } from '../data/animals';
 import { GUEST_BY_ID } from '../data/guests';
 import { FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from '../data/factories';
+import { chapterOf, type ChapterDef } from '../data/chapters';
 import { MILESTONES, ROOT_MAX, ROOTS, ROOTS_DEF, type BasketKey, type RootId } from '../data/heart';
 import { CUSTOMERS, DAILY_ORDER_GOAL, KIND_INFO, ORDER_NOTES, chestReward } from '../data/orders';
 import { dative, itemLabel } from '../data/quests';
@@ -12,6 +13,19 @@ import { critterPortrait, ninePortrait } from './dialog';
 import { cropIcon, ICONS, type IconName } from './icons';
 
 const UP_ICONS: Record<string, IconName> = { speed: 'bolt', basket: 'basket', growth: 'sprout', yield: 'star' };
+
+export interface AdminHandlers {
+  slot: 'main' | 'test';
+  level(n: number): void;
+  chapter(n: number): void;
+  coins100(): void; coins1000(): void; gems(): void; wood(): void; hearts(): void;
+  fill(): void; empty(): void;
+  skip(seconds: number): void; day(): void;
+  qready(): void; qskip(): void; daily(): void; guests(): void;
+  fps(): boolean; toggleFps(): void;
+  clockText(): string;
+  switchSlot(): void; resetSlot(): void;
+}
 
 export interface Action {
   id: string;
@@ -43,6 +57,8 @@ export class Hud {
   onShopChange: (() => void) | null = null;
   /** Çanta düğmesine dokununca. */
   onBag: (() => void) | null = null;
+  /** Anahtar (admin) düğmesine dokununca. */
+  onAdmin: (() => void) | null = null;
   /** Oyuncu pazar tezgâhının yanında mı (çanta panelinde satış açılır). */
   private nearMarket = false;
   /** Ekranda en fazla 3 bildirim; fazlası sırada bekler. */
@@ -56,6 +72,8 @@ export class Hud {
           <div class="level">
             <div class="level-badge" data-k="level">1</div>
             <div class="xp-bar"><div class="xp-fill" data-k="xpFill"></div><div class="xp-text" data-k="xpText"></div></div>
+            <span class="chap-chip" data-k="chap"></span>
+            <button class="admin-btn interactive" data-k="admin" aria-label="Admin paneli">${ICONS.wrench}</button>
           </div>
           <div class="quest-list" data-k="quest"></div>
         </div>
@@ -78,6 +96,7 @@ export class Hud {
     `;
     root.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => (this.el[e.dataset.k!] = e));
     this.el.bag.addEventListener('click', () => this.onBag?.());
+    this.el.admin.addEventListener('click', () => this.onAdmin?.());
   }
 
   /** Her karede çağrılır; yalnızca değişen değerleri DOM'a yazar. */
@@ -121,6 +140,7 @@ export class Hud {
     this.el.xpFill.style.width = `${Math.min(100, (s.xp / need) * 100)}%`;
     this.el.xpText.textContent = `${s.xp}/${need}`;
     if (s.level !== this.last.level) {
+      this.el.chap.textContent = `Bölüm ${chapterOf(s.level).n}`;
       if (this.last.level >= 0) this.bump(this.el.level);
       this.last.level = s.level;
     }
@@ -467,6 +487,79 @@ export class Hud {
     };
     render();
     this.onShopChange?.();
+  }
+
+  /** Yeni bölüm kartı: ortada, "Devam" ile kapanır. */
+  chapterCard(ch: ChapterDef, onClose: () => void): void {
+    this.shopOpen = true;
+    this.live = null;
+    this.boardRender = null;
+    const icon = ICONS[ch.icon];
+    this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive chapter-card">
+      <div class="ch-ic">${icon}</div>
+      <div class="ch-kicker">Yeni bölüm</div>
+      <h2>Bölüm ${ch.n}: ${ch.title}</h2>
+      <p class="ch-blurb">${ch.blurb}</p>
+      <div class="ch-list">${ch.brings.map((b) => `<div>${ICONS.star}<span>${b}</span></div>`).join('')}</div>
+      <button class="buy wide" data-ch-go>Devam</button>
+    </div></div>`;
+    this.el.modal.querySelector('[data-ch-go]')!.addEventListener('click', () => {
+      this.closeShop();
+      onClose();
+    });
+    this.onShopChange?.();
+  }
+
+  /** Admin paneli (iki kayıtta da). İşlemler main.ts'ten gelir; panel değer değişince yeniden çizilir. */
+  openAdmin(h: AdminHandlers): void {
+    const game = this.game;
+    let sure = '';
+    const sig = () => {
+      const s = game.state;
+      const q = game.questState('nine');
+      return [s.level, s.xp, s.coins, s.gems, s.wood, s.hearts, JSON.stringify(s.basket), q.index, q.status, q.done, h.clockText(), h.fps(), sure].join('|');
+    };
+    const btn = (a: string, label: string, cls = '') => `<button class="buy small ${cls}" data-a="${a}">${label}</button>`;
+    const draw = () => {
+      const s = game.state;
+      const q = game.quest('nine');
+      const ch = chapterOf(s.level);
+      this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive admin-panel">
+        <div class="panel-head"><span style="width:42px"></span><h2>Admin</h2><button class="close">✕</button></div>
+        <div class="adm-sec"><div class="adm-h">Kayıt: <b>${h.slot === 'test' ? 'Test kaydı' : 'Oyunum'}</b></div>
+          <div class="adm-row">${btn('switch', 'Kayıt değiştir')}${btn('reset', sure === 'reset' ? 'Emin misin?' : 'Bu kaydı sıfırla', 'danger')}</div></div>
+        <div class="adm-sec"><div class="adm-h">Seviye <b>${s.level}</b> · Bölüm ${ch.n}: ${ch.title}</div>
+          <div class="adm-row">${btn('lv-1', '–1')}${btn('lv+1', '+1')}${btn('lv+4', '+4')}</div>
+          <div class="adm-row">${[1, 2, 3, 4, 5].map((n) => btn(`ch${n}`, `Bölüm ${n}`, ch.n === n ? 'on' : 'cant')).join('')}</div></div>
+        <div class="adm-sec"><div class="adm-h">Kaynak · ${ICONS.coin}${s.coins} ${ICONS.gem}${s.gems} ${ICONS.wood}${s.wood} ${ICONS.heart}${s.hearts}</div>
+          <div class="adm-row">${btn('coins100', `+100 ${ICONS.coin}`)}${btn('coins1000', `+1000 ${ICONS.coin}`)}${btn('gems', `+10 ${ICONS.gem}`)}${btn('wood', `+20 ${ICONS.wood}`)}${btn('hearts', `+10 ${ICONS.heart}`)}</div>
+          <div class="adm-row">${btn('fill', `Sepete +5 ${ICONS.basket}`)}${btn('empty', 'Sepeti boşalt', 'cant')}</div></div>
+        <div class="adm-sec"><div class="adm-h">Zaman · ${h.clockText()}</div>
+          <div class="adm-row">${btn('t60', '+1 dk')}${btn('t600', '+10 dk')}${btn('t3600', '+1 sa')}${btn('day', `Yarına atla ${ICONS.moon}`)}</div></div>
+        <div class="adm-sec"><div class="adm-h">Görevler · Nine: <b>${q.title}</b> (${({ new: 'yeni', active: 'sürüyor', ready: 'hazır', locked: 'seviye bekliyor', resting: 'yarın' } as Record<string, string>)[game.giverStatus('nine')] ?? game.giverStatus('nine')})</div>
+          <div class="adm-row">${btn('qready', 'Görevi hazır yap')}${btn('qskip', 'Hikâyede ileri')}${btn('daily', 'Günlük hakları yenile')}${btn('guests', 'Misafirler hazır')}</div></div>
+        <div class="adm-sec"><div class="adm-row">${btn('fps', h.fps() ? 'FPS gizle' : 'FPS göster', 'cant')}</div></div>
+      </div></div>`;
+      const m = this.el.modal;
+      m.querySelector('.close')!.addEventListener('click', () => this.closeShop());
+      m.querySelector('.modal-back')!.addEventListener('click', (e) => { if (e.target === e.currentTarget) this.closeShop(); });
+      m.querySelectorAll<HTMLElement>('[data-a]').forEach((b) => b.addEventListener('click', () => {
+        const a = b.dataset.a!;
+        if (a === 'reset') {
+          if (sure !== 'reset') { sure = 'reset'; this.live?.render(); return; }
+          return h.resetSlot();
+        }
+        sure = '';
+        if (a === 'switch') return h.switchSlot();
+        if (a.startsWith('lv')) h.level(s.level + Number(a.slice(2)));
+        else if (a.startsWith('ch')) h.chapter(Number(a.slice(2)));
+        else if (a === 't60' || a === 't600' || a === 't3600') h.skip(Number(a.slice(1)));
+        else if (a === 'fps') h.toggleFps();
+        else (h as unknown as Record<string, () => void>)[a]?.();
+        this.live?.render();
+      }));
+    };
+    this.openLive('admin', sig, draw);
   }
 
   setNearMarket(v: boolean): void {

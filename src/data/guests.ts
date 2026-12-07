@@ -1,5 +1,5 @@
 /**
- * Misafirler: seviye 7'den sonra her 2 seviyede mantar eve ya da çevresine yeni biri gelir.
+ * Misafirler (5. bölüm): seviye 17'den itibaren her 2 seviyede mantar eve ya da çevresine yeni biri gelir.
  * Nane Nine günde 3 görev verir; geri kalan ricalar misafirlerden gelir (her biri günde 1).
  */
 import { GIVER_NAMES } from './names';
@@ -43,7 +43,7 @@ const crop = prefer;
 
 export const GUESTS: GuestDef[] = [
   {
-    id: 'diken', name: GIVER_NAMES.diken, level: 9, where: 'out', pos: [-2.9, -2.6],
+    id: 'diken', name: GIVER_NAMES.diken, level: 17, where: 'out', pos: [-2.9, -2.6],
     look: { body: 0xc99a6a, belly: 0xffe2c4, ear: 'round', snout: 'round', spines: 0x8a5a36, tail: 'none', acc: 'postcap', accColor: 0x5aa8ff, scale: 0.9, bg: '#e6f2ff' },
     hello: [
       { who: 'diken', mood: 'surprised', text: 'Merhaba! Ben Diken, adanın yeni postacısıyım. Nane Nine\'ye mektup getirdim, çay da içtik!' },
@@ -98,7 +98,7 @@ export const GUESTS: GuestDef[] = [
     ],
   },
   {
-    id: 'pamuk', name: GIVER_NAMES.pamuk, level: 11, where: 'house', pos: [-1.35, 1.55], y: 0.36,
+    id: 'pamuk', name: GIVER_NAMES.pamuk, level: 19, where: 'house', pos: [-1.35, 1.55], y: 0.36,
     look: { body: 0xf6f0ea, belly: 0xffffff, ear: 'long', snout: 'round', tail: 'puff', acc: 'apron', accColor: 0xff9ec7, scale: 0.85, bg: '#ffe9f1' },
     hello: [
       { who: 'pamuk', mood: 'love', text: 'Aaa, Nane\'nin torunu sen misin? Ben Pamuk, Nane\'nin en eski örgü arkadaşıyım!' },
@@ -147,7 +147,7 @@ export const GUESTS: GuestDef[] = [
     ],
   },
   {
-    id: 'virak', name: GIVER_NAMES.virak, level: 13, where: 'out', pos: [10.2, 10.0],
+    id: 'virak', name: GIVER_NAMES.virak, level: 21, where: 'out', pos: [10.2, 10.0],
     look: { body: 0x7bd96a, belly: 0xe8ffd0, ear: 'none', snout: 'wide', tail: 'none', acc: 'tophat', accColor: 0x6b4fa0, scale: 0.9, bg: '#eaffdf' },
     hello: [
       { who: 'virak', mood: 'happy', text: 'Vırak! Ben gezgin tüccar Vırak. Bütün adaları dolaştım, en güzel pazar burada!' },
@@ -198,7 +198,7 @@ export const GUESTS: GuestDef[] = [
     ],
   },
   {
-    id: 'findik', name: GIVER_NAMES.findik, level: 15, where: 'out', pos: [-11.0, 1.6],
+    id: 'findik', name: GIVER_NAMES.findik, level: 23, where: 'out', pos: [-11.0, 1.6],
     look: { body: 0xa8703f, belly: 0xe8c49a, ear: 'round', snout: 'round', tail: 'puff', acc: 'scarf', accColor: 0xff6b6b, scale: 1.15, bg: '#fff0de' },
     hello: [
       { who: 'findik', mood: 'happy', text: 'Selam küçük çiftçi! Ben Fındık. Korudaki ağaçların bekçisiyim.' },
@@ -242,7 +242,7 @@ export const GUESTS: GuestDef[] = [
     ],
   },
   {
-    id: 'bilge', name: GIVER_NAMES.bilge, level: 17, where: 'house', pos: [-3.3, -1.6], y: 0.55,
+    id: 'bilge', name: GIVER_NAMES.bilge, level: 25, where: 'house', pos: [-3.3, -1.6], y: 0.55,
     look: { body: 0x9a7a5a, belly: 0xf3e2c4, ear: 'tuft', snout: 'beak', tail: 'none', acc: 'glasses', accColor: 0xd9a066, scale: 0.85, bg: '#f5ecff' },
     hello: [
       { who: 'bilge', mood: 'neutral', text: 'Huu huu. Ben Bilge. Deden ile yıllarca yıldızları izledik. Şimdi bu koltuk benim.' },
@@ -276,7 +276,7 @@ export const GUESTS: GuestDef[] = [
     ],
   },
   {
-    id: 'mirnav', name: GIVER_NAMES.mirnav, level: 19, where: 'out', pos: [1.2, -14.6],
+    id: 'mirnav', name: GIVER_NAMES.mirnav, level: 27, where: 'out', pos: [1.2, -14.6],
     look: { body: 0xffb35c, belly: 0xfff1dc, ear: 'pointy', snout: 'round', tail: 'long', acc: 'bow', accColor: 0xff6b8a, scale: 0.8, bg: '#fff4e0' },
     hello: [
       { who: 'mirnav', mood: 'love', text: 'Mırrr... Merhaba! Mandıradan süt kokusu geldi, ben de geldim. Adım Mırnav!' },

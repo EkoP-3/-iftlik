@@ -5,7 +5,7 @@ import type { QuestGen } from '../data/quests';
 import type { UpgradeId } from '../data/upgrades';
 import { PLOT_UNLOCK_COSTS, VALLEY_PLOT_COUNT } from '../data/upgrades';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 export const TREE_COUNT = 9;
 
 export interface PlotState {
@@ -38,6 +38,8 @@ export interface QuestState {
   daily?: number;
   /** Nine'nin şu anki görevi hikâyeden mi günlük ricadan mı (kabul edilince sabitlenir). */
   cur?: 'story' | 'daily';
+  /** Hikâye sırası değişince önceden bitirilmiş, ileride yer alan hikâye görevleri (atlanır). */
+  skip?: string[];
   status: 'new' | 'active' | 'ready';
   progress: number;
   /** Bir önceki görev bitince sayaçların değeri (sayaç görevleri buradan sayılır). */
@@ -167,6 +169,10 @@ export interface GameState {
   /** Eski rehber adımı (geriye uyum). */
   tutorialStep: number;
   createdAt: number;
+  /** Oyun saatinin gerçek saate göre ileri sarılma miktarı (ms). Kayıtla birlikte saklanır. */
+  clock: number;
+  /** Son kaydın oyun saati (ms). Yüklemede saat bunun gerisine düşmez. */
+  savedAt: number;
 }
 
 export function createNewState(nowMs: number): GameState {
@@ -198,5 +204,7 @@ export function createNewState(nowMs: number): GameState {
     learned: [],
     tutorialStep: 0,
     createdAt: nowMs,
+    clock: 0,
+    savedAt: nowMs,
   };
 }

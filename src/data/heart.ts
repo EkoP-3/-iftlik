@@ -9,7 +9,7 @@
  */
 import type { Reward } from './quests';
 
-export const HEART_LEVEL = 7;
+export const HEART_LEVEL = 13;
 
 export const ROOTS = ['soil', 'herd', 'craft', 'shore'] as const;
 export type RootId = (typeof ROOTS)[number];

@@ -5,6 +5,15 @@ export function now(): number {
   return Date.now() + offsetMs;
 }
 
+/** Kayıttan gelen ofseti kurar (ileri sarılmış saat oyundan çıkıp girince geri gitmesin). */
+export function setOffset(ms: number): void {
+  offsetMs = Math.max(0, Number.isFinite(ms) ? ms : 0);
+}
+
+export function getOffset(): number {
+  return offsetMs;
+}
+
 /** Debug/test: saati ileri sarar. */
 export function skipTime(seconds: number): void {
   offsetMs += seconds * 1000;

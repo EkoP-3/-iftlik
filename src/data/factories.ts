@@ -39,19 +39,19 @@ export interface FactoryDef {
 export const FACTORIES: FactoryDef[] = [
   {
     id: 'mill', name: 'Değirmen', blurb: 'Taneleri öğütür: un ve mısır unu.',
-    level: 8, coins: 300, wood: 20, slots: 2,
+    level: 14, coins: 300, wood: 20, slots: 2,
     recipes: [
-      { id: 'flour', inputs: { wheat: 3 }, output: 'flour', amount: 1, seconds: 60, level: 8, xp: 3 },
-      { id: 'cornmeal', inputs: { corn: 2 }, output: 'cornmeal', amount: 1, seconds: 120, level: 8, xp: 5 },
+      { id: 'flour', inputs: { wheat: 3 }, output: 'flour', amount: 1, seconds: 60, level: 14, xp: 3 },
+      { id: 'cornmeal', inputs: { corn: 2 }, output: 'cornmeal', amount: 1, seconds: 120, level: 14, xp: 5 },
     ],
   },
   {
     id: 'bakery', name: 'Fırın', blurb: 'Undan sıcacık ekmekler ve kekler.',
-    level: 10, coins: 700, wood: 30, slots: 2,
+    level: 16, coins: 700, wood: 30, slots: 2,
     recipes: [
-      { id: 'bread', inputs: { flour: 2 }, output: 'bread', amount: 1, seconds: 120, level: 10, xp: 6 },
-      { id: 'cornbread', inputs: { cornmeal: 2, egg: 1 }, output: 'cornbread', amount: 1, seconds: 180, level: 10, xp: 9 },
-      { id: 'carrotcake', inputs: { flour: 2, carrot: 2, egg: 1 }, output: 'carrotcake', amount: 1, seconds: 300, level: 11, xp: 12 },
+      { id: 'bread', inputs: { flour: 2 }, output: 'bread', amount: 1, seconds: 120, level: 16, xp: 6 },
+      { id: 'cornbread', inputs: { cornmeal: 2, egg: 1 }, output: 'cornbread', amount: 1, seconds: 180, level: 16, xp: 9 },
+      { id: 'carrotcake', inputs: { flour: 2, carrot: 2, egg: 1 }, output: 'carrotcake', amount: 1, seconds: 300, level: 16, xp: 12 },
     ],
   },
 ];

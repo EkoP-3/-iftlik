@@ -433,3 +433,46 @@ html, body {
 .up-row.rec { box-shadow: 0 0 0 3px var(--green), 0 3px 0 rgba(90,59,40,0.08); }
 .rec-badge { position: absolute; top: -9px; left: 14px; background: var(--green); color: #fff; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 8px; border: 2px solid #fff; }
 .up-desc b { color: #2f7d2e; }
+
+/* Açılış ekranı: kayıt seçimi */
+.start-screen { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: radial-gradient(circle at 50% 20%, #d9f7b8, #8fd16a 70%); transition: opacity 0.25s; }
+.start-screen.out { opacity: 0; }
+.start-box { width: min(100%, 420px); display: flex; flex-direction: column; gap: 12px; }
+.start-logo { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.start-logo .icon { width: 52px; height: 52px; }
+.start-logo h1 { margin: 0; font-size: 44px; color: #fff; text-shadow: 0 3px 0 var(--green-dark), 0 6px 12px rgba(0,0,0,0.15); }
+.slot-card { display: flex; align-items: center; gap: 12px; background: var(--cream); border: 4px solid #fff; border-radius: 22px; padding: 12px; box-shadow: var(--shadow); }
+.slot-card.test { background: #eef5ff; }
+.slot-ic { width: 48px; height: 48px; flex: none; padding: 8px; border-radius: 16px; background: #fff; }
+.slot-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.slot-info b { font-size: 19px; }
+.slot-info span { font-size: 13px; color: var(--ink-soft); font-weight: 600; }
+.slot-info span .icon { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; }
+.slot-new { display: inline-block; font-style: normal; font-size: 11px; background: var(--gold); color: #fff; border-radius: 8px; padding: 0 6px; vertical-align: 2px; }
+.slot-btns { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.buy.danger { background: linear-gradient(#ff9a9a, var(--red)); box-shadow: 0 4px 0 #c94b4b; }
+.start-note { margin: 0; text-align: center; font-size: 13px; font-weight: 600; color: #2f5d22; }
+.start-note .icon { width: 16px; height: 16px; display: inline-block; vertical-align: -3px; }
+.slot-tag { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 4px); transform: translateX(-50%); font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #fff; background: rgba(90,140,220,0.85); border-radius: 8px; padding: 1px 8px; pointer-events: none; z-index: 5; }
+
+/* Bölüm göstergesi ve admin düğmesi */
+.chap-chip { font-size: 11px; font-weight: 700; color: #fff; background: rgba(90,59,40,0.55); border-radius: 8px; padding: 1px 7px; white-space: nowrap; }
+.admin-btn { width: 30px; height: 30px; padding: 4px; border-radius: 50%; border: 2px solid #fff; background: #eef5ff; box-shadow: var(--shadow); cursor: pointer; line-height: 0; }
+.admin-btn:active { transform: scale(0.9); }
+/* Admin paneli */
+.admin-panel .adm-sec { background: #fff; border-radius: 16px; padding: 8px 10px; margin-bottom: 8px; }
+.adm-h { font-size: 14px; font-weight: 600; margin-bottom: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.adm-h .icon { width: 16px; height: 16px; display: inline-block; }
+.adm-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.adm-row .buy.small { min-width: 0; font-size: 13px; padding: 5px 9px; }
+.adm-row .buy .icon { width: 14px; height: 14px; }
+.buy.on { background: linear-gradient(#ffe07a, var(--gold)); box-shadow: 0 4px 0 #b8800a; }
+/* Yeni bölüm kartı */
+.chapter-card { text-align: center; background: linear-gradient(#fffaf0, #fff1d0); }
+.ch-ic { width: 72px; height: 72px; margin: 0 auto 4px; padding: 12px; border-radius: 50%; background: #fff; box-shadow: var(--shadow); animation: pulse 1.6s ease-in-out infinite; }
+.ch-kicker { font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--gold-dark); }
+.chapter-card h2 { margin: 2px 0 8px; }
+.ch-blurb { margin: 0 0 10px; font-size: 15px; color: var(--ink-soft); font-weight: 600; }
+.ch-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; text-align: left; }
+.ch-list div { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px 10px; font-size: 14px; font-weight: 600; }
+.ch-list .icon { width: 18px; height: 18px; flex: none; }

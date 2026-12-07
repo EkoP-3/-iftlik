@@ -300,55 +300,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'c1', title: 'Tavuk kümesini kur', goal: { type: 'build', count: 1 }, minLevel: 3,
-    reward: { coins: 60, xp: 12, gems: 1 },
-    intro: [
-      { who: 'nine', mood: 'surprised', text: 'Evladım, bugün komşu köyden iki tombul tavuk geldi!' },
-      { who: 'nine', mood: 'sad', text: 'Ama zavallıcıkların başını sokacak bir yuvası yok...' },
-      { who: 'nine', mood: 'happy', text: 'Tarlanın kuzeyinde eski kümesin yeri duruyor. Biraz altın, biraz odunla oraya yeni bir kümes kuralım mı?' },
-    ],
-    early: [
-      { who: 'nine', mood: 'surprised', text: 'Kümesi kendin kurmuşsun! Komşunun getirdiği tavuklar çoktan yerleşmiş.' },
-      { who: 'nine', mood: 'love', text: 'Gıt gıt gıdak! Mutlu oldukları belli.' },
-    ],
-    accept: 'Kümesi kuruyorum!',
-    outro: [
-      { who: 'nine', mood: 'love', text: 'Duydun mu? Gıt gıt gıdak! Mutlu oldular, belli!' },
-      { who: 'nine', mood: 'wink', text: 'Kümesi geliştirdikçe tavuk da yumurta da çoğalır, söylemedi deme.' },
-    ],
-  },
-  {
-    id: 'c2', title: "Nine'ye 6 yumurta getir", goal: { type: 'deliver', count: 6, crop: 'egg' },
-    reward: { coins: 80, xp: 12 },
-    intro: [
-      { who: 'nine', mood: 'happy', text: 'Tavuklar her biraz da bir yumurtlar. Kümesin üstünde yumurta görünce git, topla.' },
-      { who: 'nine', mood: 'wink', text: 'Bana altı yumurta getirirsen Dede\'nin meşhur kekini yaparız!' },
-    ],
-    early: [
-      { who: 'nine', mood: 'happy', text: 'Yumurtaları toplamışsın bile! Altısıyla Dede\'nin meşhur kekini yapalım.' },
-    ],
-    outro: [
-      { who: 'nine', mood: 'love', text: 'Ne taze yumurtalar! Kek fırında. Fazlası olursa pazarda da iyi para eder.' },
-    ],
-  },
-  {
-    id: 'o1', title: 'Panodan 1 sipariş tamamla', goal: { type: 'orders', count: 1 }, minLevel: 3,
-    reward: { coins: 60, xp: 12, gems: 1 },
-    intro: [
-      { who: 'nine', mood: 'surprised', text: 'Haber duydun mu? Köylüler pazarın yanındaki panoya sipariş asmaya başlamış!' },
-      { who: 'nine', mood: 'happy', text: 'Panoda üç kâğıt olur: hızlı, büyük ve karışık. Hepsi pazardan daha iyi öder; karışık olan en çok.' },
-      { who: 'nine', mood: 'wink', text: 'Beğenmediğin siparişi değiştirebilirsin de. Hadi, bir tanesini yetiştir bakalım!' },
-    ],
-    early: [
-      { who: 'nine', mood: 'surprised', text: 'Panodan sipariş mi yetiştirdin? Köyde herkes "Nane Nine\'nin torunu ne becerikli!" diyor.' },
-    ],
-    accept: 'Panoya bakıyorum!',
-    outro: [
-      { who: 'nine', mood: 'love', text: 'Köyde herkes senden bahsediyor! Günde beş sipariş yetiştirirsen bir de sandık hediye ediyorlarmış.' },
-    ],
-  },
-  {
-    id: 'q9', title: '1 güçlendirme daha al', goal: { type: 'upgrade', count: 1 },
+    id: 'q9', title: '1 güçlendirme daha al', goal: { type: 'upgrade', count: 1 }, minLevel: 3,
     reward: { coins: 80, xp: 16 },
     intro: [
       { who: 'nine', mood: 'neutral', text: 'İşler büyüdü, aletlerin de büyüsün. Dükkâna bir uğra.' },
@@ -392,7 +344,55 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'd1', title: 'Mandıraya bir inek al', goal: { type: 'cows', count: 1 }, minLevel: 5,
+    id: 'c1', title: 'Tavuk kümesini kur', goal: { type: 'build', count: 1 }, minLevel: 5,
+    reward: { coins: 60, xp: 12, gems: 1 },
+    intro: [
+      { who: 'nine', mood: 'surprised', text: 'Evladım, bugün komşu köyden iki tombul tavuk geldi!' },
+      { who: 'nine', mood: 'sad', text: 'Ama zavallıcıkların başını sokacak bir yuvası yok...' },
+      { who: 'nine', mood: 'happy', text: 'Tarlanın kuzeyinde eski kümesin yeri duruyor. Biraz altın, biraz odunla oraya yeni bir kümes kuralım mı?' },
+    ],
+    early: [
+      { who: 'nine', mood: 'surprised', text: 'Kümesi kendin kurmuşsun! Komşunun getirdiği tavuklar çoktan yerleşmiş.' },
+      { who: 'nine', mood: 'love', text: 'Gıt gıt gıdak! Mutlu oldukları belli.' },
+    ],
+    accept: 'Kümesi kuruyorum!',
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Duydun mu? Gıt gıt gıdak! Mutlu oldular, belli!' },
+      { who: 'nine', mood: 'wink', text: 'Kümesi geliştirdikçe tavuk da yumurta da çoğalır, söylemedi deme.' },
+    ],
+  },
+  {
+    id: 'c2', title: "Nine'ye 6 yumurta getir", goal: { type: 'deliver', count: 6, crop: 'egg' },
+    reward: { coins: 80, xp: 12 },
+    intro: [
+      { who: 'nine', mood: 'happy', text: 'Tavuklar her biraz da bir yumurtlar. Kümesin üstünde yumurta görünce git, topla.' },
+      { who: 'nine', mood: 'wink', text: 'Bana altı yumurta getirirsen Dede\'nin meşhur kekini yaparız!' },
+    ],
+    early: [
+      { who: 'nine', mood: 'happy', text: 'Yumurtaları toplamışsın bile! Altısıyla Dede\'nin meşhur kekini yapalım.' },
+    ],
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Ne taze yumurtalar! Kek fırında. Fazlası olursa pazarda da iyi para eder.' },
+    ],
+  },
+  {
+    id: 'o1', title: 'Panodan 1 sipariş tamamla', goal: { type: 'orders', count: 1 }, minLevel: 6,
+    reward: { coins: 60, xp: 12, gems: 1 },
+    intro: [
+      { who: 'nine', mood: 'surprised', text: 'Haber duydun mu? Köylüler pazarın yanındaki panoya sipariş asmaya başlamış!' },
+      { who: 'nine', mood: 'happy', text: 'Panoda üç kâğıt olur: hızlı, büyük ve karışık. Hepsi pazardan daha iyi öder; karışık olan en çok.' },
+      { who: 'nine', mood: 'wink', text: 'Beğenmediğin siparişi değiştirebilirsin de. Hadi, bir tanesini yetiştir bakalım!' },
+    ],
+    early: [
+      { who: 'nine', mood: 'surprised', text: 'Panodan sipariş mi yetiştirdin? Köyde herkes "Nane Nine\'nin torunu ne becerikli!" diyor.' },
+    ],
+    accept: 'Panoya bakıyorum!',
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Köyde herkes senden bahsediyor! Günde beş sipariş yetiştirirsen bir de sandık hediye ediyorlarmış.' },
+    ],
+  },
+  {
+    id: 'd1', title: 'Mandıraya bir inek al', goal: { type: 'cows', count: 1 }, minLevel: 9,
     reward: { coins: 90, xp: 16, gems: 1 },
     intro: [
       { who: 'nine', mood: 'surprised', text: 'Evladım, evin arkasındaki kırmızı ahırı gördün mü? Deden oraya "mandıra" derdi.' },
@@ -438,7 +438,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'h1', title: "Adanın Kalbi'ne ilk ikramı sun", goal: { type: 'offer', count: 1 }, minLevel: 7,
+    id: 'h1', title: "Adanın Kalbi'ne ilk ikramı sun", goal: { type: 'offer', count: 1 }, minLevel: 13,
     reward: { coins: 150, xp: 30, gems: 2 },
     intro: [
       { who: 'nine', mood: 'surprised', text: 'Evladım, geceleri evin altından bir ses geliyor... Tık, tık... sanki bir kalp atıyor!' },
@@ -456,7 +456,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'm1', title: "Arka Vadi'de değirmeni kur", goal: { type: 'workshop', count: 1, id: 'mill' }, minLevel: 8,
+    id: 'm1', title: "Arka Vadi'de değirmeni kur", goal: { type: 'workshop', count: 1, id: 'mill' }, minLevel: 14,
     reward: { coins: 160, xp: 35, wood: 10 },
     intro: [
       { who: 'nine', mood: 'happy', text: 'Buğdayı un yapmadan ekmek olmaz! Arka Vadi\'deki boş arsaya bir yel değirmeni kuralım.' },

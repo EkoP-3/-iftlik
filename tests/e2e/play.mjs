@@ -17,7 +17,17 @@ async function run(name, viewport, isMobile) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
-  await page.goto(url + '?reset&debug');
+  // Açılış ekranı: iki kayıt kartı; test kaydı seçilir.
+  await page.goto(url + '?debug');
+  await page.locator('.start-screen').waitFor({ timeout: 15000 });
+  if ((await page.locator('.slot-card').count()) !== 2) throw new Error('açılışta iki kayıt kartı olmalı');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}/${name}-00-start-screen.png` });
+  await page.locator('[data-slot="test"]').click();
+  await page.waitForFunction(() => window.__farm);
+  if (!(await page.locator('.slot-tag').count())) throw new Error('test kaydında TEST etiketi yok');
+  // Temiz test kaydıyla başla
+  await page.goto(url + '?reset&debug&slot=test');
   await page.waitForFunction(() => window.__farm);
   await page.waitForTimeout(800);
   const shot = (n) => page.screenshot({ path: `${out}/${name}-${n}.png` });
@@ -263,12 +273,35 @@ async function run(name, viewport, isMobile) {
   if (!(calls > 0)) throw new Error('bağlam geri gelince çizim yapılmadı');
   await shot('10-context-restored');
 
+  // Admin paneli: altın ekle, yarına atla. Sonra ek; yenileyince saat geri gitmemeli (bekleme süresi hatası).
+  await page.locator('.admin-btn').click();
+  await page.locator('.admin-panel').waitFor({ timeout: 3000 });
+  await shot('10d-admin');
+  {
+    const c0 = (await state()).coins;
+    await page.locator('[data-a="coins1000"]').click();
+    await page.waitForTimeout(200);
+    if ((await state()).coins !== c0 + 1000) throw new Error('admin altın eklemedi');
+    await page.locator('[data-a="day"]').click();
+    await page.waitForTimeout(300);
+    await page.locator('.modal-back .close').click();
+    await f(() => window.__farm.game.plant(0, 'wheat'));
+  }
+  const before = await f(() => ({ clock: window.__farm.clock, left: window.__farm.plotLeft(0) }));
+  if (!(before.left > 0)) throw new Error(`ekim yapılamadı: ${JSON.stringify(before)}`);
+
   // Kayıt: sayfayı yenileyince ilerleme kalmalı
   await page.evaluate(() => window.__farm.save());
-  await page.goto(url + '?debug');
+  await page.goto(url + '?debug&slot=test');
   await page.waitForFunction(() => window.__farm);
   s = await state();
   if (s.upgrades.basket !== 1 || s.level < 1 || s.wood !== 3 || s.quest.index !== 1) throw new Error('kayıt yüklenmedi');
+  {
+    const after = await f(() => ({ clock: window.__farm.clock, left: window.__farm.plotLeft(0) }));
+    if (after.clock < before.clock || !(after.left > 0 && after.left <= before.left && after.left > before.left - 60)) {
+      throw new Error(`yenileyince bekleme süresi bozuldu: ${JSON.stringify({ before, after })}`);
+    }
+  }
 
   // Tavuk kümesi: seviye 3'te açılır, kurulur, yumurta verir, toplanır.
   {
@@ -277,8 +310,8 @@ async function run(name, viewport, isMobile) {
     await walk(c.x, c.z);
     const tg = await f(() => window.__farm.target());
     if (tg?.kind !== 'coop') throw new Error(`kümes hedeflenmedi: ${JSON.stringify(tg)}`);
-    if (await page.locator('[data-action="coop-panel"]').count()) throw new Error('kümes seviye 3 olmadan açılmamalı');
-    await f(() => { const s = window.__farm.game.state; s.level = 3; s.coins += 200; s.wood += 20; });
+    if (await page.locator('[data-action="coop-panel"]').count()) throw new Error('kümes seviye 5 olmadan açılmamalı');
+    await f(() => { const s = window.__farm.game.state; s.level = 5; s.coins += 200; s.wood += 20; });
     await page.locator('[data-action="coop-panel"]').click();
     await page.locator('[data-coop]').click();
     await page.waitForTimeout(1200);
@@ -293,7 +326,7 @@ async function run(name, viewport, isMobile) {
     s = await state();
     if (s.basket.egg !== 2) throw new Error(`2 yumurta bekleniyordu: ${JSON.stringify(s.basket)}`);
     await f(() => window.__farm.save());
-    await page.goto(url + '?debug');
+    await page.goto(url + '?debug&slot=test');
     await page.waitForFunction(() => window.__farm);
     s = await state();
     if (s.coop.level !== 1 || s.basket.egg !== 2) throw new Error('kümes kaydı yüklenmedi');
@@ -306,8 +339,8 @@ async function run(name, viewport, isMobile) {
     await walk(d.x, d.z);
     const tg = await f(() => window.__farm.target());
     if (tg?.kind !== 'dairy') throw new Error(`mandıra hedeflenmedi: ${JSON.stringify(tg)}`);
-    if (await page.locator('[data-action="enter-dairy"]').count()) throw new Error('mandıra seviye 5 olmadan açılmamalı');
-    await f(() => { const s = window.__farm.game.state; s.level = 5; s.coins += 400; });
+    if (await page.locator('[data-action="enter-dairy"]').count()) throw new Error('mandıra seviye 9 olmadan açılmamalı');
+    await f(() => { const s = window.__farm.game.state; s.level = 9; s.coins += 400; });
     await page.locator('[data-action="enter-dairy"]').click();
     await page.waitForFunction(() => window.__farm.where === 'dairy' && !window.__farm.switching, null, { timeout: 5000 });
     await page.waitForTimeout(400);
@@ -377,8 +410,13 @@ async function run(name, viewport, isMobile) {
 
   // Misafir: seviye 9'da Postacı Diken gelir; tanışılır, ricası kabul edilir.
   {
-    await f(() => { const g = window.__farm.game; g.state.level = 8; g.state.xp = 0; while (g.state.level < 9) g.addXp(5); });
-    await page.waitForTimeout(800);
+    await f(() => { const g = window.__farm.game; g.state.level = 16; g.state.xp = 0; while (g.state.level < 17) g.gainXp(5); });
+    // Seviye 17: 5. bölüm kartı (Misafirler)
+    await page.locator('.chapter-card').waitFor({ timeout: 4000 });
+    await page.waitForTimeout(400);
+    await shot('14e-chapter-card');
+    await page.locator('[data-ch-go]').click();
+    await page.waitForTimeout(400);
     if (!(await f(() => window.__farm.guests)).includes('diken')) throw new Error('Diken gelmedi');
     const cards = await page.locator('.toast.level-card').count();
     const loose = await page.locator('.toast:not(.level-card)', { hasText: 'Diken' }).count();
@@ -472,6 +510,8 @@ async function run(name, viewport, isMobile) {
     await page.waitForTimeout(400);
     await shot('23-valley');
   }
+  // Asıl kayıt ("Oyunum") test kaydından etkilenmemeli.
+  if (await f(() => localStorage.getItem('ciftlik.save'))) throw new Error('test oynanırken asıl kayıt yazıldı');
   const dbg = await page.textContent('.debug');
   console.log(`${name}: OK  coins=${s.coins} level=${s.level} xp=${s.xp}  [${(dbg ?? '').replace(/\n/g, ' ')}]`);
   await ctx.close();

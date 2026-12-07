@@ -11,7 +11,7 @@ import { itemValue, ORDER_MULT, orderReward, URGENT_MULT, WOOD_VALUE } from './r
 import type { CritterLook } from './guests';
 import type { Reward } from './quests';
 
-export const BOARD_UNLOCK_LEVEL = 3;
+export const BOARD_UNLOCK_LEVEL = 6;
 
 export const ORDER_KINDS = ['quick', 'big', 'mix'] as const;
 export type OrderKind = (typeof ORDER_KINDS)[number];

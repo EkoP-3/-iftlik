@@ -48,6 +48,9 @@ export const ICONS = {
     <path d="M6.5 12.5c0-1 .8-1.8 1.8-1.8h15.4c1 0 1.8.8 1.8 1.8l1.2 12.7a2.8 2.8 0 01-2.8 3H8.1a2.8 2.8 0 01-2.8-3z" fill="#ff9f6b"/>
     <path d="M6.6 15.5h18.8" stroke-width="1.6"/>
     <rect x="13" y="13.5" width="6" height="4.5" rx="1.5" fill="#ffd45c" stroke-width="1.6"/>`),
+  wrench: svg(`
+    <path d="M20.5 4.5a6.5 6.5 0 00-6.2 8.4L5.2 22a2.6 2.6 0 003.7 3.7l9.1-9.1a6.5 6.5 0 008.4-6.2l-3.6 3.6-3.6-1-1-3.6z" fill="#c9d6e3"/>
+    <circle cx="7.1" cy="23.9" r="1.1" fill="#5a3b28" stroke="none"/>`),
   wood: svg(`
     <rect x="3" y="15" width="22" height="7" rx="3.5" fill="#d39a62"/>
     <rect x="7" y="8" width="22" height="7" rx="3.5" fill="#e8b47a"/>

@@ -634,7 +634,7 @@ export class Game {
   }
 
   arrivedGuests(): string[] {
-    return GUESTS.filter((g) => g.level <= this.state.level).map((g) => g.id);
+    return GUESTS.filter((g) => g.level <= this.state.level || this.state.guests[g.id]?.met).map((g) => g.id);
   }
 
   /** Görev verenin durumu; misafir için ilk kez çağrılınca oluşturulur. Gün değiştiyse günlük sayım sıfırlanır. */
@@ -915,7 +915,11 @@ export class Game {
     const daily = g !== 'nine' || this.nineDaily(st);
     const prev = daily ? st.gen : undefined;
     if (g === 'nine' && daily) st.daily = (st.daily ?? 0) + 1;
-    else st.index += 1;
+    else {
+      st.index += 1;
+      // Eski kayıtta önceden bitmiş hikâye görevleri tekrar gelmez.
+      while (g === 'nine' && st.skip?.length && st.index < STORY_QUESTS.length && st.skip.includes(STORY_QUESTS[st.index].id)) st.index += 1;
+    }
     st.status = 'new';
     st.cur = undefined;
     st.progress = 0;
@@ -935,7 +939,7 @@ export class Game {
   // --- Sipariş panosu ---
 
   boardUnlocked(): boolean {
-    return this.state.level >= BOARD_UNLOCK_LEVEL;
+    return this.state.level >= BOARD_UNLOCK_LEVEL || this.state.stats.orders > 0;
   }
 
   private orderCtx(): OrderCtx {
@@ -1053,6 +1057,17 @@ export class Game {
       || (p === 'board' && !this.boardUnlocked())
       || (p === 'heart' && !this.heartUnlocked())
       || (p === 'mill' && !this.factoryUnlocked('mill')));
+  }
+
+  /** Admin / test: XP ver (seviye atlarsa gerçek levelUp olayları çıkar). */
+  gainXp(amount: number): void {
+    this.addXp(amount);
+    this.changed();
+  }
+
+  /** Admin / test: durum elle değiştirildiyse görevleri ve arayüzü tazele. */
+  touch(): void {
+    this.changed();
   }
 
   availableCrops() {

@@ -7,7 +7,7 @@ import { Game } from '../../src/game/game';
 import { basketCapacity, coopPhase } from '../../src/game/rules';
 import { createNewState, newQuestState } from '../../src/game/state';
 
-function rich(level = 10) {
+function rich(level = 13) {
   const s = createNewState(now());
   s.level = level;
   s.coins = 100000;

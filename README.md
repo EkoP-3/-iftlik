@@ -18,13 +18,32 @@ npx vite preview --port 4173 &
 npm run e2e
 ```
 
-URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?reset` kaydı siler.
+URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?slot=main|test` açılış ekranını atlayıp o kaydı açar, `?reset` seçili kaydı siler.
 
-**Test dönemi:** `src/config.ts` içindeki `RESET_ON_UPDATE = true` iken her yeni build açıldığında kayıt silinir ve oyun sıfırdan başlar (ekranda "Yeni sürüm!" bildirimi çıkar). Aynı sürümde sayfayı yenilemek ilerlemeyi silmez. Yayından önce `false` yapılmalı.
+**İki kayıt:** açılışta iki kart çıkar.
+- **Oyunum** (`ciftlik.save`): asıl kayıt; güncellemelerde **hiç silinmez**.
+- **Test kaydı** (`ciftlik.save.test`): `src/config.ts` içindeki `RESET_ON_UPDATE = true` iken her yeni build'de kendiliğinden sıfırlanır (kartta "yeni sürüm: sıfırlandı" rozeti). "Sıfırdan" düğmesiyle elle de sıfırlanabilir. Test kaydındayken ekranın üstünde "TEST" etiketi durur.
+
+**Admin paneli:** iki kayıtta da seviye rozetinin yanındaki anahtar düğmesiyle açılır. Kayıt değiştir / sıfırla; seviye –1, +1, +4 ve Bölüm 1–5'e atla (seviye atlarken gerçek seviye olayları çalışır, açılımlar ve misafirler doğru gelir); altın, elmas, odun, kalp; sepeti doldur / boşalt; zamanı +1 dk / +10 dk / +1 sa / yarına sar; Nine'nin görevini hazırla, hikâyede atla, günlük sınırları sıfırla, misafir ricalarını hazırla; FPS göstergesi. Mantık `src/game/admin.ts` içinde.
+
+**Zaman ve kayıt:** zamanı ileri saran her şey (admin, "yarına atla") ofsetini kayda yazar; oyun yeniden açılınca saat asla geri gitmez, bu yüzden bekleme süreleri gir-çık yapınca bozulmaz. Oyun her değişiklikten 1 sn sonra, ayrıca 15 sn'de bir ve sayfa gizlenince kaydedilir.
 
 ## Kontroller
 - **Telefon:** ekranın alt %40'ında sürükle = yürü, iki parmak = yakınlaştır, hedefin üstünde çıkan butonlar = eylem.
 - **Bilgisayar:** WASD / ok tuşları = yürü, tekerlek = yakınlaştır, E / Boşluk / Enter = eylem ve diyaloğu ilerlet.
+
+## Bölümler
+Yenilikler her seviyeye değil, 4 seviyelik **5 bölüme** yayılır. Bölüm seviyesine gelince büyük bir "Yeni bölüm" kartı çıkar; ara seviyelerde küçük seviye kartı. Bölümler `src/data/chapters.ts` içinde.
+
+| Bölüm | Seviye | Açılanlar |
+|---|---|---|
+| 1 Tarla | 1–4 | buğday, havuç (2), mısır (4); dükkân, yeni tarlalar |
+| 2 Kümes ve Pano | 5–8 | kümes (5), sipariş panosu (6), çilek ve kümes sv 2 (7) |
+| 3 Mandıra | 9–12 | mandıra ve inekler (9–12), kümes sv 3–4 |
+| 4 Adanın Kalbi | 13–16 | Kalp ve Arka Vadi (13), değirmen (14), fırın (16), kümes MAKS |
+| 5 Misafirler | 17+ | her 2 seviyede bir misafir (17–27) |
+
+Eski kayıtlarda önceden açılmış şeyler (kurulmuş kümes, alınmış inek, teslim edilmiş sipariş, tanışılmış misafir, kurulmuş atölye) açık kalır; hikâyede bitmiş görevler tekrar gelmez (kayıt sürümü 8 göçü).
 
 ## Oyunda neler var
 - **Mantar ev:** başlangıçta karşında duran ev. Kapıya yaklaşınca "Gir" butonu çıkar; içeride küçük bir sera var.
@@ -46,41 +65,41 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?re
     - **Bilmece:** Nine ürünü söylemez, bilmeceyle anlatır ("Turuncu burunlu, yeşil saçlı; toprağın altında saklanır..."). Hikâyede q7 böyledir; yön oku tarlayı gösterir ama cevabı vermez.
     - **İyilik / ziyaret:** "Pamuk Teyze'ye reçel götür": oyuncu hediyeyi götürür, karşıdaki karakter teşekkür eder; sonra ödül için görevi verene dönülür.
     - **Pano:** "Panodan N sipariş tamamla" (hikâyede o1: ilk sipariş).
-- **Misafirler:** seviye 9'dan itibaren her 2 seviyede biri gelir; her biri günde 1 rica verir, ilk karşılaşmada kendini tanıtır.
+- **Misafirler:** seviye 17'den itibaren her 2 seviyede biri gelir; her biri günde 1 rica verir, ilk karşılaşmada kendini tanıtır.
 
   | Seviye | Misafir | Nerede | Ricaları |
   |---|---|---|---|
-  | 9 | Postacı Diken (kirpi) | evin batısı | yumurta, buğday, mektup götürme, süreli yumurta |
-  | 11 | Pamuk Teyze (tavşan) | mantar evde, taburede | çilek / havuç, süt, örgü götürme, seçmeli |
-  | 13 | Gezgin Vırak (kurbağa) | pazarın yanı | pazarda kazanç, mısır, seçmeli, süreli kazanç |
-  | 15 | Oduncu Fındık (ayı) | koru | ağaç kesme, odun, süreli kesim |
-  | 17 | Bilge Baykuş | mantar evde, koltukta | ekim, güçlendirme, bilmece |
-  | 19 | Mırnav (kedi) | kümesle mandıra arası | süt / yumurta, ekim, seçmeli |
+  | 17 | Postacı Diken (kirpi) | evin batısı | yumurta, buğday, mektup götürme, süreli yumurta |
+  | 19 | Pamuk Teyze (tavşan) | mantar evde, taburede | çilek / havuç, süt, örgü götürme, seçmeli |
+  | 21 | Gezgin Vırak (kurbağa) | pazarın yanı | pazarda kazanç, mısır, seçmeli, süreli kazanç |
+  | 23 | Oduncu Fındık (ayı) | koru | ağaç kesme, odun, süreli kesim |
+  | 25 | Bilge Baykuş | mantar evde, koltukta | ekim, güçlendirme, bilmece |
+  | 27 | Mırnav (kedi) | kümesle mandıra arası | süt / yumurta, ekim, seçmeli |
 
   Tanımlar `src/data/guests.ts` içinde; 3B figürler ve portreler aynı görünüş tanımından kodla çizilir.
 - **Ağaç kesme ve odun:** batıdaki koruda ağacın yanına gidince balta butonu çıkar; 3 vuruşta ağaç devrilir, 3 odun verir. Kütükten 60 saniyede yeni ağaç biter. Odun sağ üstte birikir; Nine'nin odun görevlerinde (eldeki odun da sayılır, teslimde düşer), yeni tarlaların çitinde ve kümesin kurulup geliştirilmesinde harcanır.
-- **Tavuk kümesi:** tarlanın kuzeyinde. Oyuncu seviye 3 olunca açılır; altın + odunla kurulur. Tavuklar kümesin önündeki bahçede gezer (yaklaşınca telaşla kaçarlar), düzenli aralıklarla yumurtlar. Yumurtalar yuvada belirince "Topla" ile sepete alınır, pazarda satılır; sepete sığmayan yumurtalar yuvada bekler. Kümes 5 seviyedir:
+- **Tavuk kümesi:** tarlanın kuzeyinde. Oyuncu seviye 5 olunca açılır; altın + odunla kurulur. Tavuklar kümesin önündeki bahçede gezer (yaklaşınca telaşla kaçarlar), düzenli aralıklarla yumurtlar. Yumurtalar yuvada belirince "Topla" ile sepete alınır, pazarda satılır; sepete sığmayan yumurtalar yuvada bekler. Kümes 5 seviyedir:
 
   | Seviye | Oyuncu sv. | Bedel | Tavuk | Yumurta / tur | Süre |
   |---|---|---|---|---|---|
-  | 1 (kurulum) | 3 | 60 altın, 8 odun | 2 | 2 | 90 sn |
-  | 2 | 4 | 160 altın, 12 odun | 3 | 3 | 75 sn |
-  | 3 | 5 | 340 altın, 18 odun | 4 | 4 | 60 sn |
-  | 4 | 6 | 650 altın, 26 odun, 2 elmas | 5 | 6 | 45 sn |
-  | 5 (MAKS) | 7 | 1200 altın, 40 odun, 5 elmas | 6 | 8 | 30 sn |
+  | 1 (kurulum) | 5 | 60 altın, 8 odun | 2 | 2 | 90 sn |
+  | 2 | 7 | 160 altın, 12 odun | 3 | 3 | 75 sn |
+  | 3 | 9 | 340 altın, 18 odun | 4 | 4 | 60 sn |
+  | 4 | 11 | 650 altın, 26 odun, 2 elmas | 5 | 6 | 45 sn |
+  | 5 (MAKS) | 13 | 1200 altın, 40 odun, 5 elmas | 6 | 8 | 30 sn |
 
   Değerler `src/data/animals.ts` içinde. Bina her seviyede görsel olarak da büyür (çiçek kutusu, yuva kulübeleri, horozlu rüzgârgülü, fener, altın yıldız).
-- **Mandıra:** evin kuzeybatısındaki kırmızı ahır. Oyuncu seviye 5 olunca açılır; kapıdan içeri girilir. İçeride 6 bölme var; inekler tek tek, **inek başına ödenerek** alınır ve **her inekten ayrı ayrı süt sağılır** (inek başına 2 dakikada 2 süt; süt pazarda 16 altın).
+- **Mandıra:** evin kuzeybatısındaki kırmızı ahır. Oyuncu seviye 9 olunca açılır; kapıdan içeri girilir. İçeride 6 bölme var; inekler tek tek, **inek başına ödenerek** alınır ve **her inekten ayrı ayrı süt sağılır** (inek başına 2 dakikada 2 süt; süt pazarda 16 altın).
 
   | Bölme | İnek | Fiyat | Oyuncu sv. |
   |---|---|---|---|
-  | 1 | Papatya | 120 | 5 |
-  | 2 | Benekli | 180 | 5 |
-  | 3 | Karamel | 260 | 6 |
-  | 4 | Sütlaç | 360 | 7 |
-  | 5 | Pamukçuk | 480 | 8 |
-  | 6 | Kakao | 640 | 9 |
-- **Sipariş panosu:** pazarın batısında kırmızı çatılı pano; oyuncu seviye 3 olunca açılır. Panoda köylülerin (Fırıncı Lale, Değirmenci Kemal, Aşçı Pofuduk...) 3 siparişi asılı durur; teslim edilen her siparişin yerine biraz sonra yenisi gelir. Değerler `src/data/orders.ts` içinde.
+  | 1 | Papatya | 120 | 9 |
+  | 2 | Benekli | 180 | 9 |
+  | 3 | Karamel | 260 | 10 |
+  | 4 | Sütlaç | 360 | 11 |
+  | 5 | Pamukçuk | 480 | 12 |
+  | 6 | Kakao | 640 | 13 |
+- **Sipariş panosu:** pazarın batısında kırmızı çatılı pano; oyuncu seviye 6 olunca açılır. Panoda köylülerin (Fırıncı Lale, Değirmenci Kemal, Aşçı Pofuduk...) 3 siparişi asılı durur; teslim edilen her siparişin yerine biraz sonra yenisi gelir. Değerler `src/data/orders.ts` içinde.
 
   | Yuva | Tür | İstek | Ödül |
   |---|---|---|---|
@@ -92,7 +111,7 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?re
   - Beğenilmeyen sipariş **iki dokunuşla değiştirilir** (30 sn sonra yenisi gelir).
   - Günde **5 sipariş** tamamlanınca sandık açılır (seviyeyle büyüyen altın + 2 elmas + XP). Sayaç her gün sıfırlanır.
   - Siparişlerin sepete girecek kısmı her zaman sepet kapasitesine sığar.
-- **Adanın Kalbi (seviye 7):** Nine, mantar evin altından gelen bir sesten bahseder. Evin içindeki kapaktan bodruma inilir; köklerin arasında Adanın Kalbi atar. İlk inişte Nine merdivenin başından seslenir ve Kalbi kısaca anlatır. Değerler `src/data/heart.ts` içinde.
+- **Adanın Kalbi (seviye 13):** Nine, mantar evin altından gelen bir sesten bahseder. Evin içindeki kapaktan bodruma inilir; köklerin arasında Adanın Kalbi atar. İlk inişte Nine merdivenin başından seslenir ve Kalbi kısaca anlatır. Değerler `src/data/heart.ts` içinde.
   - **İkram sepetleri:** her sepet birkaç kalem ister (ürün, odun, Nine'nin kalpleri). Kalemler parça parça bırakılabilir, ilerleme saklanır. Nine'nin kalpleri ayrı bir "harcanabilir" sayaçtan düşer; dostluk göstergesi azalmaz.
   - **Uyanış:** ilk ikram (6 buğday, 3 havuç, 2 yumurta, 2 kalp) Kalbi uyandırır ve kuzeydeki kırık köprüyü onarır: **Arka Vadi** açılır.
   - **4 kök:** sıradaki basamaklarını oyuncu seçer (şimdilik her kökte 2 basamak, ileride 5).
@@ -105,14 +124,14 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?re
   | Kıyı | Arka Vadi'de 3 yeni tarla |
 
   - **Kilometre taşları** (toplam ikram): 1 → köprü, 3 → 3 elmas, 6 → 5 elmas.
-- **Arka Vadi ve atölyeler:** köprünün ötesindeki ikinci ada. Atölyeler çift seviyelerde kurulur (tek seviyelerde misafir gelir), altın + odunla bir kez kurulur. Hammadde sepetten alınır, üretim sıraya girer (2 yuva), biten ürün "Topla" ile sepete alınır; sepet doluysa atölyede bekler. Tarifler `src/data/factories.ts` içinde.
+- **Arka Vadi ve atölyeler:** köprünün ötesindeki ikinci ada. Atölyeler 4. bölümde açılır, altın + odunla bir kez kurulur. Hammadde sepetten alınır, üretim sıraya girer (2 yuva), biten ürün "Topla" ile sepete alınır; sepet doluysa atölyede bekler. Tarifler `src/data/factories.ts` içinde.
 
   | Sv | Atölye | Tarifler |
   |---|---|---|
-  | 8 | Değirmen | 3 buğday → un (1 dk) · 2 mısır → mısır unu (2 dk) |
-  | 10 | Fırın | 2 un → ekmek (2 dk) · 2 mısır unu + 1 yumurta → mısır ekmeği (3 dk) · sv 11: 2 un + 2 havuç + 1 yumurta → havuçlu kek (5 dk) |
+  | 14 | Değirmen | 3 buğday → un (1 dk) · 2 mısır → mısır unu (2 dk) |
+  | 16 | Fırın | 2 un → ekmek (2 dk) · 2 mısır unu + 1 yumurta → mısır ekmeği (3 dk) · 2 un + 2 havuç + 1 yumurta → havuçlu kek (5 dk) |
 
-  İşlenmiş ürünler pazarda satılır, panodaki karışık siparişlerde ve Nine'nin ricalarında da istenir. Sırada: Peynirhane (12), Pastane (14), Reçelhane (16).
+  İşlenmiş ürünler pazarda satılır, panodaki karışık siparişlerde ve Nine'nin ricalarında da istenir. Sırada: Peynirhane, Pastane, Reçelhane.
 - **Yön oku:** yeni oyuncunun karakterinin yanında, gidilecek yeri (mantar ev, tarla, koru, pazar, dükkân, kümes, mandıra, pano) gösteren küçük altın bir ok döner. Bu yerlerin hepsi bir kez kullanılınca ok kaybolur (kümes, mandıra ve pano, açıldıktan sonra listeye girer).
 - **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir.
 
