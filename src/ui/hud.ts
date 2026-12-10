@@ -29,7 +29,7 @@ export interface AdminHandlers {
   clockText(): string;
   switchSlot(): void; resetSlot(): void;
   luck(): void; mastery(): void; weekDone(): void; newWeek(): void; trader(): void; login(): void;
-  season(): void; fest(): void; festDone(): void;
+  season(): void; fest(): void; festDone(): void; wear(): void;
 }
 
 export interface BookHandlers {
@@ -43,6 +43,8 @@ export interface Action {
   id: string;
   icon: string;
   label: string;
+  /** Kaydırılan şeritte butonun altında yazan kısa ad (yoksa label). */
+  name?: string;
   sub?: string;
   style?: 'green' | 'gold' | 'blue' | 'pink';
   disabled?: boolean;
@@ -179,9 +181,10 @@ export class Hud {
 
   /** Görev verenin kısa adı ve portresi. */
   private giverFace(g: GiverId, mood: 'happy' | 'love'): { name: string; face: string } {
-    if (g === 'nine') return { name: 'Nane Nine', face: ninePortrait(mood) };
+    const worn = this.game.state.worn[g] ?? [];
+    if (g === 'nine') return { name: 'Nane Nine', face: ninePortrait(mood, worn) };
     const d = GUEST_BY_ID[g];
-    return { name: d.name, face: critterPortrait(d.look, mood) };
+    return { name: d.name, face: critterPortrait(d.look, mood, worn) };
   }
 
   /**
@@ -235,7 +238,7 @@ export class Hud {
       const dots = st && status !== 'locked'
         ? `<div class="q-day" title="Bugünkü ricalar">${Array.from({ length: limit }, (_, i) => `<i class="${i < st.done ? 'on' : ''}"></i>`).join('')}</div>` : '';
       cards.push({
-        sig: `${g}:${q.id}:${status}:${label}:${deliver}:${early}:${st?.done ?? ''}:${bonus}`,
+        sig: `${g}:${q.id}:${status}:${label}:${deliver}:${early}:${st?.done ?? ''}:${bonus}:${(game.state.worn[g] ?? []).join('.')}`,
         html: `<div class="quest-card ${cls} ${nine ? '' : 'mini'}" data-giver="${g}"><div class="q-face">${face}</div>
           <div class="q-body"><div class="q-title">${title}</div>${bar}${timer}${dots}</div>${extra}</div>`,
       });
@@ -331,6 +334,9 @@ export class Hud {
     }
     this.actionsSig = sig;
     const wrap = this.el.actions;
+    // Kaydırılan şerit yeniden çizilirken (ör. altın değişince) yerini korur.
+    const oldRow = wrap.querySelector<HTMLElement>('.btn-row.scroll');
+    const keepScroll = oldRow && oldRow.dataset.ids === actions.map((a) => a.id).join(',') ? oldRow.scrollLeft : null;
     wrap.innerHTML = '';
     if (title) {
       const t = document.createElement('div');
@@ -340,7 +346,10 @@ export class Hud {
     }
     if (!actions.length) return;
     const row = document.createElement('div');
-    row.className = 'btn-row';
+    // Çok eylem varsa (ör. 7 ekin) şerit ekrana sığmaz: yana kaydırılır, her butonun altında adı yazar.
+    const scroll = actions.length > Hud.SCROLL_ACTIONS;
+    row.className = scroll ? 'btn-row scroll interactive' : 'btn-row';
+    row.dataset.ids = actions.map((a) => a.id).join(',');
     actions.forEach((a, i) => {
       const b = document.createElement('button');
       b.className = `act ${a.style ?? ''} ${i < actions.length - 1 ? 'small' : ''} ${a.disabled ? 'disabled' : ''}`;
@@ -348,12 +357,33 @@ export class Hud {
       b.setAttribute('aria-label', a.label);
       b.title = a.label;
       b.innerHTML = `<span class="ic">${a.icon}</span>${a.sub ? `<span class="chip">${a.sub}</span>` : ''}`;
-      b.style.animationDelay = `${i * 0.05}s`;
+      b.style.animationDelay = `${scroll ? 0 : i * 0.05}s`;
       b.addEventListener('click', () => this.actions.find((x) => x.id === a.id)?.run());
-      row.appendChild(b);
+      if (scroll) {
+        const cell = document.createElement('div');
+        cell.className = 'act-cell';
+        const name = document.createElement('span');
+        name.className = 'act-name';
+        name.textContent = a.name ?? a.label;
+        cell.append(b, name);
+        row.appendChild(cell);
+      } else row.appendChild(b);
     });
     wrap.appendChild(row);
+    if (scroll) {
+      // İlk açılışta en sağdaki ana eylem (son ekilen) görünsün.
+      row.scrollLeft = keepScroll ?? row.scrollWidth;
+      const edges = () => {
+        row.classList.toggle('more-left', row.scrollLeft > 4);
+        row.classList.toggle('more-right', row.scrollLeft < row.scrollWidth - row.clientWidth - 4);
+      };
+      row.addEventListener('scroll', edges, { passive: true });
+      edges();
+    }
   }
+
+  /** Bu sayıdan fazla eylem yana kaydırılan şeritte gösterilir. */
+  static readonly SCROLL_ACTIONS = 4;
 
   /**
    * Eylem grubunu dünyadaki bir noktanın (ör. tarlanın) üstüne yerleştirir.
@@ -566,7 +596,7 @@ export class Hud {
         <div class="adm-sec"><div class="adm-h">Uzun vadeli · ${seasonDef(s, now()).name}${s.cal.season ? ' (seçili)' : ''} · festival ${festival(game) ? 'açık' : 'kapalı'}${s.cal.fest === null ? '' : ' (elle)'}</div>
           <div class="adm-row">${btn('season', 'Mevsim değiştir')}${btn('fest', 'Festival aç/kapa')}${btn('festDone', `Festival görevleri + 20 ${ICONS.token}`)}</div>
           <div class="adm-row">${btn('luck', s.luck ? 'Nadir eşya: her işte' : 'Nadir eşya: normal', s.luck ? 'on' : 'cant')}${btn('mastery', 'Ustalık +1 yıldız')}${btn('trader', 'Tüccarı çağır')}</div>
-          <div class="adm-row">${btn('weekDone', 'Şenlik görevlerini bitir')}${btn('newWeek', 'Yeni hafta')}${btn('login', 'Giriş ödülünü yenile')}</div></div>
+          <div class="adm-row">${btn('weekDone', 'Şenlik görevlerini bitir')}${btn('newWeek', 'Yeni hafta')}${btn('login', 'Giriş ödülünü yenile')}${btn('wear', 'Hediye giydir')}</div></div>
         <div class="adm-sec"><div class="adm-row">${btn('fps', h.fps() ? 'FPS gizle' : 'FPS göster', 'cant')}</div></div>
       </div></div>`;
       const m = this.el.modal;

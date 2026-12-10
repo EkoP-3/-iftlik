@@ -151,6 +151,13 @@ Aylarca oynanan çiftlik oyunlarından (FarmVille, Hay Day, Stardew Valley, Anim
 
 Takvimler oyun saatini kullanır (admin "zaman atla" ile birlikte ilerler). Kayıt sürümü 9: eski kayıtlar yeni alanları varsayılanla alır.
 
+## Konuşmalar ve giyilen hediyeler
+- **Oyuncu da konuşur:** konuşma panelinde bizim karakter de kendi portresiyle cevap verir: seçim yapınca, tanışmada, teslimde ve hediye takılınca. Portrede o an takılı şapka görünür. Oyuncu satırları kısa sürede kendiliğinden geçer.
+- **Giyilen hediyeler:** örgü atkı, yün bere, minik eldiven ve örgü patik götürüldüğü kişinin üstünde kalır. Hem konuşma portresinde hem 3D figürde hem de görev kartı yüzünde görünür (bere şapkanın yerine geçer). Veri `src/data/wearables.ts` içinde. Admin'deki "Hediye giydir" düğmesi herkese sıradaki hediyeyi takar; hepsi takılıysa çıkarır.
+- **Kaydırılan eylem şeridi:** 4'ten fazla eylem varsa (ör. boş tarlada 7 ekin) şerit yana kayar ve her butonun altında adı yazar.
+
+Kayıt sürümü 10: eski kayıtlar `worn: {}` ile açılır.
+
 ## Yapı
 - `src/game/` — oyun kuralları (Three.js'ten bağımsız, test edilir)
 - `src/data/` — ekin, güçlendirme ve fiyat tabloları (denge ayarı buradan)

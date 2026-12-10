@@ -31,7 +31,8 @@ import {
 import { G } from './render/build';
 import { Particles } from './render/particles';
 import { toon } from './render/toon';
-import { Dialog, type Choice } from './ui/dialog';
+import { Dialog, portraitState, type Choice } from './ui/dialog';
+import { WEAR_LINES, wearableOf, type Wearable } from './data/wearables';
 import { Hud, type Action } from './ui/hud';
 import { chooseSlot } from './ui/start';
 import { itemIcon, type BookTab } from './ui/book';
@@ -77,6 +78,7 @@ type Target =
 /** Konuşan figür: Nine ya da bir misafir. */
 interface Npc {
   lookAt(p: THREE.Vector3): void;
+  setWorn(items: readonly Wearable[]): void;
   setTalking(on: boolean): void;
   emote(mood: Mood): void;
 }
@@ -198,6 +200,10 @@ async function boot(): Promise<void> {
   // İç mekânlar: mantar ev (Nane Nine) ve mandıra (inekler)
   const interior = buildInterior();
   const nine = interior.nine;
+  nine.setWorn(game.state.worn.nine ?? []);
+  // Konuşma portreleri: kimin ne giydiği ve oyuncunun şapkası oyun durumundan okunur.
+  portraitState.worn = (who) => game.state.worn[who] ?? [];
+  portraitState.hat = () => game.state.hat;
   const trapdoor = buildTrapdoor();
   trapdoor.root.visible = game.heartUnlocked();
   trapdoor.setOpen(game.state.heart.visited);
@@ -730,6 +736,7 @@ async function boot(): Promise<void> {
     c.setFacing(guestRestFacing(id));
     sceneOf(guestHome(id)).add(c.root);
     if (d.where === 'out') outsideObstacles.push({ x: d.pos[0], z: d.pos[1], r: 0.55 });
+    c.setWorn(game.state.worn[id] ?? []);
     if (animate) c.popIn();
     critters.set(id, c);
   };
@@ -871,7 +878,7 @@ async function boot(): Promise<void> {
       text: `Bugünlük ricam bu kadar, ellerine sağlık! ${busy ? 'Misafirlerimize de bir uğra. ' : ''}${wait?.minLevel ? `Seviye ${wait.minLevel} olunca sana anlatacağım bir şey var. ` : 'Yarın yine gel! '}Şimdilik ek, biç, keyfine bak.`,
     };
     const choices: Choice[] | undefined = RESET_ON_UPDATE
-      ? [{ label: 'Tamam Nine', icon: ICONS.heart, style: 'green' }, { label: 'Yarına atla (test)', icon: ICONS.moon, style: 'ghost' }]
+      ? [{ label: 'Tamam Nine', say: 'Tamam Nine, yarın görüşürüz!', icon: ICONS.heart, style: 'green' }, { label: 'Yarına atla (test)', say: null, icon: ICONS.moon, style: 'ghost' }]
       : undefined;
     const pick = await dialog.play([line], { ...dlgOpts(g), choices });
     if (pick === 1) skipDay();
@@ -912,7 +919,7 @@ async function boot(): Promise<void> {
         : [...waitLine, ...q.intro];
       const pick = await dialog.play(intro, {
         ...dlgOpts(g),
-        choices: [{ label: q.accept ?? 'Hallederim!', icon: ICONS.heart, style: 'green' }, { label: 'Biraz sonra', style: 'ghost' }],
+        choices: [{ label: q.accept ?? 'Hallederim!', icon: ICONS.heart, style: 'green' }, { label: 'Biraz sonra', say: 'Şimdi biraz işim var, sonra gelsem olur mu?', style: 'ghost' }],
       });
       if (pick === 0) {
         game.acceptQuest(g);
@@ -942,7 +949,7 @@ async function boot(): Promise<void> {
     npc.setTalking(true);
     try {
       if (!game.hasMet(g)) {
-        await dialog.play(GUEST_BY_ID[g].hello, dlgOpts(g));
+        await dialog.play([...GUEST_BY_ID[g].hello, { who: 'you', mood: 'happy', text: 'Hoş geldin! Ben de buranın çiftçisiyim, tanıştığımıza çok sevindim.' }], dlgOpts(g));
         game.meet(g);
       }
       // İyilik görevleri: başkasının gönderdiği hediye bu kişiye verilir.
@@ -950,11 +957,21 @@ async function boot(): Promise<void> {
       for (const from of senders) {
         const vq = game.quest(from);
         if (vq.goal.type !== 'visit') continue;
-        await dialog.play([{ who: 'you', text: `${nameOf(from)} sana ${vq.goal.gift} gönderdi!` }, ...(vq.handover ?? [])], dlgOpts(g));
+        const hand = vq.handover ?? [];
+        const wear = wearableOf(vq.goal.gift);
+        // Giyilen hediye: önce şaşırır, sonra takar (portre ve 3B figür değişir), takınca söyler.
+        await dialog.play([{ who: 'you', mood: 'happy', text: `${nameOf(from)} sana ${vq.goal.gift} gönderdi!` }, ...(wear ? hand.slice(0, 1) : hand)], dlgOpts(g));
         if (game.completeVisit(from).ok) {
           sfx.heart();
           npc.emote('love');
           fx().burst(npcHead(g), { color: 0xff8fb8, count: 10, speed: 2, up: 3.5, size: 0.1, life: 1.2 });
+          if (wear) {
+            await dialog.play([
+              { who: g, mood: 'love', text: WEAR_LINES[wear] },
+              ...hand.slice(1),
+              { who: 'you', mood: 'love', text: 'Çok yakıştı!', auto: true },
+            ], dlgOpts(g));
+          }
           hud.toast(`${ICONS.gift} ${vq.goal.gift} teslim edildi! Ödül için ${dative(nameOf(from))} dön`, true);
         }
       }
@@ -977,8 +994,8 @@ async function boot(): Promise<void> {
           const pick = await dialog.play([{ who: g, mood: 'surprised', text }], {
             ...dlgOpts(g),
             choices: [
-              { label: g === 'nine' ? 'Buyur Nine' : 'Buyur', icon: wood ? ICONS.wood : cropIcon(give.crop), style: 'gold' },
-              { label: 'Sonra', style: 'ghost' },
+              { label: g === 'nine' ? 'Buyur Nine' : 'Buyur', say: g === 'nine' ? 'Buyur Nine, al bakalım!' : 'Buyur, hepsi senin!', icon: wood ? ICONS.wood : cropIcon(give.crop), style: 'gold' },
+              { label: 'Sonra', say: 'Biraz sonra getireyim.', style: 'ghost' },
             ],
           });
           if (pick === 0 && game.deliverQuest(g).ok) {
@@ -991,7 +1008,8 @@ async function boot(): Promise<void> {
             await offer(g);
           }
         } else {
-          await dialog.play([remindLine(g)], dlgOpts(g));
+          const ask = g === 'nine' ? 'Nine, neye ihtiyacın vardı?' : 'Nasıl gidiyor, neye ihtiyacın vardı?';
+          await dialog.play([{ who: 'you', text: ask, auto: true }, remindLine(g)], dlgOpts(g));
         }
       } else {
         await offer(g);
@@ -1162,6 +1180,15 @@ async function boot(): Promise<void> {
   game.events.on('festBought', () => sfx.buy());
   game.events.on('traderBought', () => { sfx.buy(); refreshBasket(); });
   game.events.on('hatChanged', (e) => { player.setHat(e.hat); sfx.tap(); });
+  game.events.on('wearableOn', (e) => {
+    const npc = npcOf(e.who);
+    if (!npc) return;
+    npc.setWorn(game.state.worn[e.who] ?? []);
+    if (giverHome(e.who) === where) {
+      sfx.reward();
+      for (let k = 0; k < 2; k++) fx().burst(npcHead(e.who), { color: [0xffffff, 0xffc93c][k], count: 10, speed: 2.2, up: 3, size: 0.09, life: 1.1 });
+    }
+  });
 
   const openBook = (tab: BookTab = 'fest') => {
     sfx.tap();
@@ -1438,7 +1465,7 @@ async function boot(): Promise<void> {
         return {
           title: '',
           actions: crops.map((c) => ({
-            id: `plant-${c.id}`, icon: cropIcon(c.id), label: `${c.name} ek`, sub: coinChip(c.seedCost),
+            id: `plant-${c.id}`, icon: cropIcon(c.id), label: `${c.name} ek`, name: c.name, sub: coinChip(c.seedCost),
             disabled: s.coins < c.seedCost, run: () => plant(i, c.id),
           })),
         };
@@ -1711,6 +1738,7 @@ async function boot(): Promise<void> {
       season: () => { admin.cycleSeason(game); game.state.cal.seen = seasonDef(game.state, now()).id; save(); noSave = true; reloadTo(`slot=${getSlot()}`); },
       fest: () => { admin.cycleFestival(game); save(); noSave = true; reloadTo(`slot=${getSlot()}`); },
       festDone: () => admin.festDone(game),
+      wear: () => admin.wearNext(game),
     });
   };
   hud.onAdmin = openAdmin;

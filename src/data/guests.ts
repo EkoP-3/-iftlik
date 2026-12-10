@@ -134,7 +134,7 @@ export const GUESTS: GuestDef[] = [
         ],
         handover: (to, gift) => [
           { who: to, mood: 'surprised', text: `Bu ${gift} benim mi? Pamuk Teyze mi ördü?` },
-          { who: to, mood: 'love', text: 'Ne kadar yumuşacık! Hemen takıyorum.' },
+          { who: to, mood: 'happy', text: 'Pamuk Teyze\'ye benim için kocaman teşekkür et, olur mu?' },
         ],
         outro: [{ who: 'pamuk', mood: 'love', text: 'Beğendi mi? Oh, içim ısındı. Al canım, bu da senin zahmetin.' }],
         reward: { coins: 55, xp: 12, gems: 1 },

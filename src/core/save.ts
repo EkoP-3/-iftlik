@@ -3,6 +3,7 @@ import { FACTORY_IDS } from '../data/factories';
 import { ROOT_MAX, ROOTS } from '../data/heart';
 import { ORDER_KINDS } from '../data/orders';
 import { STORY_QUESTS } from '../data/quests';
+import { WEARABLE_IDS, type Wearable } from '../data/wearables';
 import { getOffset, now } from './time';
 import {
   createNewState, newBoard, newFactories, newHeart, newMeta, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState,
@@ -251,6 +252,13 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
   merged.hats = [...new Set(['straw', ...strs(data.hats)])];
   merged.hat = typeof data.hat === 'string' && merged.hats.includes(data.hat) ? data.hat : 'straw';
   merged.luck = !!data.luck;
+  merged.worn = {};
+  if (obj(data.worn)) {
+    for (const [who, list] of Object.entries(data.worn)) {
+      const items = [...new Set(strs(list).filter((w): w is Wearable => (WEARABLE_IDS as string[]).includes(w)))];
+      if (items.length) merged.worn[who] = items;
+    }
+  }
   if (Array.isArray(data.learned)) {
     merged.learned = data.learned.filter((p): p is Place => (PLACES as readonly string[]).includes(p));
   } else {

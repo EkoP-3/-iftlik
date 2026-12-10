@@ -1,6 +1,7 @@
 import { sfx } from '../core/sfx';
 import { GUEST_BY_ID, type CritterLook } from '../data/guests';
 import { NPC_NAME, PLAYER_NAME, type Line, type Mood } from '../data/quests';
+import { WEAR_COLORS, type Wearable } from '../data/wearables';
 import { ICONS } from './icons';
 
 const O = '#5a3b28';
@@ -22,20 +23,53 @@ const MOUTH: Record<Mood, string> = {
   love: `<path d="M42 70q8 9 16 0z" fill="#c0565f" stroke="${O}" stroke-width="2.2" stroke-linejoin="round"/>`,
 };
 
-/** Nane Nine'nin portresi: duyguya göre göz, ağız ve yanak değişir. */
-export function ninePortrait(mood: Mood): string {
+const hx = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+
+/** Giyilen örgü hediyelerin portre katmanları: boyun (atkı), baş (bere), eller (eldiven). */
+function wornLayers(worn: readonly Wearable[]): { neck: string; head: string; hands: string } {
+  const out = { neck: '', head: '', hands: '' };
+  if (worn.includes('scarf')) {
+    const [c, k] = WEAR_COLORS.scarf.map(hx);
+    out.neck = `<path d="M27 84q23 13 46 0" stroke="${O}" stroke-width="13" fill="none" stroke-linecap="round"/>
+      <path d="M27 84q23 13 46 0" stroke="${c}" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <path d="M36 89l1-5M46 91l0-5M56 91l0-5M65 88l-1-5" stroke="${k}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M60 89l7 11h7l-6-12z" fill="${c}" stroke="${O}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M66 95h5" stroke="${k}" stroke-width="2" stroke-linecap="round"/>`;
+  }
+  if (worn.includes('beanie')) {
+    const [c, k] = WEAR_COLORS.beanie.map(hx);
+    out.head = `<path d="M23 46q0-30 27-30t27 30z" fill="${c}" stroke="${O}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M36 22q-3 12-2 22M50 17v27M64 22q3 12 2 22" stroke="${hx(0x5a94e0)}" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <rect x="21" y="40" width="58" height="11" rx="5.5" fill="${k}" stroke="${O}" stroke-width="3"/>
+      <path d="M28 42v7M34 42v7M40 42v7M46 42v7M52 42v7M58 42v7M64 42v7M70 42v7" stroke="${hx(0xd6e6ff)}" stroke-width="1.8"/>
+      <circle cx="50" cy="13" r="7" fill="${k}" stroke="${O}" stroke-width="2.6"/>`;
+  }
+  if (worn.includes('mittens')) {
+    const [c, k] = WEAR_COLORS.mittens.map(hx);
+    const m = (x: number, f: number) => `<g transform="translate(${x} 86) scale(${f} 1)">
+      <path d="M-7 14v-12q0-9 7-9t7 9v12z" fill="${c}" stroke="${O}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M-7 0q-6 1-5 6q1 3 5 2" fill="${c}" stroke="${O}" stroke-width="2.2"/>
+      <rect x="-8" y="10" width="16" height="5" rx="2" fill="${k}" stroke="${O}" stroke-width="2"/></g>`;
+    out.hands = m(22, 1) + m(78, -1);
+  }
+  return out;
+}
+
+/** Nane Nine'nin portresi: duyguya göre göz, ağız ve yanak değişir. Giydiği hediyeler de çizilir. */
+export function ninePortrait(mood: Mood, worn: readonly Wearable[] = []): string {
+  const w = wornLayers(worn);
   const blush = mood === 'love' || mood === 'happy' ? 0.95 : mood === 'sad' ? 0.35 : 0.7;
   return `<svg viewBox="0 0 100 100" class="portrait-svg" aria-hidden="true">
     <circle cx="50" cy="56" r="44" fill="#fff3e0"/>
     <path d="M18 100q2-20 32-20t32 20z" fill="#a98be0" stroke="${O}" stroke-width="3"/>
-    <path d="M30 92q20 10 40 0" stroke="#7cc97a" stroke-width="7" fill="none" stroke-linecap="round"/>
+    ${w.neck ? '' : '<path d="M30 92q20 10 40 0" stroke="#7cc97a" stroke-width="7" fill="none" stroke-linecap="round"/>'}
     <ellipse cx="50" cy="62" rx="23" ry="21" fill="#ffd9bd" stroke="${O}" stroke-width="3"/>
     <path d="M27 58q-3-14 8-20M73 58q3-14-8-20" stroke="${O}" stroke-width="2.6" fill="#f4f1f6"/>
     <ellipse cx="27.5" cy="62" rx="5" ry="9" fill="#f4f1f6" stroke="${O}" stroke-width="2.4"/>
     <ellipse cx="72.5" cy="62" rx="5" ry="9" fill="#f4f1f6" stroke="${O}" stroke-width="2.4"/>
-    <path d="M14 44q2-30 36-30t36 30q-36 8-72 0z" fill="#ff5d5d" stroke="${O}" stroke-width="3" stroke-linejoin="round"/>
+    ${w.head || `<path d="M14 44q2-30 36-30t36 30q-36 8-72 0z" fill="#ff5d5d" stroke="${O}" stroke-width="3" stroke-linejoin="round"/>
     <ellipse cx="34" cy="30" rx="5" ry="3.4" fill="#fff8ec"/><ellipse cx="55" cy="24" rx="6" ry="3.8" fill="#fff8ec"/>
-    <ellipse cx="72" cy="36" rx="4" ry="2.8" fill="#fff8ec"/><ellipse cx="22" cy="40" rx="3" ry="2" fill="#fff8ec"/>
+    <ellipse cx="72" cy="36" rx="4" ry="2.8" fill="#fff8ec"/><ellipse cx="22" cy="40" rx="3" ry="2" fill="#fff8ec"/>`}
     <ellipse cx="36" cy="67" rx="5.5" ry="3.4" fill="#ff9eae" opacity="${blush}"/>
     <ellipse cx="64" cy="67" rx="5.5" ry="3.4" fill="#ff9eae" opacity="${blush}"/>
     ${EYES[mood]}
@@ -44,6 +78,7 @@ export function ninePortrait(mood: Mood): string {
     <path d="M49 57h2" stroke="#d9a066" stroke-width="2.2"/>
     <ellipse cx="50" cy="64" rx="2.6" ry="2" fill="#ffb98d"/>
     ${MOUTH[mood]}
+    ${w.neck}${w.hands}
   </svg>`;
 }
 
@@ -55,8 +90,9 @@ function Color(n: number, k: number): number {
 }
 
 /** Misafir portresi: görünüş tanımından (kulak, ağız, aksesuar) çizilir; göz ve ağız Nine'ninkilerle aynı dil. */
-export function critterPortrait(look: CritterLook, mood: Mood): string {
+export function critterPortrait(look: CritterLook, mood: Mood, worn: readonly Wearable[] = []): string {
   const B = hex(look.body), BL = hex(look.belly), A = hex(look.accColor);
+  const w = wornLayers(worn);
   const s = `stroke="${O}" stroke-width="3" stroke-linejoin="round"`;
   let back = '', ears = '', snout = '', acc = '', top = '';
   switch (look.ear) {
@@ -142,40 +178,81 @@ export function critterPortrait(look: CritterLook, mood: Mood): string {
     ${look.snout === 'beak' ? `<ellipse cx="50" cy="62" rx="20" ry="17" fill="${BL}"/>` : ''}
     <ellipse cx="33" cy="67" rx="5.5" ry="3.4" fill="#ff9eae" opacity="${blush}"/>
     <ellipse cx="67" cy="67" rx="5.5" ry="3.4" fill="#ff9eae" opacity="${blush}"/>
+    ${w.neck}
     ${snout}
     ${eyes}
     ${mouth}
-    ${acc}
+    ${w.head && look.acc !== 'glasses' ? w.head : acc}${w.head && look.acc === 'glasses' ? w.head : ''}
+    ${w.hands}
   </svg>`;
 }
 
+/** Portreler için oyun durumundan okunanlar (main.ts bağlar): kimin ne giydiği, oyuncunun şapkası. */
+export const portraitState = {
+  worn: (_who: string): readonly Wearable[] => [],
+  hat: (): string => 'straw',
+};
+
 /** Konuşanın portresi ve adı. */
 export function speaker(who: string, mood: Mood): { name: string; portrait: string } {
-  if (who === 'nine') return { name: NPC_NAME, portrait: ninePortrait(mood) };
+  if (who === 'nine') return { name: NPC_NAME, portrait: ninePortrait(mood, portraitState.worn('nine')) };
   const g = GUEST_BY_ID[who];
-  if (g) return { name: g.name, portrait: critterPortrait(g.look, mood) };
-  return { name: PLAYER_NAME, portrait: playerPortrait() };
+  if (g) return { name: g.name, portrait: critterPortrait(g.look, mood, portraitState.worn(who)) };
+  return { name: PLAYER_NAME, portrait: playerPortrait(mood, portraitState.hat()) };
 }
 
-/** Oyuncu portresi: hasır şapkalı çiftçi. */
-export function playerPortrait(): string {
+/** Oyuncunun şapkası (3B'deki renklerle aynı). */
+function playerHat(hat: string): string {
+  const s = `stroke="${O}" stroke-width="3" stroke-linejoin="round"`;
+  switch (hat) {
+    case 'flower': {
+      const fl = ['#ff9ec7', '#ffffff', '#ffd45c', '#c9a7ff', '#ff7b9c', '#ffffff', '#ff9ec7'];
+      return `<path d="M24 46q26-12 52 0" stroke="${O}" stroke-width="9" fill="none" stroke-linecap="round"/>
+        <path d="M24 46q26-12 52 0" stroke="#6cc24a" stroke-width="5" fill="none" stroke-linecap="round"/>
+        ${fl.map((c, i) => {
+          const x = 26 + i * 8;
+          const y = 45 - Math.sin((i / 6) * Math.PI) * 7;
+          return `<circle cx="${x}" cy="${y.toFixed(1)}" r="5" fill="${c}" stroke="${O}" stroke-width="1.8"/><circle cx="${x}" cy="${y.toFixed(1)}" r="1.6" fill="#ffb03a"/>`;
+        }).join('')}`;
+    }
+    case 'sunhat':
+      return `<ellipse cx="50" cy="43" rx="44" ry="8" fill="#fff1c4" ${s}/>
+        <path d="M31 42q0-21 19-21t19 21z" fill="#fff1c4" ${s}/>
+        <path d="M31.5 37h37" stroke="#5aa8ff" stroke-width="5"/>`;
+    case 'beanie':
+    case 'bobble': {
+      const c = hat === 'beanie' ? '#ff9a3c' : '#ff5e5e';
+      const rim = hat === 'beanie' ? '#ffd45c' : '#ffffff';
+      return `<path d="M25 48q0-30 25-30t25 30z" fill="${c}" ${s}/>
+        <rect x="23" y="41" width="54" height="10" rx="5" fill="${rim}" ${s}/>
+        ${hat === 'bobble' ? `<circle cx="50" cy="15" r="7" fill="#fff" stroke="${O}" stroke-width="2.6"/>` : ''}`;
+    }
+    default:
+      return `<ellipse cx="50" cy="42" rx="38" ry="7" fill="#f6d36b" ${s}/>
+        <path d="M32 41q0-20 18-20t18 20z" fill="#f6d36b" ${s}/>
+        <path d="M32.5 36h35" stroke="#ff6b6b" stroke-width="5"/>`;
+  }
+}
+
+/** Oyuncu portresi: genç çiftçi; duyguya göre yüz, taktığı şapkayla. */
+export function playerPortrait(mood: Mood = 'happy', hat = 'straw'): string {
+  const blush = mood === 'love' || mood === 'happy' ? 0.9 : mood === 'sad' ? 0.35 : 0.7;
   return `<svg viewBox="0 0 100 100" class="portrait-svg" aria-hidden="true">
     <circle cx="50" cy="56" r="44" fill="#e6f6ff"/>
     <path d="M18 100q2-20 32-20t32 20z" fill="#4a8fe7" stroke="${O}" stroke-width="3"/>
+    <path d="M40 82l10 8l10-8" fill="#ff6b6b" stroke="${O}" stroke-width="2.2" stroke-linejoin="round"/>
     <ellipse cx="50" cy="60" rx="24" ry="22" fill="#ffd3ad" stroke="${O}" stroke-width="3"/>
-    <path d="M28 48q22-12 44 0" fill="#8a5a36" stroke="${O}" stroke-width="2.6"/>
-    <ellipse cx="50" cy="42" rx="38" ry="7" fill="#f6d36b" stroke="${O}" stroke-width="3"/>
-    <path d="M32 41q0-20 18-20t18 20z" fill="#f6d36b" stroke="${O}" stroke-width="3"/>
-    <path d="M32.5 36h35" stroke="#ff6b6b" stroke-width="5"/>
-    <ellipse cx="42" cy="60" rx="3.2" ry="4.2" fill="${O}"/><ellipse cx="58" cy="60" rx="3.2" ry="4.2" fill="${O}"/>
-    <circle cx="43.2" cy="58.5" r="1.1" fill="#fff"/><circle cx="59.2" cy="58.5" r="1.1" fill="#fff"/>
-    <ellipse cx="35" cy="68" rx="5" ry="3" fill="#ff9e9e" opacity=".8"/><ellipse cx="65" cy="68" rx="5" ry="3" fill="#ff9e9e" opacity=".8"/>
-    <path d="M44 71q6 6 12 0" stroke="${O}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <path d="M28 50q22-14 44 0q-4-8-6-6q-6-4-10 0q-6-5-12 0q-6-4-10 0q-4-2-6 6z" fill="#8a5a36" stroke="${O}" stroke-width="2.4"/>
+    <ellipse cx="35" cy="68" rx="5" ry="3" fill="#ff9e9e" opacity="${blush}"/><ellipse cx="65" cy="68" rx="5" ry="3" fill="#ff9e9e" opacity="${blush}"/>
+    <g transform="translate(0 2)">${EYES[mood]}${MOUTH[mood]}</g>
+    ${playerHat(hat)}
   </svg>`;
 }
 
 export interface Choice {
   label: string;
+  /** Seçilince oyuncunun söylediği (varsayılan: label). null: hiçbir şey söylemez. */
+  say?: string | null;
   icon?: string;
   style?: 'green' | 'gold' | 'ghost';
 }
@@ -193,6 +270,7 @@ export class Dialog {
   private choicesEl: HTMLElement;
   private heartsEl: HTMLElement;
   private typing = 0;
+  private autoTimer = 0;
   private full = '';
   private shown = 0;
   private resolveLine: (() => void) | null = null;
@@ -238,6 +316,9 @@ export class Dialog {
       await this.showLine(lines[i], last && !!opts.choices?.length);
       if (last && opts.choices?.length) {
         const pick = await this.ask(opts.choices);
+        // Oyuncu seçtiği cevabı kendi ağzından söyler (kısa, kendiliğinden geçen satır).
+        const said = opts.choices[pick]?.say === undefined ? opts.choices[pick]?.label : opts.choices[pick].say;
+        if (said) await this.showLine({ who: 'you', text: said, mood: pick === 0 ? 'happy' : 'neutral', auto: true }, false);
         this.close();
         return pick;
       }
@@ -258,6 +339,7 @@ export class Dialog {
   /** Dokunma / E / Boşluk: yazı akıyorsa tamamla, değilse sonraki satır. */
   advance(): void {
     if (!this.isOpen) return;
+    clearTimeout(this.autoTimer);
     if (this.shown < this.full.length) {
       this.shown = this.full.length;
       this.text.textContent = this.full;
@@ -306,12 +388,15 @@ export class Dialog {
       const want = Math.min(this.full.length, Math.floor(acc * 42));
       if (want > this.shown) {
         const ch = this.full[want - 1];
-        if (ch && ch !== ' ' && want % 3 === 0 && !you) (nine ? sfx.talk : sfx.chirp)();
+        if (ch && ch !== ' ' && want % 3 === 0) (you ? sfx.chat : nine ? sfx.talk : sfx.chirp)();
         this.shown = want;
         this.text.textContent = this.full.slice(0, this.shown);
       }
       if (this.shown < this.full.length) this.typing = requestAnimationFrame(step);
-      else if (!holdForChoices) this.more.style.visibility = 'visible';
+      else if (line.auto) {
+        // Kısa cevap: okunacak kadar bekle, sonra kendiliğinden geç.
+        this.autoTimer = window.setTimeout(() => this.advance(), 650 + this.full.length * 12);
+      } else if (!holdForChoices) this.more.style.visibility = 'visible';
     };
     this.typing = requestAnimationFrame(step);
     return new Promise((res) => {
@@ -343,6 +428,7 @@ export class Dialog {
 
   close(): void {
     cancelAnimationFrame(this.typing);
+    clearTimeout(this.autoTimer);
     this.isOpen = false;
     this.resolveLine = null;
     this.resolveChoice = null;

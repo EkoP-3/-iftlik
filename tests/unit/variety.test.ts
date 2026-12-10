@@ -217,6 +217,24 @@ describe('görev çeşitliliği', () => {
     expect(g.completeVisit('nine').ok).toBe(true);
     expect(g.state.quest.status).toBe('ready');
     expect(g.awaitsVisit('diken')).toBe(false);
+    // Kurabiye giyilmez.
+    expect(g.state.worn.diken).toBeUndefined();
+  });
+
+  it('örgü hediye alan kişinin üstünde kalır (bir kez)', () => {
+    const g = nineGen({ tpl: 9, count: 1, item: 'örgü patik', who: 'diken' });
+    const seen: string[] = [];
+    g.events.on('wearableOn', (e) => seen.push(`${e.who}:${e.item}`));
+    g.acceptQuest();
+    expect(g.completeVisit('nine').ok).toBe(true);
+    expect(g.state.worn.diken).toEqual(['booties']);
+    expect(seen).toEqual(['diken:booties']);
+    // Aynı hediye yeniden gelirse listeye ikinci kez girmez.
+    const again = nineGen({ tpl: 9, count: 1, item: 'örgü patik', who: 'diken' });
+    again.state.worn = { diken: ['booties'] };
+    again.acceptQuest();
+    again.completeVisit('nine');
+    expect(again.state.worn.diken).toEqual(['booties']);
   });
 
   it('her şablon yapılabilir durumda geçerli bir görev üretir', () => {

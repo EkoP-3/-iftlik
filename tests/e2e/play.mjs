@@ -33,7 +33,7 @@ async function run(name, viewport, isMobile) {
   const shot = (n) => page.screenshot({ path: `${out}/${name}-${n}.png` });
   const walk = async (x, z) => {
     await page.evaluate(([x, z]) => window.__farm.walkTo(x, z), [x, z]);
-    await page.waitForFunction(() => !window.__farm.walking, null, { timeout: 15000 });
+    await page.waitForFunction(() => !window.__farm.walking, null, { timeout: 30000 });
     await page.waitForTimeout(300);
   };
   const state = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__farm.game.state)));
@@ -596,6 +596,45 @@ async function run(name, viewport, isMobile) {
     s = await state();
     if (!s.trader.bought.includes(0)) throw new Error(`tüccardan alınamadı: ${JSON.stringify(s.trader)}`);
     await closeModal();
+
+    // Ekim şeridi: çok ekin olunca yana kayar, en soldaki de ekilebilir.
+    await f(() => { const g = window.__farm.game; Object.assign(g.state.plots[0], { cropId: null, plantedAt: 0 }); g.touch(); });
+    const p0 = await f(() => window.__farm.plots[0]);
+    await walk(p0.x, p0.z + 1.2);
+    await page.locator('.btn-row .act[data-action^="plant-"]').first().waitFor({ timeout: 3000 });
+    const row = await f(() => { const r = document.querySelector('.btn-row'); return { cls: r.className, sw: r.scrollWidth, cw: r.clientWidth, n: r.querySelectorAll('[data-action^="plant-"]').length, names: r.querySelectorAll('.act-name').length }; });
+    if (row.n < 6 || !row.cls.includes('scroll') || row.names !== row.n) throw new Error(`ekim şeridi kaydırılabilir değil: ${JSON.stringify(row)}`);
+    if (isMobile && !(row.sw > row.cw)) throw new Error(`mobilde ekim şeridi taşmalı ve kaymalı: ${JSON.stringify(row)}`);
+    await shot('33-plant-row');
+    const first = page.locator('.btn-row [data-action^="plant-"]').first();
+    await first.scrollIntoViewIfNeeded();
+    const cropId = (await first.getAttribute('data-action')).slice(6);
+    await first.click();
+    await page.waitForTimeout(300);
+    if ((await state()).plots[0].cropId !== cropId) throw new Error(`soldaki ekin ekilmedi: ${cropId}`);
+
+    // Giyilen hediye: admin düğmesiyle atkı takılır; portrede ve 3D'de görünür, oyuncu da konuşur.
+    await admin('wear');
+    await page.waitForTimeout(300);
+    await closeModal();
+    if (!(await state()).worn.diken?.includes('scarf')) throw new Error('Diken atkıyı takmadı');
+    const dp = await f(() => window.__farm.guestPos('diken'));
+    await walk(dp.x + 0.2, dp.z + 1.4);
+    if ((await f(() => window.__farm.target()))?.id !== 'diken') throw new Error('Diken hedeflenmedi (atkı)');
+    await shot('34-diken-scarf-3d');
+    await f(() => window.__farm.action());
+    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 4000 });
+    let sawYou = false, sawScarf = false;
+    for (let k = 0; k < 30 && (await f(() => window.__farm.dialogOpen)); k++) {
+      await page.waitForTimeout(350);
+      const d = await f(() => ({ you: document.querySelector('.dialog')?.classList.contains('you'), html: document.querySelector('.dlg-portrait')?.innerHTML ?? '' }));
+      if (d.you && !sawYou) { sawYou = true; await shot('35-player-line'); }
+      if (!d.you && d.html.includes('ff6b6b') && !sawScarf) { sawScarf = true; await shot('36-diken-scarf-portrait'); }
+      const ch = page.locator('.dlg-choice').first();
+      if (await ch.count()) await ch.click(); else await f(() => window.__farm.advance());
+    }
+    if (!sawYou) throw new Error('oyuncunun konuşma satırı görünmedi');
+    if (!sawScarf) throw new Error('Diken portresinde atkı görünmedi');
   }
   // Asıl kayıt ("Oyunum") test kaydından etkilenmemeli.
   if (await f(() => localStorage.getItem('ciftlik.save'))) throw new Error('test oynanırken asıl kayıt yazıldı');

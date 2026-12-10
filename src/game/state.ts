@@ -1,3 +1,4 @@
+import type { Wearable } from '../data/wearables';
 import { FACTORY_IDS, type FactoryId } from '../data/factories';
 import { ROOTS, type RootId } from '../data/heart';
 import { ORDER_KINDS, type OrderState } from '../data/orders';
@@ -7,7 +8,7 @@ import type { SeasonId } from '../data/seasons';
 import type { UpgradeId } from '../data/upgrades';
 import { PLOT_UNLOCK_COSTS, VALLEY_PLOT_COUNT } from '../data/upgrades';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 export const TREE_COUNT = 9;
 
 export interface PlotState {
@@ -197,6 +198,8 @@ export const newMeta = () => ({
   cal: { season: null, fest: null, seen: '' } as CalendarState,
   hats: ['straw'] as string[],
   hat: 'straw',
+  /** Hediye olarak giyilen örgüler (kişi → eşyalar). */
+  worn: {} as Record<string, Wearable[]>,
 });
 
 export interface GameState {
@@ -252,6 +255,7 @@ export interface GameState {
   /** Sahip olunan şapkalar ve takılı olan. */
   hats: string[];
   hat: string;
+  worn: Record<string, Wearable[]>;
   /** Admin: nadir eşya her işte düşsün (test için). */
   luck?: boolean;
 }

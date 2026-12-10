@@ -179,5 +179,15 @@ describe('kayıt v9', () => {
     expect(s.hats).toEqual(['straw']);
     expect(s.cal.season).toBeNull();
     expect(s.login.step).toBe(0);
+    expect(s.worn).toEqual({});
+  });
+
+  it('giyilen hediyeler temizlenerek yüklenir', () => {
+    const mem = new Map<string, string>();
+    const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) } as unknown as Storage;
+    const old = createNewState(now()) as unknown as Record<string, unknown>;
+    old.worn = { diken: ['scarf', 'scarf', 'crown'], nine: 'beanie', pamuk: [] };
+    mem.set('ciftlik.save', JSON.stringify(old));
+    expect(loadState(now(), storage).worn).toEqual({ diken: ['scarf'] });
   });
 });

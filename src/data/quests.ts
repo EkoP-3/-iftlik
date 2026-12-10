@@ -12,6 +12,8 @@ export interface Line {
   who: string;
   text: string;
   mood?: Mood;
+  /** Kısa satır: yazı bitince kendiliğinden geçer (dokunmak da geçirir). Oyuncunun cevapları için. */
+  auto?: boolean;
 }
 
 /**

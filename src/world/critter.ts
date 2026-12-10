@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ease, squash, tweenOn } from '../core/tween';
 import type { CritterLook } from '../data/guests';
+import { WEAR_COLORS, type Wearable } from '../data/wearables';
 import type { Mood } from '../data/quests';
 import { G, merge, part, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
@@ -40,6 +41,9 @@ export class Critter {
   private talkT = 0;
   private readonly headY = 0.98;
   private readonly phase = Math.random() * 10;
+  private hatMesh: THREE.Mesh | null = null;
+  private wornParts: THREE.Object3D[] = [];
+  private mat: THREE.Material;
 
   constructor(readonly look: CritterLook) {
     const mat = toon(0xffffff, { vertexColors: true, rim: 0.25 });
@@ -152,38 +156,44 @@ export class Critter {
         h.push(part(G.cone, L.spines, [d.x * 0.3, 0.12 + d.y * 0.22, d.z * 0.26], alongDir(d), [0.07, 0.22, 0.07]));
       }
     }
-    // Kafa aksesuarları
+    // Kafa aksesuarları (şapka ayrı mesh: bere takılınca gizlenir)
+    const hat: THREE.BufferGeometry[] = [];
     switch (L.acc) {
       case 'postcap':
-        h.push(part(G.cylinder, L.accColor, [0, 0.28, -0.02], [-0.12, 0, 0], [0.27, 0.13, 0.27]));
-        h.push(part(G.cylinder, shade(L.accColor, 0.8), [0, 0.23, 0.17], [-0.1, 0, 0], [0.19, 0.025, 0.17]));
-        h.push(part(G.sphereLow, 0xffd45c, [0, 0.31, 0.25], [0, 0, 0], [0.05, 0.05, 0.02]));
+        hat.push(part(G.cylinder, L.accColor, [0, 0.28, -0.02], [-0.12, 0, 0], [0.27, 0.13, 0.27]));
+        hat.push(part(G.cylinder, shade(L.accColor, 0.8), [0, 0.23, 0.17], [-0.1, 0, 0], [0.19, 0.025, 0.17]));
+        hat.push(part(G.sphereLow, 0xffd45c, [0, 0.31, 0.25], [0, 0, 0], [0.05, 0.05, 0.02]));
         break;
       case 'tophat':
-        h.push(part(G.cylinder, L.accColor, [0, 0.45, -0.14], [-0.2, 0, 0], [0.16, 0.3, 0.16]));
-        h.push(part(G.cylinder, L.accColor, [0, 0.31, -0.11], [-0.2, 0, 0], [0.26, 0.025, 0.26]));
-        h.push(part(G.cylinder, 0xffd45c, [0, 0.36, -0.12], [-0.2, 0, 0], [0.165, 0.05, 0.165]));
+        hat.push(part(G.cylinder, L.accColor, [0, 0.45, -0.14], [-0.2, 0, 0], [0.16, 0.3, 0.16]));
+        hat.push(part(G.cylinder, L.accColor, [0, 0.31, -0.11], [-0.2, 0, 0], [0.26, 0.025, 0.26]));
+        hat.push(part(G.cylinder, 0xffd45c, [0, 0.36, -0.12], [-0.2, 0, 0], [0.165, 0.05, 0.165]));
         break;
       case 'glasses':
         for (const s of [-1, 1]) h.push(part(G.torus, L.accColor, [s * 0.13, eyeY, eyeZ + 0.03], [0, 0, 0], [0.085, 0.085, 0.06]));
         h.push(part(G.rbox, L.accColor, [0, eyeY + 0.01, eyeZ + 0.05], [0, 0, 0], [0.08, 0.018, 0.02]));
         break;
       case 'bow':
-        h.push(part(G.sphereLow, L.accColor, [0.13, 0.31, 0.06], [0, 0, 0.6], [0.09, 0.06, 0.04]));
-        h.push(part(G.sphereLow, L.accColor, [0.25, 0.24, 0.06], [0, 0, 0.6], [0.09, 0.06, 0.04]));
-        h.push(part(G.sphereLow, shade(L.accColor, 0.85), [0.19, 0.275, 0.07], [0, 0, 0], 0.04));
+        hat.push(part(G.sphereLow, L.accColor, [0.13, 0.31, 0.06], [0, 0, 0.6], [0.09, 0.06, 0.04]));
+        hat.push(part(G.sphereLow, L.accColor, [0.25, 0.24, 0.06], [0, 0, 0.6], [0.09, 0.06, 0.04]));
+        hat.push(part(G.sphereLow, shade(L.accColor, 0.85), [0.19, 0.275, 0.07], [0, 0, 0], 0.04));
         break;
       case 'apron':
         // Örgü başörtüsü
-        h.push(part(G.sphere, L.accColor, [0, 0.12, -0.06], [0.3, 0, 0], [0.36, 0.26, 0.32]));
-        h.push(part(G.sphereLow, 0xffffff, [-0.24, 0.26, 0.05], [0, 0, 0], 0.035));
-        h.push(part(G.sphereLow, 0xffffff, [0.2, 0.3, 0.06], [0, 0, 0], 0.03));
+        hat.push(part(G.sphere, L.accColor, [0, 0.12, -0.06], [0.3, 0, 0], [0.36, 0.26, 0.32]));
+        hat.push(part(G.sphereLow, 0xffffff, [-0.24, 0.26, 0.05], [0, 0, 0], 0.035));
+        hat.push(part(G.sphereLow, 0xffffff, [0.2, 0.3, 0.06], [0, 0, 0], 0.03));
         break;
       default:
         break;
     }
     this.head.add(vcMesh(merge(h), mat));
+    if (hat.length) {
+      this.hatMesh = vcMesh(merge(hat), mat);
+      this.head.add(this.hatMesh);
+    }
     this.head.position.y = this.headY;
+    this.mat = mat;
 
     // --- Kollar ---
     const arm = (side: number) => {
@@ -206,6 +216,59 @@ export class Critter {
     this.root.add(this.breath);
     this.root.scale.setScalar(L.scale);
     this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+  }
+
+  /**
+   * Hediye olarak giyilen örgüler: atkı boyna, bere başa (şapkanın yerine), eldiven kollara, patik ayaklara.
+   * Her çağrıda baştan kurulur.
+   */
+  setWorn(items: readonly Wearable[]): void {
+    for (const o of this.wornParts) {
+      o.removeFromParent();
+      (o as THREE.Mesh).geometry?.dispose();
+    }
+    this.wornParts = [];
+    const add = (parent: THREE.Object3D, geos: THREE.BufferGeometry[]) => {
+      const m = vcMesh(merge(geos), this.mat);
+      m.castShadow = true;
+      parent.add(m);
+      this.wornParts.push(m);
+    };
+    const beak = this.look.snout === 'beak';
+    if (items.includes('scarf')) {
+      const [c, k] = WEAR_COLORS.scarf;
+      add(this.bob, [
+        part(G.torus, c, [0, 0.8, 0.02], [Math.PI / 2 - 0.15, 0, 0], [0.33, 0.32, 0.55]),
+        part(G.rboxSoft, c, [-0.15, 0.6, 0.32], [0.2, 0, -0.2], [0.14, 0.36, 0.07]),
+        part(G.rboxSoft, k, [-0.17, 0.5, 0.34], [0.2, 0, -0.2], [0.14, 0.05, 0.075]),
+        part(G.rboxSoft, k, [-0.14, 0.66, 0.33], [0.2, 0, -0.2], [0.14, 0.04, 0.075]),
+      ]);
+    }
+    if (items.includes('beanie')) {
+      const [c, k] = WEAR_COLORS.beanie;
+      add(this.head, [
+        part(G.sphere, c, [0, 0.12, -0.02], [-0.1, 0, 0], [0.385, 0.3, 0.37]),
+        part(G.cylinder, k, [0, 0.12, -0.01], [-0.1, 0, 0], [0.395, 0.07, 0.38]),
+        part(G.sphereLow, k, [0, 0.45, -0.06], [0, 0, 0], 0.09),
+      ]);
+      if (this.hatMesh) this.hatMesh.visible = false;
+    } else if (this.hatMesh) this.hatMesh.visible = true;
+    if (items.includes('mittens')) {
+      const [c, k] = WEAR_COLORS.mittens;
+      for (const arm of [this.armL, this.armR]) {
+        add(arm, [
+          part(G.sphereLow, c, [0, beak ? -0.34 : -0.27, 0.02], [0, 0, 0], [0.095, 0.1, 0.095]),
+          part(G.torus, k, [0, beak ? -0.26 : -0.19, 0.02], [Math.PI / 2, 0, 0], [0.08, 0.08, 0.12]),
+        ]);
+      }
+    }
+    if (items.includes('booties')) {
+      const [c, k] = WEAR_COLORS.booties;
+      add(this.bob, [-1, 1].flatMap((sd) => [
+        part(G.sphereLow, c, [sd * 0.17, 0.08, 0.09], [0, 0, 0], [0.15, 0.1, 0.18]),
+        part(G.torus, k, [sd * 0.17, 0.15, 0.07], [Math.PI / 2, 0, 0], [0.11, 0.11, 0.12]),
+      ]));
+    }
   }
 
   /** Kafanın dünyadaki yüksekliği (etiketler için), oturma yüksekliği hariç. */

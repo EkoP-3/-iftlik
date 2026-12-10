@@ -23,6 +23,7 @@ import {
   harvestYield, herdMultiplier, plotPhase, sellPrice, treePhase, upgradeCost, woodPerTree, xpToNext,
 } from './rules';
 import { checkProgress, festHarvest, tryDrop } from './meta';
+import { wearableOf, type Wearable } from '../data/wearables';
 import { createNewState, newQuestState, PLACES, type BoardState, type GameState, type Place, type QuestState } from './state';
 
 export const SPEED_UP_GEMS = 1;
@@ -83,6 +84,7 @@ export interface GameEvents extends Record<string, unknown> {
   festTokens: { amount: number; total: number };
   festBought: { id: string };
   hatChanged: { hat: string };
+  wearableOn: { who: string; item: Wearable };
 }
 
 /** Sayaç hedeflerinin sayaç anahtarı (teslim / durum hedeflerinde null). */
@@ -847,6 +849,15 @@ export class Game {
     const q = this.quest(g);
     if (st.status !== 'active' || q.goal.type !== 'visit') return { ok: false, reason: 'not_ready' };
     this.markReady(g, st, q);
+    // Örgü hediyeler alan kişinin üstünde kalır (portre ve 3B figür).
+    const wear = wearableOf(q.goal.gift);
+    if (wear) {
+      const list = (this.state.worn[q.goal.who] ??= []);
+      if (!list.includes(wear)) {
+        list.push(wear);
+        this.events.emit('wearableOn', { who: q.goal.who, item: wear });
+      }
+    }
     this.events.emit('visitDone', { giver: g, to: q.goal.who, quest: q });
     this.events.emit('changed', undefined);
     return { ok: true };

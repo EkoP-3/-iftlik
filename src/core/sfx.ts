@@ -56,4 +56,6 @@ export const sfx = {
   squirt: () => { blip(1400, 2200, 0.05, 'triangle', 0.04); blip(1300, 2000, 0.05, 'triangle', 0.035, 0.12); },
   /** Misafir konuşması (Nine'den farklı tınıda). */
   chirp: () => { const f = 760 + Math.random() * 260; blip(f, f * 1.15, 0.045, 'triangle', 0.04); },
+  /** Oyuncunun konuşması: daha alçak, yumuşak. */
+  chat: () => { const f = 380 + Math.random() * 120; blip(f, f * 1.05, 0.05, 'sine', 0.035); },
 };

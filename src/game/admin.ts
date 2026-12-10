@@ -6,6 +6,7 @@ import { now } from '../core/time';
 import { MASTERY_ITEMS, masteryGoals } from '../data/mastery';
 import { STORY_QUESTS } from '../data/quests';
 import type { SeasonId } from '../data/seasons';
+import { WEARABLE_IDS } from '../data/wearables';
 import type { Game, GiverId } from './game';
 import { festival, festTasks, week } from './meta';
 import { xpToNext } from './rules';
@@ -138,6 +139,28 @@ export function cycleFestival(g: Game): boolean | null {
   cal.fest = cal.fest === null ? true : cal.fest ? false : null;
   g.touch();
   return cal.fest;
+}
+
+/**
+ * Test: tanışılmış her görev verene (Nine dahil) henüz giymediği sıradaki örgü hediyeyi giydirir
+ * (atkı → bere → eldiven → patik). Hepsi giyildiyse hepsini çıkarır.
+ */
+export function wearNext(g: Game): void {
+  const s = g.state;
+  const who = ['nine', ...g.arrivedGuests()];
+  const all = who.every((w) => WEARABLE_IDS.every((x) => s.worn[w]?.includes(x)));
+  for (const w of who) {
+    if (all) {
+      s.worn[w] = [];
+      g.events.emit('wearableOn', { who: w, item: 'scarf' });
+      continue;
+    }
+    const next = WEARABLE_IDS.find((x) => !s.worn[w]?.includes(x));
+    if (!next) continue;
+    (s.worn[w] ??= []).push(next);
+    g.events.emit('wearableOn', { who: w, item: next });
+  }
+  g.touch();
 }
 
 /** Festival görevlerini bitirir ve 20 jeton verir. */
