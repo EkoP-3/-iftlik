@@ -6,7 +6,7 @@ import {
 import { CROP_BY_ID, CROPS, isRequestCrop } from '../data/crops';
 import { FACTORIES, FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from '../data/factories';
 import {
-  basketItems, basketKey, HEART_LEVEL, MILESTONES, ROOT_MAX, ROOTS_DEF, SHORE_PLOTS_PER_TIER, type BasketKey, type RootId,
+  basketItems, basketKey, HEART_LEVEL, MILESTONES, ROOT_MAX, rootTierLevel, ROOTS_DEF, SHORE_PLOT_TIERS, SHORE_PLOTS_PER_TIER, type BasketKey, type RootId,
 } from '../data/heart';
 import { GUEST_BY_ID, GUESTS } from '../data/guests';
 import {
@@ -289,7 +289,7 @@ export class Game {
     const tree = s.trees[treeIndex];
     if (!tree) return { ok: false, reason: 'empty' };
     const t = now();
-    const ph = treePhase(tree, t);
+    const ph = treePhase(s, tree, t);
     if (ph.kind !== 'standing') return { ok: false, reason: 'not_ready' };
     if (tree.choppedAt) tree.choppedAt = 0; // yeniden bitmiş ağaç
     tree.hits = ph.hits + 1;
@@ -445,13 +445,27 @@ export class Game {
     this.learn('heart');
   }
 
-  /** Şu an doldurulabilecek sepetler: uyanmadıysa yalnızca uyanış, sonra her kökün sıradaki basamağı. */
+  /** Kökün k. basamağı oyuncu seviyesiyle açıldı mı (ROOT_TIER_LEVELS)? */
+  rootTierOpen(tier: number): boolean {
+    return tier >= 1 && tier <= ROOT_MAX && this.state.level >= rootTierLevel(tier);
+  }
+
+  /** Kökün sıradaki basamağı (kök tamamlandıysa null) ve seviyesi yetiyor mu. */
+  nextTier(root: RootId): { tier: number; key: BasketKey; open: boolean; level: number } | null {
+    const tier = this.state.heart.roots[root] + 1;
+    if (tier > ROOT_MAX) return null;
+    return { tier, key: basketKey(root, tier), open: this.rootTierOpen(tier), level: rootTierLevel(tier) };
+  }
+
+  /**
+   * Şu an doldurulabilecek sepetler: uyanmadıysa yalnızca uyanış, sonra her kökün sıradaki basamağı
+   * (kök tamamlandıysa ya da basamağın seviyesi gelmediyse o kök yok).
+   */
   openBaskets(): { key: BasketKey; root: RootId | null; tier: number }[] {
-    const h = this.state.heart;
     if (!this.bridgeOpen()) return [{ key: 'awaken', root: null, tier: 0 }];
-    return (Object.keys(ROOTS_DEF) as RootId[]).map((root) => {
-      const tier = h.roots[root] + 1;
-      return { key: basketKey(root, tier), root, tier };
+    return (Object.keys(ROOTS_DEF) as RootId[]).flatMap((root) => {
+      const n = this.nextTier(root);
+      return n?.open ? [{ key: n.key, root, tier: n.tier }] : [];
     });
   }
 
@@ -462,7 +476,7 @@ export class Game {
     return this.state.basket[id] ?? 0;
   }
 
-  /** Sepetin her kalemi: istenen, bırakılan, elde olan. Tanımsız (yakında) sepet için null. */
+  /** Sepetin her kalemi: istenen, bırakılan, elde olan. Tanımsız sepet için null. */
   basketLines(key: BasketKey): { id: string; need: number; given: number; have: number }[] | null {
     const items = basketItems(key);
     if (!items) return null;
@@ -523,7 +537,7 @@ export class Game {
     const plots: number[] = [];
     if (root) {
       h.roots[root] = Math.min(ROOT_MAX, tier);
-      if (root === 'shore') {
+      if (root === 'shore' && tier <= SHORE_PLOT_TIERS) {
         const first = PLOT_UNLOCK_COSTS.length + (tier - 1) * SHORE_PLOTS_PER_TIER;
         for (let i = first; i < first + SHORE_PLOTS_PER_TIER && i < s.plots.length; i++) {
           s.plots[i].unlocked = true;

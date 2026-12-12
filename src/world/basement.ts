@@ -8,7 +8,8 @@ import type { Obstacle } from './environment';
 /**
  * Bodrum: mantar evin altında, köklerle örülü yuvarlak bir mahzen.
  * Ortada (arkada) Adanın Kalbi atar; dört kök (Toprak, Sürü, Atölye, Kıyı) duvarlara yayılır,
- * beslendikçe kökün boğumları yanar. Kamera tarafı (güney) açık "kesit" duvar.
+ * beslendikçe kökün boğumları yanar ve kalpten boğuma ışıklı bir damar uzar (kalple birlikte atar).
+ * Bütün basamakları biten kökün duvardaki taşı parlar. Kamera tarafı (güney) açık "kesit" duvar.
  */
 export const CELLAR_R = 5.6;
 export const BASEMENT_WALK_R = 4.5;
@@ -166,10 +167,20 @@ export function buildBasement(): Basement {
 
   // Dört kök: kalpten duvara, üstünde ROOT_MAX boğum (beslendikçe yanar)
   const knots: Record<RootId, THREE.Mesh[]> = { soil: [], herd: [], craft: [], shore: [] };
+  /** Boğumlar arası ışıklı damar parçaları (k. parça kalbe yakın uçtan k. boğuma). */
+  const veins: Record<RootId, THREE.Mesh[]> = { soil: [], herd: [], craft: [], shore: [] };
+  /** Kök tamamlanınca duvar taşının çevresindeki parıltı. */
+  const crowns = {} as Record<RootId, THREE.Mesh>;
   const knotOff = new THREE.MeshBasicMaterial({ color: 0x5a3b28 });
   const knotOn: Record<RootId, THREE.MeshBasicMaterial> = Object.fromEntries(
     ROOTS.map((id) => [id, new THREE.MeshBasicMaterial({ color: ROOT_COLOR[id] })]),
   ) as Record<RootId, THREE.MeshBasicMaterial>;
+  const glowMat = (id: RootId, opacity: number) => new THREE.MeshBasicMaterial({
+    color: ROOT_COLOR[id], transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const veinMat = Object.fromEntries(ROOTS.map((id) => [id, glowMat(id, 0.7)])) as Record<RootId, THREE.MeshBasicMaterial>;
+  const crownMat = Object.fromEntries(ROOTS.map((id) => [id, glowMat(id, 0.45)])) as Record<RootId, THREE.MeshBasicMaterial>;
+  const up = new THREE.Vector3(0, 1, 0);
   const rootParts: THREE.BufferGeometry[] = [];
   for (const id of ROOTS) {
     const a = ROOT_ANGLE[id];
@@ -181,16 +192,32 @@ export function buildBasement(): Basement {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
     const e = new THREE.Euler().setFromQuaternion(q);
     rootParts.push(part(G.capsuleLow, ROOT, [mid.x, mid.y, mid.z], [e.x, e.y, e.z], [0.17, len, 0.17]));
+    let prev = from.clone().add(new THREE.Vector3(0, 0.1, 0));
     for (let k = 0; k < ROOT_MAX; k++) {
-      const p = from.clone().lerp(to, 0.2 + (k / ROOT_MAX) * 0.75);
+      const p = from.clone().lerp(to, 0.2 + (k / ROOT_MAX) * 0.75).add(new THREE.Vector3(0, 0.12, 0));
       const m = new THREE.Mesh(G.sphereLow, knotOff);
-      m.position.copy(p).add(new THREE.Vector3(0, 0.12, 0));
+      m.position.copy(p);
       m.scale.setScalar(0.17);
       scene.add(m);
       knots[id].push(m);
+      // Damar: bir önceki boğumdan bu boğuma ince, ışıklı bir şerit (kökün sırtında)
+      const v = new THREE.Mesh(G.cylinderLow, veinMat[id]);
+      v.position.copy(prev).lerp(p, 0.5);
+      v.quaternion.setFromUnitVectors(up, p.clone().sub(prev).normalize());
+      v.scale.set(0.075, prev.distanceTo(p), 0.075);
+      v.visible = false;
+      scene.add(v);
+      veins[id].push(v);
+      prev = p;
     }
-    // Kökün duvar ucunda renkli bir taş (hangi kök olduğunu gösterir)
+    // Kökün duvar ucunda renkli bir taş (hangi kök olduğunu gösterir); kök tamamlanınca parlar
     rootParts.push(part(G.sphere, ROOT_COLOR[id], [to.x, to.y + 0.35, to.z], [0, 0, 0], 0.3));
+    const crown = new THREE.Mesh(G.sphereLow, crownMat[id]);
+    crown.position.set(to.x, to.y + 0.35, to.z);
+    crown.scale.setScalar(0.55);
+    crown.visible = false;
+    scene.add(crown);
+    crowns[id] = crown;
   }
   const rootsMesh = vcMesh(merge(rootParts), vc());
   scene.add(rootsMesh);
@@ -246,7 +273,11 @@ export function buildBasement(): Basement {
     obstacles,
     setRoots(levels, isAwake) {
       awake = isAwake;
-      for (const id of ROOTS) knots[id].forEach((m, k) => { m.material = k < levels[id] ? knotOn[id] : knotOff; });
+      for (const id of ROOTS) {
+        knots[id].forEach((m, k) => { m.material = k < levels[id] ? knotOn[id] : knotOff; });
+        veins[id].forEach((v, k) => { v.visible = k < levels[id]; });
+        crowns[id].visible = levels[id] >= ROOT_MAX;
+      }
       halo.visible = awake;
     },
     pulse(done = false) {
@@ -268,6 +299,12 @@ export function buildBasement(): Basement {
       (halo.material as THREE.MeshBasicMaterial).opacity = 0.18 + thump * 0.15 + flash * 0.5;
       halo.scale.setScalar(1 + flash * 1.5);
       if (ring.visible) ring.rotation.z = time * 0.6;
+      // Damarlar kalple birlikte atar; tamamlanan kökün taşı yavaşça nefes alır.
+      const vo = 0.5 + thump * 0.4 + flash * 0.3;
+      for (const id of ROOTS) {
+        veinMat[id].opacity = vo;
+        crowns[id].scale.setScalar(0.55 + Math.sin(time * 2 + ROOT_ANGLE[id] * 3) * 0.06 + thump * 0.08);
+      }
       for (const sp of sparks) {
         const a = sp.a + time * sp.sp;
         sp.m.position.set(HEART_POS.x + Math.cos(a) * sp.d, sp.y + Math.sin(time + sp.a) * 0.2, HEART_POS.z + Math.sin(a) * sp.d * 0.7);

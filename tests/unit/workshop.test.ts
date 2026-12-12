@@ -3,7 +3,7 @@ import { loadState } from '../../src/core/save';
 import { now, skipTime } from '../../src/core/time';
 import { COW_CYCLE_S } from '../../src/data/animals';
 import { FACTORY_BY_ID, RECIPE_BY_ID } from '../../src/data/factories';
-import { AWAKEN_ITEMS, HEART_LEVEL, ROOTS_DEF, TIER_SPEEDUP } from '../../src/data/heart';
+import { AWAKEN_ITEMS, HEART_LEVEL, ROOT_TIER_LEVELS, ROOTS_DEF, TIER_SPEEDUP } from '../../src/data/heart';
 import { STORY_QUESTS } from '../../src/data/quests';
 import { PLOT_UNLOCK_COSTS } from '../../src/data/upgrades';
 import { Game } from '../../src/game/game';
@@ -28,10 +28,14 @@ function stock(g: Game, items: Record<string, number>) {
   }
 }
 
+/** Kalbi uyandırır (seviye HEART_LEVEL'dan düşükse uyanış için geçici olarak yükseltilir). */
 function awaken(g: Game) {
+  const level = g.state.level;
+  g.state.level = Math.max(level, HEART_LEVEL);
   stock(g, AWAKEN_ITEMS);
   const r = g.offerAll('awaken');
   expect(r.ok && r.done).toBe(true);
+  g.state.level = level;
 }
 
 describe('Adanın Kalbi', () => {
@@ -82,6 +86,9 @@ describe('Adanın Kalbi', () => {
     expect(g.offerAll('soil:1').ok).toBe(true);
     expect(g.state.heart.roots.soil).toBe(1);
     expect(growthMultiplier(g.state)).toBeCloseTo(m0 * (1 - TIER_SPEEDUP));
+    // 2. basamak kendi seviyesinde açılır.
+    expect(g.openBaskets().find((b) => b.root === 'soil')).toBeUndefined();
+    g.state.level = ROOT_TIER_LEVELS[1];
     expect(g.openBaskets().find((b) => b.root === 'soil')!.key).toBe('soil:2');
 
     stock(g, ROOTS_DEF.herd.tiers[0].items);
@@ -198,7 +205,8 @@ describe('atölyeler', () => {
     const g = withMill();
     g.state.basket.wheat = 3;
     g.startCraft('mill', 'flour');
-    g.offer('soil:1', 'heart');
+    g.state.level = Math.max(g.state.level, HEART_LEVEL);
+    expect(g.offer('soil:1', 'heart').ok).toBe(true);
     const store = new Map<string, string>();
     const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } as unknown as Storage;
     storage.setItem('ciftlik.save', JSON.stringify(g.state));

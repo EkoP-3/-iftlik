@@ -8,7 +8,7 @@ import { activeTweenCount, ease, tween, updateTweens } from './core/tween';
 import { COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL, COWS, DAIRY_UNLOCK_LEVEL } from './data/animals';
 import { CROP_BY_ID } from './data/crops';
 import { FACTORIES, FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from './data/factories';
-import { HEART_LEVEL } from './data/heart';
+import { HEART_LEVEL, ROOT_MAX, ROOT_TIER_LEVELS, ROOTS_DEF } from './data/heart';
 import { GUEST_BY_ID } from './data/guests';
 import { BOARD_UNLOCK_LEVEL, DAILY_ORDER_GOAL } from './data/orders';
 import { CHAPTERS, chapterStartingAt, type ChapterDef } from './data/chapters';
@@ -1040,6 +1040,8 @@ async function boot(): Promise<void> {
     if (e.level === HEART_LEVEL) {
       trapdoor.root.visible = true;
       lines.push({ icon: ICONS.heart, text: 'Mantar evin altından bir ses geliyor…' });
+    } else if (game.bridgeOpen() && ROOT_TIER_LEVELS.includes(e.level)) {
+      lines.push({ icon: ICONS.root, text: `Kalbin kökleri <b>${ROOT_TIER_LEVELS.indexOf(e.level) + 1}. basamağa</b> uzanabilir` });
     }
     for (const d of FACTORIES) {
       if (d.level === e.level && !game.state.factories[d.id].built) {
@@ -1094,11 +1096,14 @@ async function boot(): Promise<void> {
       bridgeReveal = true;
       hud.toast(`${ICONS.heart} <b>Kalp uyandı!</b> Köprü onarıldı, Arka Vadi açıldı`, true);
     } else {
-      const root = e.root ? `${e.tier}. basamak tamam` : '';
-      hud.toast(`${ICONS.root} <b>İkram kabul edildi!</b> ${root}`, true);
+      const def = e.root ? ROOTS_DEF[e.root] : null;
+      const gives = def?.tiers[e.tier - 1]?.gives ?? '';
+      const head = def ? (e.tier >= ROOT_MAX ? `${def.name} kökü tamamen büyüdü!` : `${def.name} kökü ${e.tier}. basamak`) : 'İkram kabul edildi!';
+      hud.toast(`${ICONS.root} <b>${head}</b> ${gives}`, true);
       if (e.milestone) {
         const rw = e.milestone.reward;
-        setTimeout(() => hud.toast(`${ICONS.star} <b>${e.milestone!.text}</b>${rw?.gems ? ` +${rw.gems} ${ICONS.gem}` : ''}`, true), 900);
+        const got = `${rw?.gems ? ` +${rw.gems} ${ICONS.gem}` : ''}${rw?.coins ? ` +${rw.coins} ${ICONS.coin}` : ''}`;
+        setTimeout(() => hud.toast(`${ICONS.star} <b>${e.milestone!.text}</b>${got}`, true), 900);
       }
     }
     for (const i of e.plots) plots[i].unlockFx();
@@ -1907,7 +1912,7 @@ async function boot(): Promise<void> {
 
     const s = game.state;
     const plotPh = s.plots.map((pl) => plotPhase(s, pl, nowMs));
-    const treePh = s.trees.map((t) => treePhase(t, nowMs));
+    const treePh = s.trees.map((t) => treePhase(s, t, nowMs));
     const target = frozen ? null : findTarget();
     const coopPh = coopPhase(s.coop, nowMs, herdMultiplier(s, 'egg'));
     const milkK = herdMultiplier(s, 'milk');

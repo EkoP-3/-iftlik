@@ -23,13 +23,13 @@ describe('ağaç kesme', () => {
     expect(last).toEqual({ ok: true, hits: CHOP_HITS, felled: true, wood: WOOD_PER_TREE });
     expect(g.state.wood).toBe(WOOD_PER_TREE);
     expect(g.state.stats.chopped).toBe(1);
-    expect(treePhase(g.state.trees[0], now()).kind).toBe('stump');
+    expect(treePhase(g.state, g.state.trees[0], now()).kind).toBe('stump');
     expect(g.chopHit(0)).toEqual({ ok: false, reason: 'not_ready' });
 
     skipTime(TREE_RESPAWN_S - 1);
-    expect(treePhase(g.state.trees[0], now()).kind).toBe('stump');
+    expect(treePhase(g.state, g.state.trees[0], now()).kind).toBe('stump');
     skipTime(2);
-    expect(treePhase(g.state.trees[0], now()).kind).toBe('standing');
+    expect(treePhase(g.state, g.state.trees[0], now()).kind).toBe('standing');
     const again = chopDown(g, 0);
     expect(again).toMatchObject({ ok: true, felled: true });
     expect(g.state.wood).toBe(WOOD_PER_TREE * 2);

@@ -17,7 +17,7 @@ describe('bölümler', () => {
     expect(COOP_UNLOCK_LEVEL).toBe(5);
     expect(BOARD_UNLOCK_LEVEL).toBe(6);
     expect(DAIRY_UNLOCK_LEVEL).toBe(9);
-    expect(HEART_LEVEL).toBe(13);
+    expect(HEART_LEVEL).toBe(20);
     expect(FACTORY_BY_ID.mill.level).toBe(14);
     expect(Math.min(...GUESTS.map((g) => g.level))).toBe(17);
     expect(chapterOf(1).n).toBe(1);
