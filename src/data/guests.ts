@@ -1,11 +1,14 @@
 /**
- * Misafirler (5. bölüm): seviye 17'den itibaren her 2 seviyede mantar eve ya da çevresine yeni biri gelir.
+ * Misafirler (5. bölüm): seviye 26'dan itibaren her 2 seviyede mantar eve ya da çevresine yeni biri gelir.
  * Nane Nine günde 3 görev verir; geri kalan ricalar misafirlerden gelir (her biri günde 1).
  */
 import { GIVER_NAMES } from './names';
 import {
-  choiceTemplate, dative, fitBasket, itemLabel, prefer, riddleTemplate, visitTemplate, type Line, type QuestTemplate,
+  choiceTemplate, dative, fitBasket, itemLabel, prefer, riddleTemplate, visitTemplate, type Line, type QuestCtx, type QuestTemplate,
 } from './quests';
+
+/** Misafir ricası: ürün ve sepete göre ayarlanmış adet. */
+const ask = (item: string, want: number, c: QuestCtx) => ({ item, count: fitBasket(want, c, item) });
 
 /** 3B model ve portre için görünüş. */
 export interface CritterLook {
@@ -43,7 +46,7 @@ const crop = prefer;
 
 export const GUESTS: GuestDef[] = [
   {
-    id: 'diken', name: GIVER_NAMES.diken, level: 17, where: 'out', pos: [-2.9, -2.6],
+    id: 'diken', name: GIVER_NAMES.diken, level: 26, where: 'out', pos: [-2.9, -2.6],
     look: { body: 0xc99a6a, belly: 0xffe2c4, ear: 'round', snout: 'round', spines: 0x8a5a36, tail: 'none', acc: 'postcap', accColor: 0x5aa8ff, scale: 0.9, bg: '#e6f2ff' },
     hello: [
       { who: 'diken', mood: 'surprised', text: 'Merhaba! Ben Diken, adanın yeni postacısıyım. Nane Nine\'ye mektup getirdim, çay da içtik!' },
@@ -52,7 +55,7 @@ export const GUESTS: GuestDef[] = [
     templates: [
       {
         feasible: (c) => c.coop > 0,
-        pick: (n, c) => ({ item: 'egg', count: fitBasket(3 + n, c) }),
+        pick: (n, c) => ask('egg', 3 + n, c),
         make: (count) => ({
           title: `Diken'e ${count} yumurta ver`, goal: { type: 'deliver', count, crop: 'egg' },
           reward: { coins: 40 + count * 12, xp: 10 + count },
@@ -62,7 +65,7 @@ export const GUESTS: GuestDef[] = [
       },
       {
         feasible: () => true,
-        pick: (n, c) => ({ item: crop(c, ['wheat']), count: fitBasket(5 + n, c) }),
+        pick: (n, c) => ask(crop(c, ['wheat']), 5 + n, c),
         make: (count, item = 'wheat') => ({
           title: `Diken'e ${count} ${itemLabel(item)} ver`, goal: { type: 'deliver', count, crop: item },
           reward: { coins: 30 + count * 8, xp: 8 + count },
@@ -86,7 +89,7 @@ export const GUESTS: GuestDef[] = [
       }),
       {
         feasible: (c) => c.coop > 0,
-        pick: (n, c) => ({ item: 'egg', count: fitBasket(2 + n, c) }),
+        pick: (n, c) => ask('egg', 2 + n, c),
         make: (count) => ({
           title: `Acele! Diken'e ${count} yumurta ver`, goal: { type: 'deliver', count, crop: 'egg' },
           reward: { coins: 30 + count * 10, xp: 8 + count },
@@ -98,7 +101,7 @@ export const GUESTS: GuestDef[] = [
     ],
   },
   {
-    id: 'pamuk', name: GIVER_NAMES.pamuk, level: 19, where: 'house', pos: [-1.35, 1.55], y: 0.36,
+    id: 'pamuk', name: GIVER_NAMES.pamuk, level: 28, where: 'house', pos: [-1.35, 1.55], y: 0.36,
     look: { body: 0xf6f0ea, belly: 0xffffff, ear: 'long', snout: 'round', tail: 'puff', acc: 'apron', accColor: 0xff9ec7, scale: 0.85, bg: '#ffe9f1' },
     hello: [
       { who: 'pamuk', mood: 'love', text: 'Aaa, Nane\'nin torunu sen misin? Ben Pamuk, Nane\'nin en eski örgü arkadaşıyım!' },
@@ -107,7 +110,7 @@ export const GUESTS: GuestDef[] = [
     templates: [
       {
         feasible: () => true,
-        pick: (n, c) => ({ item: crop(c, ['strawberry', 'carrot']), count: fitBasket(4 + n, c) }),
+        pick: (n, c) => ask(crop(c, ['strawberry', 'carrot']), 4 + n, c),
         make: (count, item = 'carrot') => ({
           title: `Pamuk Teyze'ye ${count} ${itemLabel(item)} ver`, goal: { type: 'deliver', count, crop: item },
           reward: { coins: 50 + count * 10, xp: 10 + count, gems: 1 },
@@ -117,7 +120,7 @@ export const GUESTS: GuestDef[] = [
       },
       {
         feasible: (c) => c.cows > 0,
-        pick: (n, c) => ({ item: 'milk', count: fitBasket(2 + n, c) }),
+        pick: (n, c) => ask('milk', 2 + n, c),
         make: (count) => ({
           title: `Pamuk Teyze'ye ${count} süt ver`, goal: { type: 'deliver', count, crop: 'milk' },
           reward: { coins: 60 + count * 14, xp: 12 + count },
@@ -147,7 +150,7 @@ export const GUESTS: GuestDef[] = [
     ],
   },
   {
-    id: 'virak', name: GIVER_NAMES.virak, level: 21, where: 'out', pos: [10.2, 10.0],
+    id: 'virak', name: GIVER_NAMES.virak, level: 30, where: 'out', pos: [10.2, 10.0],
     look: { body: 0x7bd96a, belly: 0xe8ffd0, ear: 'none', snout: 'wide', tail: 'none', acc: 'tophat', accColor: 0x6b4fa0, scale: 0.9, bg: '#eaffdf' },
     hello: [
       { who: 'virak', mood: 'happy', text: 'Vırak! Ben gezgin tüccar Vırak. Bütün adaları dolaştım, en güzel pazar burada!' },
@@ -166,7 +169,7 @@ export const GUESTS: GuestDef[] = [
       },
       {
         feasible: (c) => c.crops.includes('corn'),
-        pick: (n, c) => ({ item: 'corn', count: fitBasket(4 + n, c) }),
+        pick: (n, c) => ask('corn', 4 + n, c),
         make: (count, item = 'corn') => ({
           title: `Vırak'a ${count} ${itemLabel(item)} ver`, goal: { type: 'deliver', count, crop: item },
           reward: { coins: 60 + count * 14, xp: 12 + count },
@@ -198,7 +201,7 @@ export const GUESTS: GuestDef[] = [
     ],
   },
   {
-    id: 'findik', name: GIVER_NAMES.findik, level: 23, where: 'out', pos: [-11.0, 1.6],
+    id: 'findik', name: GIVER_NAMES.findik, level: 32, where: 'out', pos: [-11.0, 1.6],
     look: { body: 0xa8703f, belly: 0xe8c49a, ear: 'round', snout: 'round', tail: 'puff', acc: 'scarf', accColor: 0xff6b6b, scale: 1.15, bg: '#fff0de' },
     hello: [
       { who: 'findik', mood: 'happy', text: 'Selam küçük çiftçi! Ben Fındık. Korudaki ağaçların bekçisiyim.' },
@@ -242,7 +245,7 @@ export const GUESTS: GuestDef[] = [
     ],
   },
   {
-    id: 'bilge', name: GIVER_NAMES.bilge, level: 25, where: 'house', pos: [-3.3, -1.6], y: 0.55,
+    id: 'bilge', name: GIVER_NAMES.bilge, level: 34, where: 'house', pos: [-3.3, -1.6], y: 0.55,
     look: { body: 0x9a7a5a, belly: 0xf3e2c4, ear: 'tuft', snout: 'beak', tail: 'none', acc: 'glasses', accColor: 0xd9a066, scale: 0.85, bg: '#f5ecff' },
     hello: [
       { who: 'bilge', mood: 'neutral', text: 'Huu huu. Ben Bilge. Deden ile yıllarca yıldızları izledik. Şimdi bu koltuk benim.' },
@@ -276,7 +279,7 @@ export const GUESTS: GuestDef[] = [
     ],
   },
   {
-    id: 'mirnav', name: GIVER_NAMES.mirnav, level: 27, where: 'out', pos: [1.2, -14.6],
+    id: 'mirnav', name: GIVER_NAMES.mirnav, level: 36, where: 'out', pos: [1.2, -14.6],
     look: { body: 0xffb35c, belly: 0xfff1dc, ear: 'pointy', snout: 'round', tail: 'long', acc: 'bow', accColor: 0xff6b8a, scale: 0.8, bg: '#fff4e0' },
     hello: [
       { who: 'mirnav', mood: 'love', text: 'Mırrr... Merhaba! Mandıradan süt kokusu geldi, ben de geldim. Adım Mırnav!' },
@@ -285,7 +288,7 @@ export const GUESTS: GuestDef[] = [
     templates: [
       {
         feasible: (c) => c.cows > 0 || c.coop > 0,
-        pick: (n, c) => ({ item: c.cows > 0 ? 'milk' : 'egg', count: fitBasket(2 + n, c) }),
+        pick: (n, c) => ask(c.cows > 0 ? 'milk' : 'egg', 2 + n, c),
         make: (count, item = 'milk') => ({
           title: `Mırnav'a ${count} ${itemLabel(item)} ver`, goal: { type: 'deliver', count, crop: item },
           reward: { coins: 50 + count * 14, xp: 12 + count, gems: 1 },

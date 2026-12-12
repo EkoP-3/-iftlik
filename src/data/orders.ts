@@ -7,11 +7,11 @@
  * - Beğenilmeyen sipariş değiştirilebilir (kısa bir bekleme sonra yenisi gelir).
  * - Günde DAILY_ORDER_GOAL sipariş tamamlanınca sandık ödülü verilir.
  */
-import { itemValue, ORDER_MULT, orderReward, URGENT_MULT, WOOD_VALUE } from './rewards';
+import { itemValue, ORDER_MULT, orderReward, taskXp, URGENT_MULT, WOOD_VALUE, XP_WEIGHT } from './rewards';
 import type { CritterLook } from './guests';
 import type { Reward } from './quests';
 
-export const BOARD_UNLOCK_LEVEL = 6;
+export const BOARD_UNLOCK_LEVEL = 3;
 
 export const ORDER_KINDS = ['quick', 'big', 'mix'] as const;
 export type OrderKind = (typeof ORDER_KINDS)[number];
@@ -37,7 +37,7 @@ export function refillSeconds(doneToday: number): number {
 
 /** Günlük sandık: seviyeyle büyür. */
 export function chestReward(level: number): Reward {
-  return { coins: 40 + level * 15, gems: 2, xp: 10 + level * 2 };
+  return { coins: 40 + level * 15, gems: 2, xp: taskXp(level, XP_WEIGHT.dailyChest) };
 }
 
 export interface Customer {
@@ -108,11 +108,13 @@ export function genOrder(kind: OrderKind, ctx: OrderCtx, done: number, r: () => 
 
   if (kind === 'quick') {
     if (r() < 0.2) add('wood', 3 + step);
-    else add(pick(pool), Math.min(Math.ceil(cap * 0.5), 2 + Math.floor(r() * 2) + Math.floor(step / 2)));
+    else add(pick(pool), Math.min(Math.ceil(cap * 0.35), 2 + Math.floor(r() * 2) + Math.floor(step / 2)));
     urgent = r() < 0.35;
   } else if (kind === 'big') {
-    const total = Math.min(cap, Math.round(cap * (0.55 + 0.08 * step)));
+    // Büyük sipariş sepetin en fazla %70'i; pahalı üründe değer sınırı da var (seviyeyle büyür).
     const a = pick(pool);
+    const byValue = Math.max(4, Math.round((40 + 16 * ctx.level) / itemValue(a)));
+    const total = Math.max(2, Math.min(Math.round(cap * 0.7), Math.round(cap * (0.4 + 0.05 * step)), byValue));
     const others = pool.filter((x) => x !== a);
     if (others.length && r() < 0.5) {
       const na = Math.ceil(total * 0.6);
@@ -135,7 +137,7 @@ export function genOrder(kind: OrderKind, ctx: OrderCtx, done: number, r: () => 
       add(gid, 1 + (r() < 0.3 ? 1 : 0));
       if (ids.length > 2) ids.pop();
     }
-    let room = cap - basketNeed(items);
+    let room = Math.max(ids.length, Math.round(cap * 0.6)) - basketNeed(items);
     for (const id of ids) {
       const n = 2 + Math.floor(r() * 2) + Math.floor(step / 3);
       if (id === 'wood') add(id, n + 2);
@@ -147,7 +149,7 @@ export function genOrder(kind: OrderKind, ctx: OrderCtx, done: number, r: () => 
     }
   }
 
-  const rw = orderReward(items, kind, urgent);
+  const rw = orderReward(items, kind, urgent, ctx.level);
   const gems = kind === 'big' ? (step >= 2 || r() < 0.25 ? 1 : 0) : kind === 'mix' && r() < 0.2 ? 1 : 0;
   const notes = ORDER_NOTES[urgent ? 'urgent' : kind];
   return {

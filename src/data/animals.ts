@@ -19,21 +19,21 @@ export interface CoopLevelDef {
 }
 
 /** Kümesin açıldığı oyuncu seviyesi. */
-export const COOP_UNLOCK_LEVEL = 5;
+export const COOP_UNLOCK_LEVEL = 8;
 
 /** Dizin = kümes seviyesi - 1. İlk satır kurulum bedelidir. */
 export const COOP_LEVELS: CoopLevelDef[] = [
-  { minLevel: 5, coins: 60, wood: 8, gems: 0, chickens: 2, eggs: 2, cycleSeconds: 90 },
-  { minLevel: 7, coins: 160, wood: 12, gems: 0, chickens: 3, eggs: 3, cycleSeconds: 75 },
-  { minLevel: 9, coins: 340, wood: 18, gems: 0, chickens: 4, eggs: 4, cycleSeconds: 60 },
-  { minLevel: 11, coins: 650, wood: 26, gems: 2, chickens: 5, eggs: 6, cycleSeconds: 45 },
-  { minLevel: 13, coins: 1200, wood: 40, gems: 5, chickens: 6, eggs: 8, cycleSeconds: 30 },
+  { minLevel: 8, coins: 60, wood: 8, gems: 0, chickens: 2, eggs: 2, cycleSeconds: 90 },
+  { minLevel: 12, coins: 160, wood: 12, gems: 0, chickens: 3, eggs: 3, cycleSeconds: 75 },
+  { minLevel: 15, coins: 340, wood: 18, gems: 0, chickens: 4, eggs: 4, cycleSeconds: 60 },
+  { minLevel: 18, coins: 650, wood: 26, gems: 2, chickens: 5, eggs: 6, cycleSeconds: 45 },
+  { minLevel: 22, coins: 1200, wood: 40, gems: 5, chickens: 6, eggs: 8, cycleSeconds: 30 },
 ];
 
 export const COOP_MAX_LEVEL = COOP_LEVELS.length;
 
 /** Mandıra: ahır, oyuncu bu seviyeye gelince açılır; içeri girilip inek alınır. */
-export const DAIRY_UNLOCK_LEVEL = 9;
+export const DAIRY_UNLOCK_LEVEL = 14;
 /** Her inek bu sürede bir kez sağılmaya hazır olur. */
 export const COW_CYCLE_S = 120;
 /** Bir sağımda çıkan süt. */
@@ -52,12 +52,12 @@ export interface CowDef {
 
 /** Mandıradaki 6 bölme; inekler sırayla alınır, her biri daha pahalı. */
 export const COWS: CowDef[] = [
-  { name: 'Papatya', price: 120, minLevel: 9, body: 0xffffff, spots: 0x3a2a20 },
-  { name: 'Benekli', price: 180, minLevel: 9, body: 0xffffff, spots: 0x8a5a36 },
-  { name: 'Karamel', price: 260, minLevel: 10, body: 0xe8b07a, spots: 0xffffff },
-  { name: 'Sütlaç', price: 360, minLevel: 11, body: 0xfff4e6, spots: 0xb98a5e },
-  { name: 'Pamukçuk', price: 480, minLevel: 12, body: 0xffffff, spots: 0x5a4a6a },
-  { name: 'Kakao', price: 640, minLevel: 13, body: 0xb07a4a, spots: 0xffe8d0 },
+  { name: 'Papatya', price: 120, minLevel: 14, body: 0xffffff, spots: 0x3a2a20 },
+  { name: 'Benekli', price: 180, minLevel: 15, body: 0xffffff, spots: 0x8a5a36 },
+  { name: 'Karamel', price: 260, minLevel: 17, body: 0xe8b07a, spots: 0xffffff },
+  { name: 'Sütlaç', price: 360, minLevel: 19, body: 0xfff4e6, spots: 0xb98a5e },
+  { name: 'Pamukçuk', price: 480, minLevel: 21, body: 0xffffff, spots: 0x5a4a6a },
+  { name: 'Kakao', price: 640, minLevel: 23, body: 0xb07a4a, spots: 0xffe8d0 },
 ];
 
 /** Hayvan ürünleri (sepete girer, pazarda satılır). */

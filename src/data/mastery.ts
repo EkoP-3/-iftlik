@@ -79,4 +79,6 @@ export const BADGES: BadgeDef[] = [
   b('v2', 'Dört Mevsim', '4 festivale katıl', 'festivals', 4, 6, 'gift'),
   b('v3', 'Seviye 10', 'Seviye 10\'a ulaş', 'level', 10, 2, 'star'),
   b('v4', 'Seviye 20', 'Seviye 20\'ye ulaş', 'level', 20, 5, 'star'),
+  b('v5', 'Seviye 30', 'Seviye 30\'a ulaş', 'level', 30, 8, 'star'),
+  b('v6', 'Seviye 40', 'Seviye 40\'a ulaş', 'level', 40, 12, 'star'),
 ];

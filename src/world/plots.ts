@@ -124,7 +124,13 @@ export class PlotView {
   }
 
   /** Hasat anı: bitkiler küçülüp kaybolur. */
-  harvestFx(): void {
+  /** Hasat görseli. keep: sepet dolduğu için ürünün bir kısmı tarlada kaldı (bitki yerinde kalır). */
+  harvestFx(keep = false): void {
+    if (keep) {
+      squash(this.crop, 1, 0.18, 0.3);
+      squash(this.soil, 1, 0.1, 0.35);
+      return;
+    }
     this.animating = true;
     this.crop.visible = true;
     tweenOn(this.crop, 0.25, (v) => this.crop.scale.set(1 + v * 0.2, 1 - v, 1 + v * 0.2), {

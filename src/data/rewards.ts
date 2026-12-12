@@ -4,7 +4,9 @@
  *
  *  - Sipariş:        altın = değer × (1,4 hızlı / 1,6 büyük / 1,8 karışık; acil ×1,4) + 5
  *  - Nine / misafir: altın = değer × 1,8 + 10 + seviye   (günde sınırlı; Nine ayrıca +1 kalp verir)
- *  - XP:             görevde en az 4, değerin ~%22'si; siparişte değerin ~%18'i
+ *  - XP:             yalnızca işlerden gelir: taskXp(seviye, ağırlık) = (seviye + 5) × ağırlık.
+ *                    Rica 1, özel rica 1,4; sipariş hızlı 0,6 / büyük 1 / karışık 1 (acil +0,3).
+ *                    Hasat, yumurta, süt ve atölye XP vermez.
  *  - Emek görevleri (ekim, kesim, sipariş, iyilik) değere çevrilir; "pazarda N kazan" N'nin %40'ı kadar altın verir.
  *  - Elmas: bilmece, iyilik, zincirin son adımı, süreli bonus; değeri 120'yi aşan rica.
  */
@@ -29,6 +31,21 @@ export const URGENT_MULT = 1.4;
 /** Bu değerin üstündeki ricalar 1 elmas da verir. */
 export const GEM_VALUE = 120;
 
+/**
+ * Bir işin XP'si. Seviye atlamak (seviye + 5)² / 2 XP istediği için
+ * ağırlığı 1 olan bir iş, seviyenin yaklaşık 2 / (seviye + 5)'i kadar ilerletir.
+ */
+export const taskXp = (level: number, weight = 1): number => Math.max(1, Math.round((Math.max(1, level) + 5) * weight));
+
+/** XP ağırlıkları. */
+export const XP_WEIGHT = {
+  rica: 1,
+  special: 1.4,
+  order: { quick: 0.6, big: 1, mix: 1 },
+  urgent: 0.3,
+  dailyChest: 1.5,
+} as const;
+
 /** Hedefin değer karşılığı (ödül ölçüsü). earn için null: ayrı kural. */
 export function goalValue(goal: Goal, level: number): number | null {
   switch (goal.type) {
@@ -50,13 +67,13 @@ export function goalValue(goal: Goal, level: number): number | null {
  */
 export function questReward(goal: Goal, level: number, special = false): Reward {
   if (goal.type === 'earn') {
-    return { coins: Math.round(goal.count * 0.4), xp: Math.max(4, Math.round(goal.count * 0.06)), ...(special ? { gems: 1 } : {}) };
+    return { coins: Math.round(goal.count * 0.4), xp: taskXp(level, special ? XP_WEIGHT.special : XP_WEIGHT.rica), ...(special ? { gems: 1 } : {}) };
   }
   const value = goalValue(goal, level)!;
   const gems = special || value > GEM_VALUE ? 1 : 0;
   return {
     coins: Math.round(value * QUEST_MULT + 10 + level),
-    xp: Math.max(4, Math.round(value * 0.22)),
+    xp: taskXp(level, special ? XP_WEIGHT.special : XP_WEIGHT.rica),
     ...(gems ? { gems } : {}),
   };
 }
@@ -65,8 +82,8 @@ export function questReward(goal: Goal, level: number, special = false): Reward 
 export const bonusReward = (r: Reward): Reward => ({ coins: Math.max(10, Math.round((r.coins ?? 0) * 0.4)), gems: 1 });
 
 /** Sipariş panosu ödülü. */
-export function orderReward(items: Record<string, number>, kind: keyof typeof ORDER_MULT, urgent: boolean): { coins: number; xp: number } {
+export function orderReward(items: Record<string, number>, kind: keyof typeof ORDER_MULT, urgent: boolean, level: number): { coins: number; xp: number } {
   const value = valueOf(items);
   const mult = ORDER_MULT[kind] * (urgent ? URGENT_MULT : 1);
-  return { coins: Math.round(value * mult) + 5, xp: Math.max(2, Math.round(value * 0.18)) };
+  return { coins: Math.round(value * mult) + 5, xp: taskXp(level, XP_WEIGHT.order[kind] + (urgent ? XP_WEIGHT.urgent : 0)) };
 }

@@ -5,6 +5,7 @@
  * - Hasat Şenliği: her pazartesi 8 görevlik haftalık liste, puan çubuğu ve 3 sandık.
  */
 import type { CritterLook } from './guests';
+import { taskXp } from './rewards';
 
 export interface LoginReward { coins?: number; gems?: number; wood?: number; album?: boolean }
 
@@ -12,8 +13,15 @@ export const LOGIN_REWARDS: LoginReward[] = [
   { coins: 60 }, { wood: 12 }, { gems: 1 }, { coins: 150 }, { album: true }, { gems: 2 }, { gems: 5, coins: 300 },
 ];
 
-/** Tüccar seviye 3'te gelmeye başlar. */
-export const TRADER_LEVEL = 3;
+/** Giriş takvimi seviye 2'de başlar (ilk dersler bölünmesin). */
+export const LOGIN_LEVEL = 2;
+/** Festivale katılmak için seviye (mevsim ekinleri 6. seviyede açılır). */
+export const FEST_LEVEL = 7;
+/** Haftalık Hasat Şenliği'nin açıldığı seviye. */
+export const WEEK_LEVEL = 10;
+
+/** Tüccar seviye 5'te gelmeye başlar. */
+export const TRADER_LEVEL = 5;
 /** Ziyaret süresi (saat). */
 export const TRADER_HOURS = 2;
 export const TRADER_NAME = 'Gezgin Çıngıl';
@@ -50,9 +58,9 @@ export const WEEK_CHESTS = [30, 50, 80];
 export interface WeekChestReward { coins?: number; gems?: number; xp?: number; album?: boolean }
 
 export function weekChestReward(i: number, level: number): WeekChestReward {
-  if (i === 0) return { coins: 100 + level * 20, xp: 20 + level * 2 };
+  if (i === 0) return { coins: 100 + level * 20, xp: taskXp(level, 2) };
   if (i === 1) return { coins: 150 + level * 25, gems: 3 };
-  return { gems: 5, album: true, xp: 40 + level * 3 };
+  return { gems: 5, album: true, xp: taskXp(level, 4) };
 }
 
 /** Haftanın anahtarı: o haftanın pazartesisinin yerel tarihi. */

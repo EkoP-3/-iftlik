@@ -6,7 +6,8 @@ import { now } from '../core/time';
 import { ALBUM_SETS, DROP_CHANCE, SET_BY_ID, type AlbumSet, type DropSource } from '../data/collections';
 import { CROP_BY_ID } from '../data/crops';
 import {
-  FEST_COINS, FEST_GEMS, FEST_HARVEST_TOKENS, FEST_PRICES, LOGIN_REWARDS, TRADER_HOURS, TRADER_LEVEL, traderHours,
+  FEST_COINS, FEST_GEMS, FEST_HARVEST_TOKENS, FEST_LEVEL, FEST_PRICES, LOGIN_LEVEL, LOGIN_REWARDS, TRADER_HOURS, TRADER_LEVEL, traderHours,
+  WEEK_LEVEL,
   WEEK_CHESTS, WEEK_TASK_POINTS, WEEK_TASKS, weekChestReward, weekKey,
   type FestTask, type LoginReward, type TraderOffer, type WeekChestReward, type WeekTask,
 } from '../data/daily';
@@ -123,8 +124,7 @@ export const badgeProgress = (s: GameState, b: BadgeDef): number => Math.min(b.g
 
 // --- Giriş takvimi ---
 
-/** Giriş takvimi seviye 2'de başlar (ilk dersler bölünmesin). */
-export const LOGIN_LEVEL = 2;
+export { FEST_LEVEL, LOGIN_LEVEL, WEEK_LEVEL };
 
 export const loginReady = (g: Game): boolean => g.state.level >= LOGIN_LEVEL && g.state.login.day !== dayKey(now());
 
@@ -273,7 +273,7 @@ export function claimWeekChest(g: Game, i: number): { ok: boolean; reward: WeekC
   const s = g.state;
   const w = week(g);
   const reward = weekChestReward(i, s.level);
-  if (i < 0 || i >= WEEK_CHESTS.length || w.claimed.includes(i) || weekPoints(g) < WEEK_CHESTS[i]) return { ok: false, reward, item: null };
+  if (s.level < WEEK_LEVEL || i < 0 || i >= WEEK_CHESTS.length || w.claimed.includes(i) || weekPoints(g) < WEEK_CHESTS[i]) return { ok: false, reward, item: null };
   w.claimed.push(i);
   if (w.claimed.length === WEEK_CHESTS.length) w.full += 1;
   s.coins += reward.coins ?? 0;
@@ -287,8 +287,6 @@ export function claimWeekChest(g: Game, i: number): { ok: boolean; reward: WeekC
 
 // --- Festival ---
 
-/** Festivale katılmak için seviye (mevsim ekini ekebilmek gerekir). */
-export const FEST_LEVEL = 3;
 
 /** Kurulu festivalin durumu (yoksa null). Yeni festivalde görev sayaçları sıfırdan başlar. */
 export function festival(g: Game, t = now()): FestState | null {

@@ -8,13 +8,20 @@ import { CRAFT_SLOT_TIER, TIER_SPEEDUP } from '../data/heart';
 import { UPGRADE_BY_ID, type UpgradeId } from '../data/upgrades';
 import type { CoopState, CowState, FactoryState, GameState, PlotState, TreeState } from './state';
 
-/** Bir sonraki seviyeye gereken XP. */
+/**
+ * Bir sonraki seviyeye gereken XP: (seviye + 5)² / 2.
+ * Bir iş (rica, sipariş) seviye + 5 XP verdiği için her seviye yaklaşık (seviye + 5) / 2 iş ister:
+ * 1. seviyede 3 iş, 10. seviyede 7-8 iş, 30. seviyede 17-18 iş. Üretim (hasat, yumurta, süt, atölye) XP vermez.
+ */
 export function xpToNext(level: number): number {
-  return 10 + (level - 1) * 15;
+  return Math.round(((level + 5) * (level + 5)) / 2);
 }
 
+/** Sepet kapasitesi: 10 + her Büyük Sepet kademesinde 6. */
+export const BASKET_BASE = 10;
+export const BASKET_PER_TIER = 6;
 export function basketCapacity(s: GameState): number {
-  return 10 + s.upgrades.basket * 6;
+  return BASKET_BASE + s.upgrades.basket * BASKET_PER_TIER;
 }
 
 export function basketCount(s: GameState): number {
@@ -39,9 +46,12 @@ export function hasSetBonus(s: GameState, bonus: SetBonus): boolean {
 }
 const setK = (s: GameState, bonus: SetBonus) => (hasSetBonus(s, bonus) ? 1 - SET_BONUS_FACTOR : 1);
 
+/** Sihirli Gübre'nin her kademesinin kısalttığı büyüme süresi. */
+export const GROWTH_PER_TIER = 0.08;
+
 export function growthMultiplier(s: GameState, cropId?: string): number {
   const mastery = cropId && masteryStars(s, cropId) >= 3 ? 0.85 : 1;
-  return (1 - 0.1 * s.upgrades.growth) * (1 - TIER_SPEEDUP * (s.heart?.roots.soil ?? 0)) * setK(s, 'growth') * mastery;
+  return (1 - GROWTH_PER_TIER * s.upgrades.growth) * (1 - TIER_SPEEDUP * (s.heart?.roots.soil ?? 0)) * setK(s, 'growth') * mastery;
 }
 
 /** Kümes ve ineklerin süre çarpanı (Adanın Kalbi Sürü kökü, albüm, yumurta / süt ustalığı). */
@@ -110,9 +120,15 @@ export function harvestYield(s: GameState, cropId: string): number {
   return CROP_BY_ID[cropId].yield + s.upgrades.yield + (masteryStars(s, cropId) >= 2 ? 1 : 0);
 }
 
+/** Güçlendirmenin sıradaki kademesinin fiyatı (son kademedeyse son fiyat). */
 export function upgradeCost(id: UpgradeId, currentLevel: number): number {
-  const d = UPGRADE_BY_ID[id];
-  return Math.round(d.baseCost * Math.pow(d.costMult, currentLevel));
+  const t = UPGRADE_BY_ID[id].tiers;
+  return t[Math.min(currentLevel, t.length - 1)].cost;
+}
+
+/** Güçlendirmenin sıradaki kademesi için gereken oyuncu seviyesi (son kademedeyse null). */
+export function upgradeLevelNeed(id: UpgradeId, currentLevel: number): number | null {
+  return UPGRADE_BY_ID[id].tiers[currentLevel]?.level ?? null;
 }
 
 export type PlotPhase =

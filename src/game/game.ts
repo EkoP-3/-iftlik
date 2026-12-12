@@ -17,10 +17,10 @@ import {
   addReward, genQuest, GUEST_DAILY, isDeliver, NINE_DAILY, NINE_TEMPLATES, nextInChain, questAt, STORY_QUESTS,
   type Goal, type QuestCtx, type QuestDef, type QuestGen, type Reward,
 } from '../data/quests';
-import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES, type UpgradeId } from '../data/upgrades';
+import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_LEVELS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES, type UpgradeId } from '../data/upgrades';
 import {
   basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, craftMultiplier, cropAvailable, dayKey, factorySlots, factoryStatus,
-  harvestYield, herdMultiplier, plotPhase, sellPrice, treePhase, upgradeCost, woodPerTree, xpToNext,
+  harvestYield, herdMultiplier, plotPhase, sellPrice, treePhase, upgradeCost, upgradeLevelNeed, woodPerTree, xpToNext,
 } from './rules';
 import { checkProgress, festHarvest, tryDrop } from './meta';
 import { wearableOf, type Wearable } from '../data/wearables';
@@ -29,7 +29,8 @@ import { createNewState, newQuestState, PLACES, type BoardState, type GameState,
 export const SPEED_UP_GEMS = 1;
 
 export type FailReason =
-  | 'no_coins' | 'no_gems' | 'no_wood' | 'basket_full' | 'locked' | 'not_ready' | 'busy' | 'max_level' | 'empty' | 'not_enough';
+  | 'no_coins' | 'no_gems' | 'no_wood' | 'basket_full' | 'locked' | 'not_ready' | 'busy' | 'max_level' | 'empty' | 'not_enough'
+  | 'need_level';
 
 export type Result<T = object> = ({ ok: true } & T) | { ok: false; reason: FailReason };
 
@@ -46,7 +47,7 @@ export type GiverStatus = 'new' | 'active' | 'ready' | 'locked' | 'resting';
 export interface GameEvents extends Record<string, unknown> {
   changed: void;
   planted: { plot: number; cropId: string };
-  harvested: { plot: number; cropId: string; amount: number };
+  harvested: { plot: number; cropId: string; amount: number; left: number };
   sold: { amount: number; coins: number; items: Record<string, number> };
   upgraded: { id: UpgradeId; level: number };
   plotUnlocked: { plot: number };
@@ -169,26 +170,39 @@ export class Game {
     return { ok: true };
   }
 
-  harvest(plotIndex: number): Result<{ cropId: string; amount: number }> {
+  /**
+   * Hasat: sepete sığdığı kadarını alır. Sepet dolarsa kalan ürün tarlada olgun bekler
+   * (left > 0), satıp geri gelince toplanır.
+   */
+  harvest(plotIndex: number): Result<{ cropId: string; amount: number; left: number }> {
     const s = this.state;
     const plot = s.plots[plotIndex];
     if (!plot) return { ok: false, reason: 'empty' };
     const phase = plotPhase(s, plot, now());
     if (phase.kind !== 'ripe') return { ok: false, reason: 'not_ready' };
-    const amount = harvestYield(s, phase.cropId);
-    if (basketCount(s) + amount > basketCapacity(s)) return { ok: false, reason: 'basket_full' };
+    const total = Math.max(1, harvestYield(s, phase.cropId) - (plot.taken ?? 0));
+    const free = basketCapacity(s) - basketCount(s);
+    if (free <= 0) return { ok: false, reason: 'basket_full' };
+    const amount = Math.min(total, free);
+    const left = total - amount;
     s.basket[phase.cropId] = (s.basket[phase.cropId] ?? 0) + amount;
-    plot.cropId = null;
-    plot.plantedAt = 0;
+    if (left > 0) {
+      plot.taken = (plot.taken ?? 0) + amount;
+    } else {
+      plot.cropId = null;
+      plot.plantedAt = 0;
+      delete plot.taken;
+    }
     s.stats.harvested += amount;
     this.count('harvest', amount);
     this.count(`got:${phase.cropId}`, amount);
-    this.events.emit('harvested', { plot: plotIndex, cropId: phase.cropId, amount });
-    festHarvest(this, phase.cropId);
-    tryDrop(this, 'harvest');
-    this.addXp(CROP_BY_ID[phase.cropId].xp);
+    this.events.emit('harvested', { plot: plotIndex, cropId: phase.cropId, amount, left });
+    if (left === 0) {
+      festHarvest(this, phase.cropId);
+      tryDrop(this, 'harvest');
+    }
     this.changed();
-    return { ok: true, cropId: phase.cropId, amount };
+    return { ok: true, cropId: phase.cropId, amount, left };
   }
 
   /** Büyümekte olan ürünü elmasla anında olgunlaştırır. */
@@ -249,6 +263,7 @@ export class Game {
     const s = this.state;
     const lvl = s.upgrades[id];
     if (lvl >= UPGRADE_BY_ID[id].maxLevel) return { ok: false, reason: 'max_level' };
+    if (s.level < (upgradeLevelNeed(id, lvl) ?? 0)) return { ok: false, reason: 'need_level' };
     const cost = upgradeCost(id, lvl);
     if (s.coins < cost) return { ok: false, reason: 'no_coins' };
     s.coins -= cost;
@@ -270,6 +285,7 @@ export class Game {
     const plot = s.plots[plotIndex];
     if (!plot || plot.unlocked) return { ok: false, reason: 'empty' };
     if (plotIndex !== this.nextLockedPlot()) return { ok: false, reason: 'locked' };
+    if (s.level < (PLOT_UNLOCK_LEVELS[plotIndex] ?? 1)) return { ok: false, reason: 'need_level' };
     const cost = PLOT_UNLOCK_COSTS[plotIndex];
     const wood = PLOT_UNLOCK_WOOD[plotIndex] ?? 0;
     if (s.coins < cost) return { ok: false, reason: 'no_coins' };
@@ -308,7 +324,6 @@ export class Game {
     this.events.emit('chopped', { tree: treeIndex, hits: CHOP_HITS });
     this.events.emit('treeFelled', { tree: treeIndex, wood });
     tryDrop(this, 'chop');
-    this.addXp(1);
     this.changed();
     return { ok: true, hits: CHOP_HITS, felled: true, wood };
   }
@@ -341,7 +356,6 @@ export class Game {
     }
     this.learn('coop');
     this.events.emit('coopUpgraded', { level: c.level });
-    this.addXp(built ? 6 : 4 + c.level * 2);
     this.changed();
     return { ok: true, level: c.level };
   }
@@ -365,7 +379,6 @@ export class Game {
     this.learn('coop');
     this.events.emit('eggsCollected', { amount, left: c.waiting });
     tryDrop(this, 'egg');
-    this.addXp(Math.max(1, Math.round(amount / 2)));
     this.changed();
     return { ok: true, amount, left: c.waiting };
   }
@@ -395,7 +408,6 @@ export class Game {
     s.dairy.cows.push({ startedAt: now(), waiting: 0 });
     this.learn('dairy');
     this.events.emit('cowBought', { index: i });
-    this.addXp(5 + i * 2);
     this.changed();
     return { ok: true, index: i };
   }
@@ -418,7 +430,6 @@ export class Game {
     this.learn('dairy');
     this.events.emit('milkCollected', { cow: cowIndex, amount, left: cow.waiting });
     tryDrop(this, 'milk');
-    this.addXp(1);
     this.changed();
     return { ok: true, amount, left: cow.waiting };
   }
@@ -700,8 +711,9 @@ export class Game {
       coop: s.coop.level,
       cows: s.dairy.cows.length,
       crops: this.requestCrops().map((c) => c.id),
-      upgradesLeft: UPGRADES.reduce((a, u) => a + (u.maxLevel - s.upgrades[u.id]), 0),
-      plotsLocked: s.plots.filter((p) => !p.unlocked).length,
+      // Yalnızca şu anki seviyede alınabilecek güçlendirme kademeleri ve tarlalar sayılır.
+      upgradesLeft: UPGRADES.reduce((a, u) => a + u.tiers.slice(s.upgrades[u.id]).filter((t) => t.level <= s.level).length, 0),
+      plotsLocked: s.plots.filter((p, i) => !p.unlocked && i < PLOT_UNLOCK_LEVELS.length && PLOT_UNLOCK_LEVELS[i] <= s.level).length,
       givers: this.givers(),
       board: this.boardUnlocked(),
       goods: this.availableGoods(),

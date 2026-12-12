@@ -11,7 +11,7 @@ import type { Game, GiverId } from './game';
 import { festival, festTasks, week } from './meta';
 import { xpToNext } from './rules';
 
-export const MAX_ADMIN_LEVEL = 30;
+export const MAX_ADMIN_LEVEL = 45;
 
 /** Seviyeyi değiştirir. Yukarı çıkış XP ile yapılır: kümes, pano, misafir gibi açılımlar olaylarla gelir. */
 export function levelTo(g: Game, target: number): void {

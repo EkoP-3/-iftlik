@@ -1,27 +1,61 @@
 export type UpgradeId = 'speed' | 'basket' | 'growth' | 'yield';
 
+/** Güçlendirmenin bir kademesi: açıldığı oyuncu seviyesi ve fiyatı. */
+export interface UpgradeTier {
+  level: number;
+  cost: number;
+}
+
 export interface UpgradeDef {
   id: UpgradeId;
   name: string;
   icon: string;
   desc: string;
+  /** Kademe sayısı (tiers.length). */
   maxLevel: number;
-  baseCost: number;
-  costMult: number;
+  tiers: UpgradeTier[];
 }
 
-export const UPGRADES: UpgradeDef[] = [
-  { id: 'speed', name: 'Hızlı Çizmeler', icon: '👢', desc: 'Yürüme hızı +12%', maxLevel: 5, baseCost: 25, costMult: 1.8 },
-  { id: 'basket', name: 'Büyük Sepet', icon: '🧺', desc: 'Sepet kapasitesi +6', maxLevel: 6, baseCost: 20, costMult: 1.7 },
-  { id: 'growth', name: 'Sihirli Gübre', icon: '✨', desc: 'Büyüme süresi -10%', maxLevel: 5, baseCost: 50, costMult: 2.0 },
-  { id: 'yield', name: 'Bereketli Toprak', icon: '🌱', desc: 'Hasatta +1 ürün', maxLevel: 3, baseCost: 120, costMult: 2.5 },
+const tiers = (levels: number[], costs: number[]): UpgradeTier[] => levels.map((level, i) => ({ level, cost: costs[i] }));
+
+/**
+ * Güçlendirmeler kademe kademe açılır: her kademenin bir seviye şartı ve fiyatı var.
+ * Böylece dükkânda her birkaç seviyede bir yeni bir şey çıkar ve sepet hep görevlere yetişir.
+ */
+const DEFS: Omit<UpgradeDef, 'maxLevel'>[] = [
+  {
+    id: 'speed', name: 'Hızlı Çizmeler', icon: '👢', desc: 'Yürüme hızı +12%',
+    tiers: tiers([1, 4, 10, 18, 26, 34], [25, 70, 180, 400, 800, 1400]),
+  },
+  {
+    id: 'basket', name: 'Büyük Sepet', icon: '🧺', desc: 'Sepet kapasitesi +6',
+    tiers: tiers(
+      [1, 2, 5, 8, 11, 13, 16, 19, 23, 27, 32, 38],
+      [20, 45, 90, 160, 260, 400, 580, 820, 1100, 1450, 1900, 2500],
+    ),
+  },
+  {
+    id: 'growth', name: 'Sihirli Gübre', icon: '✨', desc: 'Büyüme süresi -8%',
+    tiers: tiers([5, 7, 12, 17, 24, 30, 37], [50, 110, 250, 480, 850, 1400, 2200]),
+  },
+  {
+    id: 'yield', name: 'Bereketli Toprak', icon: '🌱', desc: 'Hasatta +1 ürün',
+    tiers: tiers([10, 18, 28, 38], [150, 450, 1100, 2400]),
+  },
 ];
+
+export const UPGRADES: UpgradeDef[] = DEFS.map((d) => ({ ...d, maxLevel: d.tiers.length }));
 
 export const UPGRADE_BY_ID = Object.fromEntries(UPGRADES.map((u) => [u.id, u])) as Record<UpgradeId, UpgradeDef>;
 
+/** Bir güçlendirmenin ilk kademesinin açıldığı seviye. */
+export const upgradeUnlockLevel = (id: UpgradeId): number => UPGRADE_BY_ID[id].tiers[0].level;
+
 /** Tarla açma fiyatları (ilk 3 tarla bedava açık). */
-export const PLOT_UNLOCK_COSTS = [0, 0, 0, 30, 60, 100, 160, 250, 400];
+export const PLOT_UNLOCK_COSTS = [0, 0, 0, 30, 80, 150, 260, 420, 650];
 /** Yeni tarlanın çiti için gereken odun. */
-export const PLOT_UNLOCK_WOOD = [0, 0, 0, 3, 5, 8, 10, 14, 18];
+export const PLOT_UNLOCK_WOOD = [0, 0, 0, 3, 6, 10, 14, 18, 24];
+/** Tarlanın açılabildiği oyuncu seviyesi. */
+export const PLOT_UNLOCK_LEVELS = [1, 1, 1, 2, 4, 6, 9, 12, 17];
 /** Arka Vadi'deki tarlalar (Adanın Kalbi'nin Kıyı kökü açar, altınla açılmaz). */
 export const VALLEY_PLOT_COUNT = 6;

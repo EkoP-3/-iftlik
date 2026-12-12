@@ -8,7 +8,7 @@ import type { SeasonId } from '../data/seasons';
 import type { UpgradeId } from '../data/upgrades';
 import { PLOT_UNLOCK_COSTS, VALLEY_PLOT_COUNT } from '../data/upgrades';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 export const TREE_COUNT = 9;
 
 export interface PlotState {
@@ -16,6 +16,8 @@ export interface PlotState {
   cropId: string | null;
   /** Ekim zamanı (Unix ms). */
   plantedAt: number;
+  /** Sepet dolduğu için yarım kalan hasatta tarladan alınmış ürün sayısı. */
+  taken?: number;
 }
 
 export interface TreeState {

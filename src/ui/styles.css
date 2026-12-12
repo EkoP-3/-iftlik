@@ -150,6 +150,12 @@ html, body {
 .dots { display: flex; gap: 4px; margin-top: 4px; }
 .dots i { width: 12px; height: 12px; border-radius: 50%; background: #eadbc6; }
 .dots i.on { background: var(--green); }
+.dots.many { gap: 3px; flex-wrap: wrap; }
+.dots.many i { width: 9px; height: 9px; }
+.up-name small { font-size: 11px; color: var(--ink-soft, #8a7a68); font-weight: 600; margin-left: 4px; }
+.up-row.locked .up-ic { filter: grayscale(0.7); opacity: 0.7; }
+.buy.locked svg { width: 14px; height: 14px; margin-right: 2px; vertical-align: -2px; }
+.bag-up.soft { opacity: 0.85; cursor: default; }
 .buy .icon { width: 18px; height: 18px; display: inline-block; vertical-align: -3px; margin-right: 3px; }
 .buy { min-width: 84px; border: 3px solid #fff; border-radius: 16px; padding: 8px 10px; font-family: inherit; font-weight: 700; font-size: 16px; color: #fff; cursor: pointer; background: linear-gradient(#7fe07c, var(--green)); box-shadow: 0 4px 0 #2f7d2e; }
 .buy:active { transform: scale(0.92) translateY(2px); box-shadow: 0 2px 0 #2f7d2e; }

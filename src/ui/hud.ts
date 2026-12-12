@@ -8,7 +8,10 @@ import { CUSTOMERS, DAILY_ORDER_GOAL, KIND_INFO, ORDER_NOTES, chestReward } from
 import { dative, itemLabel } from '../data/quests';
 import { UPGRADE_BY_ID, UPGRADES } from '../data/upgrades';
 import type { Game, GiverId } from '../game/game';
-import { basketCapacity, basketCount, craftMultiplier, factorySlots, itemName, itemPrice, seasonDef, sellPrice, upgradeCost, xpToNext } from '../game/rules';
+import {
+  BASKET_BASE, BASKET_PER_TIER, basketCapacity, basketCount, craftMultiplier, factorySlots, GROWTH_PER_TIER, itemName, itemPrice, seasonDef, sellPrice,
+  upgradeCost, upgradeLevelNeed, xpToNext,
+} from '../game/rules';
 import { festival, pendingRewards, traderVisit } from '../game/meta';
 import type { SeasonDef } from '../data/seasons';
 import { BOOK_TABS, bookBody, loginCardHtml, seasonCardHtml, traderHtml, type BookTab } from './book';
@@ -498,15 +501,16 @@ export class Hud {
     const render = () => {
       const s = this.game.state;
       const cost = (u: (typeof UPGRADES)[number]) => upgradeCost(u.id, s.upgrades[u.id]);
-      const open = UPGRADES.filter((u) => s.upgrades[u.id] < u.maxLevel);
+      const need = (u: (typeof UPGRADES)[number]) => upgradeLevelNeed(u.id, s.upgrades[u.id]) ?? 0;
+      const open = UPGRADES.filter((u) => s.upgrades[u.id] < u.maxLevel && s.level >= need(u));
       const best = open.filter((u) => s.coins >= cost(u)).sort((a, b) => cost(a) - cost(b))[0]
         ?? open.sort((a, b) => cost(a) - cost(b))[0];
       const list = best ? [best, ...UPGRADES.filter((u) => u !== best)] : UPGRADES;
       const delta = (id: string, l: number): string => {
         switch (id) {
           case 'speed': return `Hız +%${12 * l} → <b>+%${12 * (l + 1)}</b>`;
-          case 'basket': return `Sepet ${10 + 6 * l} → <b>${16 + 6 * l}</b>`;
-          case 'growth': return `Büyüme -%${10 * l} → <b>-%${10 * (l + 1)}</b>`;
+          case 'basket': return `Sepet ${BASKET_BASE + BASKET_PER_TIER * l} → <b>${BASKET_BASE + BASKET_PER_TIER * (l + 1)}</b>`;
+          case 'growth': return `Büyüme -%${Math.round(GROWTH_PER_TIER * 100 * l)} → <b>-%${Math.round(GROWTH_PER_TIER * 100 * (l + 1))}</b>`;
           default: return `Hasat +${l} → <b>+${l + 1}</b> ürün`;
         }
       };
@@ -514,14 +518,17 @@ export class Hud {
         const lvl = s.upgrades[u.id];
         const max = lvl >= u.maxLevel;
         const c = cost(u);
-        const cls = max ? 'max' : s.coins >= c ? '' : 'cant';
+        const lv = need(u);
+        const locked = !max && s.level < lv;
+        const cls = max ? 'max' : locked ? 'cant locked' : s.coins >= c ? '' : 'cant';
         const dots = Array.from({ length: u.maxLevel }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
-        const rec = u === best && !max;
-        return `<div class="up-row ${rec ? 'rec' : ''}">
+        const rec = u === best && !max && !locked;
+        const desc = max ? u.desc : locked ? `${lvl === 0 ? 'Açılır' : 'Sıradaki kademe'}: <b>seviye ${lv}</b>` : delta(u.id, lvl);
+        return `<div class="up-row ${rec ? 'rec' : ''} ${locked ? 'locked' : ''}">
           ${rec ? '<span class="rec-badge">Önerilen</span>' : ''}
           <div class="up-ic">${ICONS[UP_ICONS[u.id] ?? 'star']}</div>
-          <div class="up-info"><div class="up-name">${u.name}</div><div class="up-desc">${max ? u.desc : delta(u.id, lvl)}</div><div class="dots">${dots}</div></div>
-          <button class="buy ${cls}" data-up="${u.id}">${max ? 'MAKS' : `${ICONS.coin}${fmt(c)}`}</button>
+          <div class="up-info"><div class="up-name">${u.name} <small>${lvl}/${u.maxLevel}</small></div><div class="up-desc">${desc}</div><div class="dots ${u.maxLevel > 7 ? 'many' : ''}">${dots}</div></div>
+          <button class="buy ${cls}" data-up="${u.id}" ${locked ? 'disabled' : ''}>${max ? 'MAKS' : locked ? `${ICONS.lock}Sv ${lv}` : `${ICONS.coin}${fmt(c)}`}</button>
         </div>`;
       }).join('');
       this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive">
@@ -745,8 +752,11 @@ export class Hud {
       }
       const basketUp = UPGRADE_BY_ID.basket;
       const canUp = s.upgrades.basket < basketUp.maxLevel;
-      const upLine = canUp && bc >= cap * 0.8
-        ? `<button class="bag-up" data-shop>${ICONS.basket}<span>Dükkânda <b>Büyük Sepet</b>: ${cap} → ${cap + 6}</span><span class="c-cost">${ICONS.coin}${fmt(upgradeCost('basket', s.upgrades.basket))}</span></button>` : '';
+      const upNeed = upgradeLevelNeed('basket', s.upgrades.basket) ?? 0;
+      const upLine = !canUp || bc < cap * 0.8 ? ''
+        : s.level < upNeed
+          ? `<div class="bag-up soft">${ICONS.basket}<span>Sıradaki <b>Büyük Sepet</b> seviye ${upNeed}'de açılır</span></div>`
+          : `<button class="bag-up" data-shop>${ICONS.basket}<span>Dükkânda <b>Büyük Sepet</b>: ${cap} → ${cap + BASKET_PER_TIER}</span><span class="c-cost">${ICONS.coin}${fmt(upgradeCost('basket', s.upgrades.basket))}</span></button>`;
       this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive bag-panel">
         <div class="panel-head"><span style="width:42px"></span><h2>Çanta</h2><button class="close">✕</button></div>
         <div class="bag-cap"><div class="bag-bar"><i style="width:${fill}%" class="${bc >= cap ? 'full' : ''}"></i></div><span>${bc}/${cap}</span></div>

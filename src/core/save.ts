@@ -5,6 +5,7 @@ import { ORDER_KINDS } from '../data/orders';
 import { STORY_QUESTS } from '../data/quests';
 import { WEARABLE_IDS, type Wearable } from '../data/wearables';
 import { getOffset, now } from './time';
+import { xpToNext } from '../game/rules';
 import {
   createNewState, newBoard, newFactories, newHeart, newMeta, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState,
 } from '../game/state';
@@ -30,6 +31,29 @@ const HEART_QUEST_INDEX = 17;
 const HEART_QUESTS = 3;
 /** v8'e kadarki hikâye sırası (v8: görevler bölümlere göre dizildi). */
 const V7_ORDER = ['q1', 'q2', 'q3', 'q4', 'u1', 'q5', 'q6', 'q7', 'q8', 'c1', 'c2', 'o1', 'q9', 'q10', 'q11', 'd1', 'd2', 'q12', 'h1', 'm1', 'm2'];
+/** v8–v10 hikâye sırası (v11: seviye yolu uzadı, yeni görevler araya girdi). */
+const V10_ORDER = ['q1', 'q2', 'q3', 'q4', 'u1', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11', 'c1', 'c2', 'o1', 'd1', 'd2', 'q12', 'h1', 'm1', 'm2'];
+/**
+ * v11: seviye yolu uzadı (bölümler 1/5/9/13/17 → 1/8/14/20/26, misafirler 2 seviyede bir 26–36).
+ * Eski seviye, açtığı içerik kaybolmasın diye yeni yoldaki karşılığına taşınır.
+ */
+const V11_LEVEL_POINTS: [number, number][] = [[1, 1], [5, 8], [9, 14], [13, 20], [17, 26], [19, 28], [21, 30], [23, 32], [25, 34], [27, 36]];
+export const MAX_LEVEL_AFTER_REMAP = 45;
+export function remapLevel(old: number): number {
+  const L = Math.max(1, Math.floor(old) || 1);
+  const pts = V11_LEVEL_POINTS;
+  const last = pts[pts.length - 1];
+  if (L >= last[0]) return Math.min(MAX_LEVEL_AFTER_REMAP, last[1] + (L - last[0]));
+  for (let i = 1; i < pts.length; i++) {
+    const [a0, b0] = pts[i - 1];
+    const [a1, b1] = pts[i];
+    if (L <= a1) return Math.round(b0 + ((L - a0) * (b1 - b0)) / (a1 - a0));
+  }
+  return L;
+}
+/** v10'a kadarki XP eğrisi (seviye başına gereken XP). */
+const oldXpToNext = (level: number) => 10 + (level - 1) * 15;
+
 /** v7: q4'ten sonra güçlendirme görevi (u1) eklendi; hikâye ve günlük ricalar ayrı sayılır. */
 const UPGRADE_QUEST_INDEX = 4;
 
@@ -76,7 +100,8 @@ export function peekSave(sl: Slot, storage: Storage | undefined = safeStorage())
     const raw = storage?.getItem(slotKey(sl));
     if (!raw) return null;
     const d = JSON.parse(raw) as Partial<GameState>;
-    return { level: Number(d.level) || 1, coins: Number(d.coins) || 0, savedAt: Number(d.savedAt ?? d.createdAt) || 0 };
+    const lv = Number(d.level) || 1;
+    return { level: (Number(d.version) || 1) < 11 ? remapLevel(lv) : lv, coins: Number(d.coins) || 0, savedAt: Number(d.savedAt ?? d.createdAt) || 0 };
   } catch {
     return null;
   }
@@ -119,15 +144,18 @@ export function clockOffsetFor(state: GameState, realNow: number): number {
   return Math.max(0, state.clock ?? 0, latest - realNow);
 }
 
-/** Eski sıradaki ilerlemeyi yeni hikâye sırasına çevirir (ileride kalan bitmiş görevler `skip`e yazılır). */
-export function remapStory(q: QuestState): void {
-  const done = new Set(V7_ORDER.slice(0, Math.min(q.index, V7_ORDER.length)));
+/**
+ * Eski sıradaki ilerlemeyi yeni hikâye sırasına çevirir: bitmiş görevler bitmiş kalır
+ * (ileride kalan bitmişler `skip`e yazılır), araya eklenen yeni görevler sıradaki olur.
+ */
+export function remapStory(q: QuestState, oldOrder: string[] = V7_ORDER): void {
+  const done = new Set([...oldOrder.slice(0, Math.min(q.index, oldOrder.length)), ...(q.skip ?? [])]);
   const order = STORY_QUESTS.map((d) => d.id);
   let i = 0;
   while (i < order.length && done.has(order[i])) i += 1;
   const skip = order.slice(i).filter((id) => done.has(id));
   // Yarıda kalan hikâye görevi yeni sırada başka bir yere düştüyse baştan alınır.
-  if (q.index < V7_ORDER.length && q.cur !== 'daily' && V7_ORDER[q.index] !== order[i]) { q.status = 'new'; q.cur = undefined; q.progress = 0; }
+  if (q.index < oldOrder.length && q.cur !== 'daily' && oldOrder[q.index] !== order[i]) { q.status = 'new'; q.cur = undefined; q.progress = 0; }
   q.index = i;
   q.skip = skip.length ? skip : undefined;
 }
@@ -143,6 +171,11 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
   };
   // Yeni sürümlerde tarla sayısı artarsa eski kayıt yeni tarlaları kilitli olarak alır.
   merged.plots = fresh.plots.map((p, i) => ({ ...p, ...(data.plots?.[i] ?? {}) }));
+  for (const p of merged.plots) {
+    // Yarım hasat sayacı: yalnızca ekili tarlada, pozitif tam sayı olarak kalır.
+    if (!p.cropId || typeof p.taken !== 'number' || !(p.taken >= 1)) delete p.taken;
+    else p.taken = Math.floor(p.taken);
+  }
   merged.trees = fresh.trees.map((t, i) => ({ ...t, ...(data.trees?.[i] ?? {}) }));
   const fixQuest = (q: Partial<QuestState> | undefined): QuestState => {
     const m = { ...newQuestState(), ...(q ?? {}) };
@@ -166,8 +199,16 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
     if (q.index > STORY_QUESTS.length) { q.daily = q.index - STORY_QUESTS.length; q.index = STORY_QUESTS.length; }
     q.cur = undefined;
   }
-  // v8: hikâye bölümlere göre yeniden dizildi; bitmiş görevler bitmiş kalır.
-  if ((data.version ?? 1) < 8) remapStory(merged.quest);
+  // v8: hikâye bölümlere göre yeniden dizildi; v11: yeni görevler araya girdi. Bitmiş görevler bitmiş kalır.
+  if ((data.version ?? 1) < 8) remapStory(merged.quest, V7_ORDER);
+  else if ((data.version ?? 1) < 11) remapStory(merged.quest, V10_ORDER);
+  // v11: uzun seviye yolu. Seviye yeni yoldaki karşılığına taşınır, XP oranı korunur.
+  if ((data.version ?? 1) < 11) {
+    const old = Math.max(1, Math.floor(Number(merged.level) || 1));
+    const frac = Math.max(0, Math.min(0.99, (Number(merged.xp) || 0) / oldXpToNext(old)));
+    merged.level = remapLevel(old);
+    merged.xp = Math.floor(frac * xpToNext(merged.level));
+  }
   merged.guests = Object.fromEntries(Object.entries(data.guests ?? {}).map(([k, q]) => [k, fixQuest(q)]));
   merged.counters = { ...(data.counters ?? {}) };
   merged.dairy = { cows: Array.isArray(data.dairy?.cows) ? data.dairy.cows.map((c) => ({ startedAt: +c.startedAt || 0, waiting: +c.waiting || 0 })) : [] };

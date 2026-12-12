@@ -22,7 +22,7 @@ import {
   dative, durationWords, isDeliver, itemLabel, rewardWords, STORY_QUESTS, type Line, type QuestDef, type Reward,
 } from './data/quests';
 import type { Mood } from './data/quests';
-import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES } from './data/upgrades';
+import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_LEVELS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason, type GiverId } from './game/game';
 import {
   basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, factorySlots, factoryStatus, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, sellPrice, treePhase,
@@ -97,6 +97,7 @@ const FAIL_TEXT: Record<FailReason, string> = {
   empty: 'Satacak ürün yok',
   not_enough: 'Yeterince yok',
   no_wood: 'Yeterli odunun yok, ağaç kes',
+  need_level: 'Seviyen henüz yetmiyor',
 };
 
 const coinChip = (n: number) => `${ICONS.coin}${n}`;
@@ -316,7 +317,7 @@ async function boot(): Promise<void> {
     const r = game.harvest(i);
     if (!r.ok) return fail(r.reason);
     player.doAction();
-    plots[i].harvestFx();
+    plots[i].harvestFx(r.left > 0);
     const c = cropFruitColor(r.cropId);
     particlesOut.burst(PLOT_POSITIONS[i].clone().setY(0.6), { color: c, count: 8, speed: 2, up: 4, size: 0.1 });
     flyItems(PLOT_POSITIONS[i], basketWorld, Array(Math.min(r.amount, 6)).fill(c), () => {
@@ -327,6 +328,10 @@ async function boot(): Promise<void> {
     feedback('medium');
     const s = toScreen(PLOT_POSITIONS[i].clone().setY(1.4));
     hud.floater(s.x, s.y, `+${r.amount} ${cropIcon(r.cropId)}`);
+    if (r.left > 0) {
+      hud.shakeBasket();
+      hud.toast(`Sepet doldu! Tarlada ${r.left} ${cropIcon(r.cropId)} kaldı, satıp geri gel`);
+    }
   };
 
   /** Satış görseli: ürünler oyuncudan tezgâha uçar, altın çıkar. */
@@ -721,7 +726,7 @@ async function boot(): Promise<void> {
     hud.openWorkshop(id, { build: () => buildWorkshop(id), start: (rc) => startCraft(id, rc), collect: () => collectWorkshop(id) });
   };
 
-  // --- Misafirler (5. bölüm): seviye 17'den sonra her 2 seviyede biri gelir ---
+  // --- Misafirler (5. bölüm): seviye 26'dan sonra her 2 seviyede biri gelir ---
   const critters = new Map<string, Critter>();
   const guestHome = (id: string): Where => GUEST_BY_ID[id].where === 'house' ? 'house' : 'out';
   const guestPos = (id: string) => new THREE.Vector3(GUEST_BY_ID[id].pos[0], 0, GUEST_BY_ID[id].pos[1]);
@@ -1452,6 +1457,8 @@ async function boot(): Promise<void> {
         const next = game.nextLockedPlot() === i;
         const cost = PLOT_UNLOCK_COSTS[i];
         const wood = PLOT_UNLOCK_WOOD[i];
+        const lv = PLOT_UNLOCK_LEVELS[i] ?? 1;
+        if (next && s.level < lv) return { title: `Kilitli tarla · seviye ${lv}'de açılır`, actions: [] };
         return {
           title: next ? 'Kilitli tarla · çit için odun gerekir' : 'Önce yandaki tarlayı aç',
           actions: next ? [{
@@ -1563,7 +1570,7 @@ async function boot(): Promise<void> {
       }
       case 'unlock': {
         const n = game.nextLockedPlot();
-        if (n < 0) return { dest: null, y: 0, in: 'out' };
+        if (n < 0 || s.level < (PLOT_UNLOCK_LEVELS[n] ?? 1)) return { dest: null, y: 0, in: 'out' };
         if (s.wood < PLOT_UNLOCK_WOOD[n]) return wood();
         if (s.coins >= PLOT_UNLOCK_COSTS[n]) return { dest: PLOT_POSITIONS[n], y: 2.4, in: 'out' };
         return money();
@@ -1922,7 +1929,12 @@ async function boot(): Promise<void> {
         if (isTarget) labels.remove(`p${i}`); // eylem butonları zaten orada
         else if (ph.kind === 'ripe') labels.set(`p${i}`, top, `<div class="bubble icon-bubble">${cropIcon(ph.cropId)}</div>`, 'ripe');
         else if (ph.kind === 'growing') labels.set(`p${i}`, top, `<div class="bubble"><span class="timer-bar"><i style="width:${(ph.progress * 100).toFixed(0)}%"></i></span></div>`, 'timer');
-        else if (ph.kind === 'locked' && i < FARM_PLOT_COUNT && game.nextLockedPlot() === i) labels.set(`p${i}`, PLOT_POSITIONS[i].clone().setY(1.6), `<div class="bubble">${ICONS.lock}${ICONS.coin}${PLOT_UNLOCK_COSTS[i]} ${ICONS.wood}${PLOT_UNLOCK_WOOD[i]}</div>`, 'lock');
+        else if (ph.kind === 'locked' && i < FARM_PLOT_COUNT && game.nextLockedPlot() === i) {
+          const lv = PLOT_UNLOCK_LEVELS[i] ?? 1;
+          labels.set(`p${i}`, PLOT_POSITIONS[i].clone().setY(1.6), game.state.level < lv
+            ? `<div class="bubble">${ICONS.lock}Sv ${lv}</div>`
+            : `<div class="bubble">${ICONS.lock}${ICONS.coin}${PLOT_UNLOCK_COSTS[i]} ${ICONS.wood}${PLOT_UNLOCK_WOOD[i]}</div>`, 'lock');
+        }
         else labels.remove(`p${i}`);
       });
       coop.setLevel(s.coop.level);

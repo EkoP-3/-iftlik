@@ -4,7 +4,7 @@
  */
 import { formatDuration, now } from '../core/time';
 import { ALBUM_ITEM, ALBUM_SETS } from '../data/collections';
-import { CROP_BY_ID } from '../data/crops';
+import { CROP_BY_ID, SEASON_CROP_LEVEL } from '../data/crops';
 import {
   FEST_HARVEST_TOKENS, LOGIN_REWARDS, secondsToNextWeek, taskLabel, TRADER_LOOK, TRADER_NAME, WEEK_CHESTS,
   weekChestReward, type TraderOffer,
@@ -13,8 +13,8 @@ import { BADGES, MASTERY_ITEMS, masteryGoals, masteryPerks } from '../data/maste
 import { daysToFestival, HATS, SEASONS, type SeasonDef } from '../data/seasons';
 import type { Game } from '../game/game';
 import {
-  badgeProgress, festival, festivalDef, festOffers, festTasks, taskProgress, traderBought, traderOffers, traderTiming,
-  traderVisit, week, weekPoints,
+  badgeProgress, FEST_LEVEL, festival, festivalDef, festOffers, festTasks, taskProgress, traderBought, traderOffers, traderTiming,
+  traderVisit, week, WEEK_LEVEL, weekPoints,
 } from '../game/meta';
 import { itemName, masteryStars, seasonOf } from '../game/rules';
 import { critterPortrait } from './dialog';
@@ -79,7 +79,7 @@ function festTab(game: Game): string {
       <div class="bk-offers">${offers}</div></div>`;
   } else {
     const d = daysToFestival(t);
-    const lock = s.level < 3 ? ' (seviye 3\'te açılır)' : '';
+    const lock = s.level < FEST_LEVEL ? ` (seviye ${FEST_LEVEL}'de açılır)` : '';
     fest = `<div class="bk-card soft"><div class="bk-h">${ICONS.tent}<b>${def.name}</b></div>
       <p class="bk-p">Her ayın 10–13'ünde pazarın batısında festival çadırı kurulur${lock}. ${d > 0 ? `Sonraki festivale <b>${d} gün</b> var.` : ''}</p></div>`;
   }
@@ -97,6 +97,11 @@ function festTab(game: Game): string {
     const done = p >= task.goal;
     return `<div class="bk-task ${done ? 'claimed' : ''}"><div class="bk-tl"><span>${taskLabel(task.key, task.goal, cropName)}</span>${bar(p, task.goal)}<small>${fmt(p)}/${fmt(task.goal)}</small></div>${done ? `<span class="bk-done">${ICONS.star}</span>` : '<span class="bk-pt">+10</span>'}</div>`;
   }).join('');
+  if (s.level < WEEK_LEVEL) {
+    return `${fest}
+    <div class="bk-card soft"><div class="bk-h">${ICONS.chest}<b>Hasat Şenliği</b></div>
+      <p class="bk-p">Her pazartesi 8 görevlik yeni bir liste gelir, puan biriktikçe sandıklar açılır. Şenlik <b>seviye ${WEEK_LEVEL}</b>'da başlar.</p></div>`;
+  }
   return `${fest}
     <div class="bk-card"><div class="bk-h">${ICONS.chest}<b>Hasat Şenliği</b><span class="bk-time">${ICONS.clock}${formatDuration(secondsToNextWeek(t))}</span></div>
       <div class="wk-track"><div class="wk-fill" style="width:${Math.min(100, (pts / WEEK_CHESTS[2]) * 100)}%"></div>${chests}</div>
@@ -189,7 +194,7 @@ export function seasonCardHtml(def: SeasonDef): string {
     <h2>${def.name}</h2>
     <p class="ch-blurb">${def.blurb}</p>
     <div class="ch-list">
-      <div>${cropIcon(def.crop)}<span>Mevsim ekini: <b>${itemName(def.crop)}</b> (seviye 3)</span></div>
+      <div>${cropIcon(def.crop)}<span>Mevsim ekini: <b>${itemName(def.crop)}</b> (seviye ${SEASON_CROP_LEVEL})</span></div>
       <div>${ICONS.tent}<span>${def.festival.name}: her ayın 10–13'ü</span></div>
       <div>${ICONS.book}<span>Festival albüm seti ve şapkası tezgâhta</span></div>
     </div>
