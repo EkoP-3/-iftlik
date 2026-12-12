@@ -32,31 +32,47 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?sl
 - **Telefon:** ekranın alt %40'ında sürükle = yürü, iki parmak = yakınlaştır, hedefin üstünde çıkan butonlar = eylem.
 - **Bilgisayar:** WASD / ok tuşları = yürü, tekerlek = yakınlaştır, E / Boşluk / Enter = eylem ve diyaloğu ilerlet.
 
-## Bölümler
-Yenilikler her seviyeye değil, 4 seviyelik **5 bölüme** yayılır. Bölüm seviyesine gelince büyük bir "Yeni bölüm" kartı çıkar; ara seviyelerde küçük seviye kartı. Bölümler `src/data/chapters.ts` içinde.
+## Seviye yolu ve bölümler
+Seviyeler yavaş ilerler ve her seviyede yalnızca bir iki yenilik açılır. Tam liste tek yerde: `src/data/levels.ts` (oyunda **Defter → Yol** sekmesi: sıradaki seviyede ne açılacağı, ileride neler olduğu ve açtıkların).
+
+- **XP yalnızca işlerden gelir:** Nine'nin ve misafirlerin ricaları, hikâye görevleri, panodaki siparişler, günlük sipariş sandığı, haftalık şenlik sandıkları ve Kalbe ikramlar. Hasat, yumurta, süt, ağaç kesme, bina kurma ve atölye üretimi XP **vermez**.
+- **Eğri:** seviye atlamak (seviye + 5)² / 2 XP ister. Bir iş (seviye + 5) × ağırlık XP verir (rica 1; bilmece, ziyaret ve zincirin son adımı 1,4; sipariş hızlı 0,6, büyük ve karışık 1, acil +0,3; günlük sandık 1,5; Kalp sepeti 2, uyanış 3). Yani bir seviye yaklaşık (seviye + 5) / 2 iş sürer: 1. seviyede 3, 10. seviyede 7-8, 30. seviyede 17-18 iş.
+- Bölüm seviyesine gelince büyük bir "Yeni bölüm" kartı, ara seviyelerde küçük seviye kartı çıkar (en fazla 4 satır; fazlası "Defter'de Yol" diye özetlenir).
 
 | Bölüm | Seviye | Açılanlar |
 |---|---|---|
-| 1 Tarla | 1–4 | buğday, havuç (2), mısır (4); dükkân, yeni tarlalar |
-| 2 Kümes ve Pano | 5–8 | kümes (5), sipariş panosu (6), çilek ve kümes sv 2 (7) |
-| 3 Mandıra | 9–12 | mandıra ve inekler (9–12), kümes sv 3–4 |
-| 4 Adanın Kalbi | 13–16 | Kalp ve Arka Vadi (13), değirmen (14), fırın (16), kümes MAKS |
-| 5 Misafirler | 17+ | her 2 seviyede bir misafir (17–27) |
+| 1 Tarla ve Pazar | 1–7 | buğday, havuç ve giriş takvimi (2), sipariş panosu (3), mısır (4), Sihirli Gübre ve gezgin tüccar (5), mevsim ekinleri (6), festival (7) |
+| 2 Kümes | 8–13 | tavuk kümesi (8), çilek (9), Bereketli Toprak ve haftalık şenlik (10), ay çiçeği (11), kümes sv 2 (12) |
+| 3 Mandıra | 14–19 | mandıra ve ilk inek (14), lavanta (16), her seviyede yeni inek ya da kümes seviyesi |
+| 4 Adanın Kalbi | 20–25 | Kalp ve Arka Vadi (20), değirmen (21), mısır unu (22), kök 2. basamak (23), fırın (24), mısır ekmeği (25) |
+| 5 Misafirler | 26–30 | Postacı Diken (26), Peynirhane ve havuçlu kek (27), Pamuk Teyze (28), tereyağı (29), Gezgin Vırak (30) |
+| 6 Vadinin Ustaları | 31+ | Reçelhane (31), Oduncu Fındık (32), kurabiye (33), Bilge Baykuş (34), havuç reçeli (35), Mırnav (36), çilekli pasta (37), son güçlendirmeler (38–40) |
 
-Eski kayıtlarda önceden açılmış şeyler (kurulmuş kümes, alınmış inek, teslim edilmiş sipariş, tanışılmış misafir, kurulmuş atölye) açık kalır; hikâyede bitmiş görevler tekrar gelmez (kayıt sürümü 8 göçü).
+Tarlalar da seviyeyle açılır (4. tarla sv 2, sonra 4, 6, 9, 12, 17). Güçlendirmeler kademelidir; her kademenin bir seviye şartı ve fiyatı var (`src/data/upgrades.ts`):
+
+| Güçlendirme | Kademe | Etki | Açıldığı seviyeler |
+|---|---|---|---|
+| Büyük Sepet | 12 | sepet +6 (10 → 82) | 1, 2, 5, 8, 11, 13, 16, 19, 23, 27, 32, 38 |
+| Hızlı Çizmeler | 6 | yürüme +%12 | 1, 4, 10, 18, 26, 34 |
+| Sihirli Gübre | 7 | büyüme -%8 | 5, 7, 12, 17, 24, 30, 39 |
+| Bereketli Toprak | 4 | hasatta +1 ürün | 10, 18, 28, 40 |
+
+**Kayıt sürümü 11:** eski kayıtlar yeni yola taşınır. Eski seviye, açtığı içerik kaybolmasın diye yeni yoldaki karşılığına geçer (5 → 8, 9 → 14, 13 → 20, 17 → 26, misafir seviyeleri 19–27 → 28–36); XP oranı korunur. Bitmiş hikâye görevleri bitmiş kalır, araya giren yeni görevler (çilek, ay çiçeği, lavanta, fırın, peynirhane, reçelhane) sıradaki olur. Kurulmuş binalar, alınmış inekler ve güçlendirmeler yerinde kalır.
 
 ## Oyunda neler var
 - **Mantar ev:** başlangıçta karşında duran ev. Kapıya yaklaşınca "Gir" butonu çıkar; içeride küçük bir sera var.
-- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (21 görevlik hikâye, ardından giderek zorlaşan ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve Nine'ninkiler +1 kalp (dostluk) verir.
+- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (28 görevlik hikâye, aralarda ve sonrasında günlük ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve Nine'ninkiler +1 kalp (dostluk) verir.
   - **İki iz:** hikâye görevlerinde günlük sınır yoktur; Nine ilk gün her şeyi art arda öğretir (ek, buğday, odun, pazar, **dükkândan güçlendirme (u1)**, …). Sıradaki hikâye görevi seviye bekliyorsa Nine bir kez "Seviye X olunca sana anlatacağım bir şey var" der ve araya **günlük ricalar** koyar; seviye gelince (rica henüz kabul edilmediyse) hikâye öne geçer.
   - **Günde 3 rica:** günlük ricalar (hikâye dışı) günde en fazla 3 tanedir; sonra "yarın yine gel" der. Yeni gün yerel gece yarısında başlar. Test döneminde Nine'nin "dinleniyor" konuşmasında **"Yarına atla (test)"** seçeneği vardır.
-  - **Ödüller tek formülle** (`src/data/rewards.ts`): ölçü istenenlerin pazar değeridir. Sipariş = değer × 1,4 / 1,6 / 1,8 (hızlı / büyük / karışık; acil ×1,4) + 5; rica = değer × 1,8 + 10 + seviye (+1 kalp). Emek görevleri (ekim, kesim, sipariş, iyilik) değere çevrilir. Hikâye ödülleri aynı eğriye göre elle ayarlıdır.
+  - **Ödüller tek formülle** (`src/data/rewards.ts`): ölçü istenenlerin pazar değeridir. Sipariş = değer × 1,4 / 1,6 / 1,8 (hızlı / büyük / karışık; acil ×1,4) + 5; rica = değer × 1,8 + 10 + seviye (+1 kalp). Emek görevleri (ekim, kesim, sipariş, iyilik) değere çevrilir. Hikâye ödülleri aynı eğriye göre elle ayarlıdır. XP işin büyüklüğüne değil seviyeye göredir (yukarıdaki seviye yolu).
+  - **Hep sepete sığar:** ricalar en fazla sepetin yarısını ister, pahalı üründen daha az (seviyeyle büyüyen bir değer sınırı); siparişlerde hızlı sepetin %35'ini, büyük %70'ini, karışık %60'ını geçmez.
+  - **Yarım hasat:** sepet dolarsa tarladan sığdığı kadar alınır, kalanı tarlada olgun bekler ("Sepet doldu! Tarlada N kaldı"). Satıp geri gelince toplanır.
   - **Teslim görevleri** ("Nine'ye 9 buğday getir") sepetteki ürünü sayar: pazarda satılan ürün görev çubuğundan düşer. Yeterince olunca Nine'ye konuşup verilir.
   - **Sayaç görevleri** (ek, kazan, kes, aç, güçlendir) bir önceki görevin bittiği andan itibaren sayılır. Görev verilmeden önce zaten yapılmışsa hikâye anlatısı tekrar edilmez: hikâye görevlerinde Nine'nin kendine özgü "fark etme" satırları (`early`), günlük ricalarda tek kısa cümle söylenir ve ödül doğrudan verilir.
   - **Yön oku:** görev kimliğine ve eksik kalan adıma bakar: teslim görevinde istenen ekinin olgun tarlasını, yoksa büyüyenini, yoksa boş tarlayı gösterir; seçmeli görevde eksiği az olan seçeneğe gider. İpucu yazısı yalnızca ilk hikâye görevlerinde ve görev bitmemişken çıkar.
   - **Bildirimler** üst barın altında küçük ve tek satırdır; en fazla 3 tanesi görünür, fazlası sıraya girer, aynısı art arda gelirse "×2" olur. Seviye atlayınca tek bir **seviye kartı** çıkar (açılan ekin, yer, gelen misafir altında kısa satırlar).
   - **Çanta:** sağ üstte sepetin yanındaki çanta simgesi. Sepetteki ürünler kutucuklarda görünür; pazarın yanındayken bir kutucuğu **tezgâha sürüklemek** o ürünün hepsini satar, kutucuğa dokunmak –/+ adet seçici açar. "Hepsini sat" da durur. Diyalog açıkken joystick gizlenir.
-  - **Güçlendirmeler:** alınabilecek bir güçlendirme varsa dükkânın üstünde balon çıkar; dükkânda en uygun olanı **"Önerilen"** rozetiyle başta durur ve kartlarda "şu an → sonra" farkı yazar. İlk fiyatlar: sepet 20, hız 25, gübre 50 altın.
+  - **Güçlendirmeler:** alınabilecek bir güçlendirme varsa dükkânın üstünde balon çıkar; dükkânda en uygun olanı **"Önerilen"** rozetiyle başta durur ve kartlarda "şu an → sonra" farkı yazar. İlk fiyatlar: sepet 20, hız 25, gübre 50 altın. Seviyesi gelmemiş kademe dükkânda kilitli görünür ("Sv 13").
   - Sol üstteki görev kartları (Nine + istekte bulunan misafirler, telefonda en fazla 3 kart) mantar evin içinde gizlenir.
   - **Görev çeşitleri** (hepsi `src/data/quests.ts` içinde, Nine'nin ve misafirlerin rastgele ricalarında karışık gelir):
     - **Seçmeli:** "6 havuç *ya da* 4 süt getir": hangisi sepette varsa o teslim edilir; kart en yakın seçeneği gösterir.
@@ -65,65 +81,66 @@ Eski kayıtlarda önceden açılmış şeyler (kurulmuş kümes, alınmış inek
     - **Bilmece:** Nine ürünü söylemez, bilmeceyle anlatır ("Turuncu burunlu, yeşil saçlı; toprağın altında saklanır..."). Hikâyede q7 böyledir; yön oku tarlayı gösterir ama cevabı vermez.
     - **İyilik / ziyaret:** "Pamuk Teyze'ye reçel götür": oyuncu hediyeyi götürür, karşıdaki karakter teşekkür eder; sonra ödül için görevi verene dönülür.
     - **Pano:** "Panodan N sipariş tamamla" (hikâyede o1: ilk sipariş).
-- **Misafirler:** seviye 17'den itibaren her 2 seviyede biri gelir; her biri günde 1 rica verir, ilk karşılaşmada kendini tanıtır.
+- **Misafirler:** seviye 26'dan itibaren her 2 seviyede biri gelir; her biri günde 1 rica verir, ilk karşılaşmada kendini tanıtır.
 
   | Seviye | Misafir | Nerede | Ricaları |
   |---|---|---|---|
-  | 17 | Postacı Diken (kirpi) | evin batısı | yumurta, buğday, mektup götürme, süreli yumurta |
-  | 19 | Pamuk Teyze (tavşan) | mantar evde, taburede | çilek / havuç, süt, örgü götürme, seçmeli |
-  | 21 | Gezgin Vırak (kurbağa) | pazarın yanı | pazarda kazanç, mısır, seçmeli, süreli kazanç |
-  | 23 | Oduncu Fındık (ayı) | koru | ağaç kesme, odun, süreli kesim |
-  | 25 | Bilge Baykuş | mantar evde, koltukta | ekim, güçlendirme, bilmece |
-  | 27 | Mırnav (kedi) | kümesle mandıra arası | süt / yumurta, ekim, seçmeli |
+  | 26 | Postacı Diken (kirpi) | evin batısı | yumurta, buğday, mektup götürme, süreli yumurta |
+  | 28 | Pamuk Teyze (tavşan) | mantar evde, taburede | çilek / havuç, süt, örgü götürme, seçmeli |
+  | 30 | Gezgin Vırak (kurbağa) | pazarın yanı | pazarda kazanç, mısır, seçmeli, süreli kazanç |
+  | 32 | Oduncu Fındık (ayı) | koru | ağaç kesme, odun, süreli kesim |
+  | 34 | Bilge Baykuş | mantar evde, koltukta | ekim, güçlendirme, bilmece |
+  | 36 | Mırnav (kedi) | kümesle mandıra arası | süt / yumurta, ekim, seçmeli |
 
   Tanımlar `src/data/guests.ts` içinde; 3B figürler ve portreler aynı görünüş tanımından kodla çizilir.
 - **Ağaç kesme ve odun:** batıdaki koruda ağacın yanına gidince balta butonu çıkar; 3 vuruşta ağaç devrilir, 3 odun verir. Kütükten 60 saniyede yeni ağaç biter. Odun sağ üstte birikir; Nine'nin odun görevlerinde (eldeki odun da sayılır, teslimde düşer), yeni tarlaların çitinde ve kümesin kurulup geliştirilmesinde harcanır.
-- **Tavuk kümesi:** tarlanın kuzeyinde. Oyuncu seviye 5 olunca açılır; altın + odunla kurulur. Tavuklar kümesin önündeki bahçede gezer (yaklaşınca telaşla kaçarlar), düzenli aralıklarla yumurtlar. Yumurtalar yuvada belirince "Topla" ile sepete alınır, pazarda satılır; sepete sığmayan yumurtalar yuvada bekler. Kümes 5 seviyedir:
+- **Tavuk kümesi:** tarlanın kuzeyinde. Oyuncu seviye 8 olunca açılır; altın + odunla kurulur. Tavuklar kümesin önündeki bahçede gezer (yaklaşınca telaşla kaçarlar), düzenli aralıklarla yumurtlar. Yumurtalar yuvada belirince "Topla" ile sepete alınır, pazarda satılır; sepete sığmayan yumurtalar yuvada bekler. Kümes 5 seviyedir:
 
   | Seviye | Oyuncu sv. | Bedel | Tavuk | Yumurta / tur | Süre |
   |---|---|---|---|---|---|
-  | 1 (kurulum) | 5 | 60 altın, 8 odun | 2 | 2 | 90 sn |
-  | 2 | 7 | 160 altın, 12 odun | 3 | 3 | 75 sn |
-  | 3 | 9 | 340 altın, 18 odun | 4 | 4 | 60 sn |
-  | 4 | 11 | 650 altın, 26 odun, 2 elmas | 5 | 6 | 45 sn |
-  | 5 (MAKS) | 13 | 1200 altın, 40 odun, 5 elmas | 6 | 8 | 30 sn |
+  | 1 (kurulum) | 8 | 60 altın, 8 odun | 2 | 2 | 90 sn |
+  | 2 | 12 | 160 altın, 12 odun | 3 | 3 | 75 sn |
+  | 3 | 15 | 340 altın, 18 odun | 4 | 4 | 60 sn |
+  | 4 | 18 | 650 altın, 26 odun, 2 elmas | 5 | 6 | 45 sn |
+  | 5 (MAKS) | 22 | 1200 altın, 40 odun, 5 elmas | 6 | 8 | 30 sn |
 
   Değerler `src/data/animals.ts` içinde. Bina her seviyede görsel olarak da büyür (çiçek kutusu, yuva kulübeleri, horozlu rüzgârgülü, fener, altın yıldız).
-- **Mandıra:** evin kuzeybatısındaki kırmızı ahır. Oyuncu seviye 9 olunca açılır; kapıdan içeri girilir. İçeride 6 bölme var; inekler tek tek, **inek başına ödenerek** alınır ve **her inekten ayrı ayrı süt sağılır** (inek başına 2 dakikada 2 süt; süt pazarda 16 altın).
+- **Mandıra:** evin kuzeybatısındaki kırmızı ahır. Oyuncu seviye 14 olunca açılır; kapıdan içeri girilir. İçeride 6 bölme var; inekler tek tek, **inek başına ödenerek** alınır ve **her inekten ayrı ayrı süt sağılır** (inek başına 2 dakikada 2 süt; süt pazarda 16 altın).
 
   | Bölme | İnek | Fiyat | Oyuncu sv. |
   |---|---|---|---|
-  | 1 | Papatya | 120 | 9 |
-  | 2 | Benekli | 180 | 9 |
-  | 3 | Karamel | 260 | 10 |
-  | 4 | Sütlaç | 360 | 11 |
-  | 5 | Pamukçuk | 480 | 12 |
-  | 6 | Kakao | 640 | 13 |
-- **Sipariş panosu:** pazarın batısında kırmızı çatılı pano; oyuncu seviye 6 olunca açılır. Panoda köylülerin (Fırıncı Lale, Değirmenci Kemal, Aşçı Pofuduk...) 3 siparişi asılı durur; teslim edilen her siparişin yerine biraz sonra yenisi gelir. Değerler `src/data/orders.ts` içinde.
+  | 1 | Papatya | 120 | 14 |
+  | 2 | Benekli | 180 | 15 |
+  | 3 | Karamel | 260 | 17 |
+  | 4 | Sütlaç | 360 | 19 |
+  | 5 | Pamukçuk | 480 | 21 |
+  | 6 | Kakao | 640 | 23 |
+- **Sipariş panosu:** pazarın batısında kırmızı çatılı pano; oyuncu seviye 3 olunca açılır. Panoda köylülerin (Fırıncı Lale, Değirmenci Kemal, Aşçı Pofuduk...) 3 siparişi asılı durur; teslim edilen her siparişin yerine biraz sonra yenisi gelir. Değerler `src/data/orders.ts` içinde.
 
   | Yuva | Tür | İstek | Ödül |
   |---|---|---|---|
   | 1 | Hızlı | tek çeşit, az ürün ya da odun; bazen **Acil** (5 dk içinde teslim, ×1,5 altın; süre dolarsa müşteri gider) | ürün değeri ×1,3 |
-  | 2 | Büyük | sepetin yarısından fazlası, 1–2 çeşit | ×1,5, çoğunlukla 1 elmas |
+  | 2 | Büyük | sepetin %40–70'i, 1–2 çeşit (pahalı üründe daha az) | ×1,5, çoğunlukla 1 elmas |
   | 3 | Karışık | 2–3 çeşit, varsa yumurta/süt | ×1,7, bazen 1 elmas |
 
   - Gün ilerledikçe siparişler büyür ve yenilenme süresi uzar (ilk sipariş 15 sn'de, sonra +20 sn, en fazla 4 dk).
   - Beğenilmeyen sipariş **iki dokunuşla değiştirilir** (30 sn sonra yenisi gelir).
   - Günde **5 sipariş** tamamlanınca sandık açılır (seviyeyle büyüyen altın + 2 elmas + XP). Sayaç her gün sıfırlanır.
-  - Siparişlerin sepete girecek kısmı her zaman sepet kapasitesine sığar.
-- **Adanın Kalbi (seviye 13):** Nine, mantar evin altından gelen bir sesten bahseder. Evin içindeki kapaktan bodruma inilir; köklerin arasında Adanın Kalbi atar. İlk inişte Nine merdivenin başından seslenir ve Kalbi kısaca anlatır. Değerler `src/data/heart.ts` içinde.
+  - Siparişlerin sepete girecek kısmı her zaman sepete rahat sığar (en fazla %70).
+  - Sipariş XP'si: hızlı 0,6, büyük ve karışık 1 iş; acil +0,3.
+- **Adanın Kalbi (seviye 20):** Nine, mantar evin altından gelen bir sesten bahseder. Evin içindeki kapaktan bodruma inilir; köklerin arasında Adanın Kalbi atar. İlk inişte Nine merdivenin başından seslenir ve Kalbi kısaca anlatır. Değerler `src/data/heart.ts` içinde.
   - **İkram sepetleri:** her sepet birkaç kalem ister (ürün, odun, Nine'nin kalpleri). Kalemler parça parça bırakılabilir, ilerleme saklanır. Nine'nin kalpleri ayrı bir "harcanabilir" sayaçtan düşer; dostluk göstergesi azalmaz.
   - **Uyanış:** ilk ikram (6 buğday, 3 havuç, 2 yumurta, 2 kalp) Kalbi uyandırır ve kuzeydeki kırık köprüyü onarır: **Arka Vadi** açılır.
-  - **4 kök:** sıradaki basamaklarını oyuncu seçer (şimdilik her kökte 2 basamak, ileride 5).
+  - **4 kök, 5'er basamak:** sıradaki basamağı oyuncu seçer. Basamaklar oyuncu seviyesiyle açılır: 1. basamak sv 20, 2. sv 23, 3. sv 28, 4. sv 32, 5. sv 36. Sepetler yalnızca o seviyede üretilebilen ürünleri ister. Panelde her kökün 5 basamaklı merdiveni görünür (bitti ✓ / sıradaki / kilitli "Sv 32"); bitmiş kök altın bir "Tamamlandı" kartı alır, bodrumda beslenen köklerde ışıklı damar atar.
 
   | Kök | Her basamakta |
   |---|---|
-  | Toprak | ekinler %8 daha hızlı büyür |
-  | Sürü | kümes ve inekler %8 daha hızlı |
-  | Atölye | atölyeler %8 daha hızlı; 2. basamakta her atölyeye +1 üretim yuvası |
-  | Kıyı | Arka Vadi'de 3 yeni tarla |
+  | Toprak | ekinler %8 daha hızlı büyür (toplam %40) |
+  | Sürü | kümes ve inekler %8 daha hızlı (toplam %40) |
+  | Atölye | atölyeler %8 daha hızlı; 2. ve 4. basamakta her atölyeye +1 üretim yuvası |
+  | Kıyı | 1-2: Arka Vadi'de 3'er tarla · 3: Ambar, sepet +10 · 4: pazarda her şey %5 daha değerli · 5: ağaçlar iki kat hızlı biter, ağaç başına +1 odun |
 
-  - **Kilometre taşları** (toplam ikram): 1 → köprü, 3 → 3 elmas, 6 → 5 elmas.
+  - **Kilometre taşları** (toplam ikram): 1 → köprü, 3 → 3 elmas + 100 altın, 6 → 5 elmas + 250, 10 → 8 elmas + 500, 15 → 12 elmas + 900, 21 (hepsi) → 20 elmas + 1500.
 - **Arka Vadi ve atölyeler:** köprünün ötesindeki ikinci ada. Atölyeler 4. bölümde açılır, altın + odunla bir kez kurulur. Hammadde sepetten alınır, üretim sıraya girer (2 yuva), biten ürün "Topla" ile sepete alınır; sepet doluysa atölyede bekler. Tarifler `src/data/factories.ts` içinde.
 
   | Sv | Atölye | Tarifler |
@@ -139,14 +156,14 @@ Eski kayıtlarda önceden açılmış şeyler (kurulmuş kümes, alınmış inek
 Aylarca oynanan çiftlik oyunlarından (FarmVille, Hay Day, Stardew Valley, Animal Crossing) alınan dersler: geri dönme nedeni, uzun hedefler, takvim ve sürpriz. Hepsi sağ üstteki **Defter** düğmesinden izlenir. Hazır ödül varsa düğmede kırmızı sayı çıkar.
 
 - **Ustalık yıldızları:** her ekin, yumurta ve süt topladıkça 3 yıldıza kadar ustalaşılır. Yıldızlar ve verdikleri bonuslar: ★1 satış fiyatı +%10, ★2 her hasatta +1 ürün, ★3 büyüme süresi -%15. Her yıldız 1, 3 ya da 5 elmas verir. Eşikler `src/data/mastery.ts` içinde.
-- **Rozetler:** 35 uzun vadeli başarı (hasat, kazanç, kesim, sipariş, albüm, giriş, festival...). Hepsi elmas verir.
+- **Rozetler:** 37 uzun vadeli başarı (seviye 10, 20, 30 ve 40 rozetleri dahil) (hasat, kazanç, kesim, sipariş, albüm, giriş, festival...). Hepsi elmas verir.
 - **Koleksiyon albümü:** işler yapılırken nadir eşyalar düşer. 5 iş seti var: hasat, kesim, kümes ve ahır, sipariş, atölye. 4 festival seti de var. Eksik eşyaların çıkma olasılığı daha yüksektir. Set tamamlanınca elmas ve kalıcı %5 bonus gelir (büyüme, odun, sürü, fiyat, atölye). Veri `src/data/collections.ts` içinde.
 - **Günlük giriş takvimi** (seviye 2+): 7 günlük ödül şeridi. Bir gün kaçırılırsa sıfırlanmaz, kaldığın yerden devam eder.
-- **Gezgin tüccar Çıngıl** (seviye 3+): günde iki kez, ikişer saatliğine dükkânla pano arasına gelir. 3 teklif getirir (nadir albüm eşyası, indirimli ürün, odun, elmas), her biri ziyaret başına bir kez alınır.
-- **Uzun süreli ekinler:** ay çiçeği (4 saat, seviye 6) ve lavanta (8 saat, seviye 10). Sabah ekip akşam toplamak için.
-- **Hasat Şenliği (haftalık):** her pazartesi 8 görevlik yeni bir liste gelir. Görevler puan doldurur; 30, 50 ve 80 puanda birer sandık açılır.
-- **Mevsimler:** gerçek takvimin ayına göre adanın çimi, yaprakları, çiçekleri, gökyüzü ve sisi değişir. Kışın kar, ilkbaharda pembe yaprak, sonbaharda turuncu yaprak yağar. Her mevsimin yalnızca o mevsim ekilebilen bir ekini var (lale, karpuz, balkabağı, kış lahanası). Mevsim değişince "Yeni mevsim" kartı çıkar.
-- **Festivaller** (seviye 3+): her ayın 10–13'ünde dükkânın batısında renkli bir çadır kurulur. Festival görevleri ve mevsim ekini jeton kazandırır. Jetonlarla tezgâhtan festival albüm parçaları, elmas, altın ve festivale özel şapka alınır. Dört festival var: Bahar Çiçek Şenliği, Yaz Karpuz Şenliği, Hasat Panayırı ve Kış Fener Gecesi.
+- **Gezgin tüccar Çıngıl** (seviye 5+): günde iki kez, ikişer saatliğine dükkânla pano arasına gelir. 3 teklif getirir (nadir albüm eşyası, indirimli ürün, odun, elmas), her biri ziyaret başına bir kez alınır.
+- **Uzun süreli ekinler:** ay çiçeği (4 saat, seviye 11) ve lavanta (8 saat, seviye 16). Sabah ekip akşam toplamak için.
+- **Hasat Şenliği (haftalık, seviye 10+):** her pazartesi 8 görevlik yeni bir liste gelir. Görevler puan doldurur; 30, 50 ve 80 puanda birer sandık açılır.
+- **Mevsimler:** gerçek takvimin ayına göre adanın çimi, yaprakları, çiçekleri, gökyüzü ve sisi değişir. Kışın kar, ilkbaharda pembe yaprak, sonbaharda turuncu yaprak yağar. Her mevsimin yalnızca o mevsim ekilebilen bir ekini var (lale, karpuz, balkabağı, kış lahanası; seviye 6+). Mevsim değişince "Yeni mevsim" kartı çıkar.
+- **Festivaller** (seviye 7+): her ayın 10–13'ünde dükkânın batısında renkli bir çadır kurulur. Festival görevleri ve mevsim ekini jeton kazandırır. Jetonlarla tezgâhtan festival albüm parçaları, elmas, altın ve festivale özel şapka alınır. Dört festival var: Bahar Çiçek Şenliği, Yaz Karpuz Şenliği, Hasat Panayırı ve Kış Fener Gecesi.
 - **Admin:** "Uzun vadeli" bölümünden mevsim seçilir, festival açılıp kapatılır, festival jetonu, düşme garantisi, ustalık, haftalık görevler, tüccar ve giriş takvimi denenir.
 
 Takvimler oyun saatini kullanır (admin "zaman atla" ile birlikte ilerler). Kayıt sürümü 9: eski kayıtlar yeni alanları varsayılanla alır.
