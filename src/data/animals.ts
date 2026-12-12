@@ -78,4 +78,10 @@ export const PRODUCTS: Record<string, ProductDef> = {
   bread: { id: 'bread', name: 'Ekmek', sellPrice: 44, color: 0xe0a45c },
   cornbread: { id: 'cornbread', name: 'Mısır ekmeği', sellPrice: 140, color: 0xf2c14e },
   carrotcake: { id: 'carrotcake', name: 'Havuçlu kek', sellPrice: 85, color: 0xe88a3a },
+  cheese: { id: 'cheese', name: 'Peynir', sellPrice: 70, color: 0xffd45c },
+  butter: { id: 'butter', name: 'Tereyağı', sellPrice: 48, color: 0xfff0a0 },
+  strawberryjam: { id: 'strawberryjam', name: 'Çilek reçeli', sellPrice: 125, color: 0xe8344f },
+  carrotjam: { id: 'carrotjam', name: 'Havuç reçeli', sellPrice: 55, color: 0xff9a3c },
+  cookie: { id: 'cookie', name: 'Kurabiye', sellPrice: 120, color: 0xd9a066 },
+  strawberrycake: { id: 'strawberrycake', name: 'Çilekli pasta', sellPrice: 240, color: 0xff9ec7 },
 };

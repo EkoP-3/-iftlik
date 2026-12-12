@@ -4,7 +4,7 @@ import {
   COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL, COWS, DAIRY_UNLOCK_LEVEL,
 } from '../data/animals';
 import { CROP_BY_ID, CROPS, isRequestCrop } from '../data/crops';
-import { FACTORIES, FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from '../data/factories';
+import { FACTORIES, FACTORY_BY_ID, GOODS, RECIPE_BY_ID, type FactoryId } from '../data/factories';
 import {
   basketItems, basketKey, HEART_LEVEL, MILESTONES, ROOT_MAX, rootTierLevel, ROOTS_DEF, SHORE_PLOT_TIERS, SHORE_PLOTS_PER_TIER, type BasketKey, type RootId,
 } from '../data/heart';
@@ -590,7 +590,6 @@ export class Game {
     f.queue = [];
     if (id === 'mill') this.learn('mill');
     this.events.emit('factoryBuilt', { id });
-    this.addXp(15);
     this.changed();
     return { ok: true };
   }
@@ -643,7 +642,8 @@ export class Game {
     let free = basketCapacity(s) - basketCount(s);
     if (free <= 0) return { ok: false, reason: 'basket_full' };
     const items: Record<string, number> = {};
-    let xp = 0;
+    // Üretim XP vermez; yalnızca kaç işin sepete girdiği sayılır.
+    let collected = 0;
     f.queue = f.queue.filter((j) => {
       if (j.endsAt > t) return true;
       const r = RECIPE_BY_ID[j.recipe];
@@ -654,15 +654,14 @@ export class Game {
       s.stats.crafted += r.amount;
       this.count('craft', r.amount);
       this.count(`craft:${r.output}`, r.amount);
-      xp += r.xp;
+      collected += 1;
       return false;
     });
-    if (!xp) return { ok: false, reason: 'basket_full' };
+    if (!collected) return { ok: false, reason: 'basket_full' };
     const left = f.queue.filter((j) => j.endsAt <= t).length;
     if (id === 'mill') this.learn('mill');
     this.events.emit('craftCollected', { id, items, left });
     tryDrop(this, 'craft');
-    this.addXp(xp);
     this.changed();
     return { ok: true, items, left };
   }
@@ -673,9 +672,18 @@ export class Game {
     return f?.built ? factoryStatus(f, now()).ready : 0;
   }
 
-  /** Kurulu atölyelerin ürettiği ürünler (görev ve sipariş üretimi için). */
+  /**
+   * Kurulu atölyelerin ürettiği ürünler (görev ve sipariş üretimi için).
+   * Girdisi başka bir atölye ürünü olan tarif (kurabiye → tereyağı) yalnızca o ürün de yapılabiliyorsa sayılır.
+   */
   availableGoods(): string[] {
-    return FACTORIES.filter((f) => this.state.factories[f.id]?.built).flatMap((f) => this.recipesOf(f.id).map((r) => r.output));
+    let ok = FACTORIES.filter((f) => this.state.factories[f.id]?.built).flatMap((f) => this.recipesOf(f.id));
+    for (;;) {
+      const made = new Set(ok.map((r) => r.output));
+      const next = ok.filter((r) => Object.keys(r.inputs).every((k) => !GOODS.includes(k) || made.has(k)));
+      if (next.length === ok.length) return next.map((r) => r.output);
+      ok = next;
+    }
   }
 
   // --- Görevler: Nane Nine + misafirler ---

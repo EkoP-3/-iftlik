@@ -8,7 +8,7 @@ import { numLoc } from './core/tr';
 import { activeTweenCount, ease, tween, updateTweens } from './core/tween';
 import { COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL, COWS, DAIRY_UNLOCK_LEVEL } from './data/animals';
 import { CROP_BY_ID } from './data/crops';
-import { FACTORIES, FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from './data/factories';
+import { FACTORIES, FACTORY_BY_ID, RECIPE_BY_ID, recipeFor, type FactoryId } from './data/factories';
 import { HEART_LEVEL, ROOT_MAX, ROOTS_DEF } from './data/heart';
 import { levelUnlocks } from './data/levels';
 import { GUEST_BY_ID } from './data/guests';
@@ -1534,6 +1534,32 @@ async function boot(): Promise<void> {
     const plotTarget = ripe >= 0 ? PLOT_POSITIONS[ripe] : empty >= 0 ? PLOT_POSITIONS[empty] : null;
     const money = () => (basketCount(s) > 0 && ripe < 0 ? { dest: MARKET_POS, y: 4.6, in: 'out' as Where } : { dest: plotTarget, y: 2.4, in: 'out' as Where });
     const wood = () => ({ dest: nearestTree(treePh), y: 3.9, in: 'out' as Where });
+    const atFactory = (id: FactoryId) => ({ dest: FACTORY_POS[id], y: 5.2, in: 'out' as Where });
+    /** Ham ürünün kaynağı: yumurta kümeste, süt mandırada, ekin tarlada. */
+    const rawRoute = (id: string): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+      if (id === 'egg') return { dest: COOP_FRONT, y: 4.4, in: 'out' };
+      if (id === 'milk') {
+        if (where !== 'dairy') return { dest: DAIRY_FRONT, y: 5.8, in: 'out' };
+        const i = s.dairy.cows.findIndex((c) => cowPhase(c, nowMs, herdMultiplier(s, 'milk')).kind === 'ready');
+        return { dest: i >= 0 ? cowTop(i, 0) : null, y: 2.9, in: 'dairy' };
+      }
+      return cropPlot(id);
+    };
+    /**
+     * Atölye ürününe giden yol: atölye kurulmadıysa arsası; iş bitti, sürüyor ya da başlatılabiliyorsa atölye;
+     * değilse eksik girdinin kaynağı (girdi de bir atölye ürünüyse, örn. kurabiye için tereyağı, o atölye).
+     */
+    const craftRoute = (recipe: string, depth = 0): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+      const rc = RECIPE_BY_ID[recipe];
+      const f = s.factories[rc.factory];
+      if (!f.built) return atFactory(rc.factory);
+      const st = factoryStatus(f, nowMs);
+      const miss = game.missingFor(recipe);
+      if (st.ready || st.working || !miss.length) return atFactory(rc.factory);
+      const sub = recipeFor(miss[0].id);
+      if (sub && depth < 3) return craftRoute(sub.id, depth + 1);
+      return rawRoute(miss[0].id);
+    };
     switch (goal.type) {
       case 'plant': return { dest: empty >= 0 ? PLOT_POSITIONS[empty] : null, y: 2.4, in: 'out', tip: 'Tarlanın üstündeki butonla ek' };
       case 'earn': return money();
@@ -1562,8 +1588,8 @@ async function boot(): Promise<void> {
           const i = s.dairy.cows.findIndex((c) => cowPhase(c, nowMs, herdMultiplier(s, 'milk')).kind === 'ready');
           return { dest: i >= 0 ? cowTop(i, 0) : null, y: 2.9, in: 'dairy' };
         }
-        const rc = Object.values(RECIPE_BY_ID).find((r) => r.output === crop);
-        if (rc) return { dest: FACTORY_POS[rc.factory], y: 5.2, in: 'out' };
+        const rc = recipeFor(crop);
+        if (rc) return craftRoute(rc.id);
         return cropPlot(crop);
       }
       case 'unlock': {
@@ -1601,14 +1627,21 @@ async function boot(): Promise<void> {
         return { dest: FACTORY_POS[goal.id], y: 5.2, in: 'out' };
       }
       case 'craft': {
-        const rc = goal.item ? Object.values(RECIPE_BY_ID).find((r) => r.output === goal.item) : RECIPE_BY_ID.flour;
-        const id = rc?.factory ?? 'mill';
-        const f = s.factories[id];
-        if (!f.built) return { dest: FACTORY_POS[id], y: 5.2, in: 'out' };
-        const st = factoryStatus(f, nowMs);
-        const canStart = !!rc && f.queue.length < factorySlots(s, id) && game.missingFor(rc.id).length === 0;
-        if (st.ready || st.working || canStart) return { dest: FACTORY_POS[id], y: 5.2, in: 'out' };
-        return { dest: plotTarget, y: 2.4, in: 'out' };
+        if (goal.item) {
+          const rc = recipeFor(goal.item);
+          return rc ? craftRoute(rc.id) : { dest: plotTarget, y: 2.4, in: 'out' };
+        }
+        // Herhangi bir ürün: önce toplanacak ya da çalışan atölye, yoksa başlatılabilen ilk tarif.
+        for (const d of FACTORIES) {
+          const f = s.factories[d.id];
+          if (f.built && factoryStatus(f, nowMs).ready) return atFactory(d.id);
+        }
+        for (const d of FACTORIES) {
+          if (!s.factories[d.id].built) continue;
+          const rc = game.recipesOf(d.id).find((r) => game.missingFor(r.id).length === 0);
+          if (rc || factoryStatus(s.factories[d.id], nowMs).working) return atFactory(d.id);
+        }
+        return craftRoute('flour');
       }
     }
   };
@@ -1988,7 +2021,7 @@ async function boot(): Promise<void> {
         v.setHighlighted(hl);
         v.update(time, dt);
         const key = `f-${d.id}`;
-        const top = FACTORY_POS[d.id].clone().setY(d.id === 'mill' ? 5.4 : 4.4);
+        const top = FACTORY_POS[d.id].clone().setY(v.top);
         const cur = f.queue.find((j) => j.endsAt > nowMs);
         if (hl || !bridgeOpen) labels.remove(key);
         else if (!f.built) {

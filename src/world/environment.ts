@@ -26,7 +26,7 @@ function signTexture(text: string, bg: string, fg: string): THREE.CanvasTexture 
   g.font = '700 92px Fredoka, system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(text, 256, 86);
+  g.fillText(text, 256, 86, 456); // uzun yazı tabelaya sığsın diye daralır
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;

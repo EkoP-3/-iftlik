@@ -3,7 +3,7 @@ import { numDat, numLoc } from '../core/tr';
 import { COOP_LEVELS, COOP_MAX_LEVEL } from '../data/animals';
 import { GUEST_BY_ID } from '../data/guests';
 import { FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from '../data/factories';
-import { chapterOf, type ChapterDef } from '../data/chapters';
+import { CHAPTERS, chapterOf, type ChapterDef } from '../data/chapters';
 import { MILESTONES, ROOT_MAX, ROOT_TIER_LEVELS, ROOTS, ROOTS_DEF, type BasketKey, type RootId } from '../data/heart';
 import { CUSTOMERS, DAILY_ORDER_GOAL, KIND_INFO, ORDER_NOTES, chestReward } from '../data/orders';
 import { dative, itemLabel } from '../data/quests';
@@ -593,7 +593,7 @@ export class Hud {
           <div class="adm-row">${btn('switch', 'Kayıt değiştir')}${btn('reset', sure === 'reset' ? 'Emin misin?' : 'Bu kaydı sıfırla', 'danger')}</div></div>
         <div class="adm-sec"><div class="adm-h">Seviye <b>${s.level}</b> · Bölüm ${ch.n}: ${ch.title}</div>
           <div class="adm-row">${btn('lv-1', '–1')}${btn('lv+1', '+1')}${btn('lv+4', '+4')}</div>
-          <div class="adm-row">${[1, 2, 3, 4, 5].map((n) => btn(`ch${n}`, `Bölüm ${n}`, ch.n === n ? 'on' : 'cant')).join('')}</div></div>
+          <div class="adm-row">${CHAPTERS.map((c) => c.n).map((n) => btn(`ch${n}`, `Bölüm ${n}`, ch.n === n ? 'on' : 'cant')).join('')}</div></div>
         <div class="adm-sec"><div class="adm-h">Kaynak · ${ICONS.coin}${s.coins} ${ICONS.gem}${s.gems} ${ICONS.wood}${s.wood} ${ICONS.heart}${s.hearts}</div>
           <div class="adm-row">${btn('coins100', `+100 ${ICONS.coin}`)}${btn('coins1000', `+1000 ${ICONS.coin}`)}${btn('gems', `+10 ${ICONS.gem}`)}${btn('wood', `+20 ${ICONS.wood}`)}${btn('hearts', `+10 ${ICONS.heart}`)}</div>
           <div class="adm-row">${btn('fill', `Sepete +5 ${ICONS.basket}`)}${btn('empty', 'Sepeti boşalt', 'cant')}</div></div>
@@ -1072,7 +1072,7 @@ export class Hud {
           <div class="rc-body">
             <div class="rc-name">${itemName(r.output)}${r.amount > 1 ? ` ×${r.amount}` : ''} <span class="rc-val">${ICONS.coin}${itemPrice(r.output) * r.amount}</span></div>
             <div class="rc-ins">${ins}</div>
-            <div class="rc-sub">${ICONS.clock}${formatDuration(r.seconds * mult)} · +${r.xp} XP</div>
+            <div class="rc-sub">${ICONS.clock}${formatDuration(r.seconds * mult)}</div>
           </div>
           <button class="buy ${can ? '' : 'cant'}" data-start="${r.id}">Başlat</button>
         </div>`;

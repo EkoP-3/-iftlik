@@ -47,7 +47,7 @@ export type Goal =
   /** Adanın Kalbi'ne count ikram sun (sayaç). */
   | { type: 'offer'; count: number }
   /** Atölyeyi kur (durum). */
-  | { type: 'workshop'; count: 1; id: 'mill' | 'bakery' }
+  | { type: 'workshop'; count: 1; id: FactoryId }
   /** Atölyede count ürün üret ve topla (sayaç; item verilirse yalnızca o ürün). */
   | { type: 'craft'; count: number; item?: string };
 
@@ -88,6 +88,7 @@ export interface QuestDef {
 
 import { PRODUCTS } from './animals';
 import { CROP_BY_ID } from './crops';
+import type { FactoryId } from './factories';
 import { giverName } from './names';
 import { bonusReward, questReward } from './rewards';
 
@@ -553,6 +554,63 @@ export const STORY_QUESTS: QuestDef[] = [
     outro: [
       { who: 'nine', mood: 'love', text: 'Sıcak ekmek, taze tereyağı... Bundan güzel sabah olur mu?' },
       { who: 'nine', mood: 'happy', text: 'Çiftliğin ünü kasabayı aştı evladım. Yakında adaya misafirler gelir, görürsün!' },
+    ],
+  },
+  {
+    id: 'p1', title: "Arka Vadi'de Peynirhane'yi kur", goal: { type: 'workshop', count: 1, id: 'creamery' }, minLevel: 27,
+    reward: { coins: 300, xp: 42, wood: 10 },
+    intro: [
+      { who: 'nine', mood: 'surprised', text: 'İnekler o kadar çok süt veriyor ki şişeler kilere sığmıyor!' },
+      { who: 'nine', mood: 'happy', text: 'Vadide küçük bir peynirhane kuralım: sütü mayalayıp tekerlek peynir yaparız, çalkalayıp tereyağı.' },
+    ],
+    early: [
+      { who: 'nine', mood: 'surprised', text: 'Peynirhaneyi kurmuşsun! Vadiden taze peynir kokusu geliyor.' },
+    ],
+    accept: 'Peynirhaneyi kuruyorum!',
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Deden kahvaltıda peynirsiz oturmazdı. Şimdi sofrayı biz kuruyoruz!' },
+    ],
+  },
+  {
+    id: 'p2', title: 'Peynirhanede 2 peynir yap', goal: { type: 'craft', count: 2, item: 'cheese' }, minLevel: 27,
+    reward: { coins: 260, xp: 42, gems: 1 },
+    intro: [
+      { who: 'nine', mood: 'wink', text: 'Peynirhaneye süt götür. Tekerlek peynir sabır ister ama tadı her şeye değer!' },
+    ],
+    early: [
+      { who: 'nine', mood: 'happy', text: 'Peynir de mi yaptın? Kokusu buraya kadar geliyor!' },
+    ],
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Bir dilim bana, bir dilim sana. Bir dilim de misafirlerimize!' },
+    ],
+  },
+  {
+    id: 'r1', title: "Arka Vadi'de Reçelhane'yi kur", goal: { type: 'workshop', count: 1, id: 'jam' }, minLevel: 31,
+    reward: { coins: 400, xp: 47, wood: 12 },
+    intro: [
+      { who: 'nine', mood: 'love', text: 'Bilir misin, dedenle ilk tanıştığımız gün bana bir kavanoz çilek reçeli getirmişti.' },
+      { who: 'nine', mood: 'happy', text: 'Vadideki son arsaya bir reçelhane kuralım. Bakır kazan, şeker, meyve... Ada mis gibi kokacak!' },
+    ],
+    early: [
+      { who: 'nine', mood: 'surprised', text: 'Vadide pembe bir bina mı gördüm? Reçelhaneyi kurmuşsun!' },
+    ],
+    accept: 'Reçelhaneyi kuruyorum!',
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Bacasından pembe buhar çıkıyor! Deden görseydi çok sevinirdi.' },
+    ],
+  },
+  {
+    id: 'r2', title: 'Reçelhanede 2 çilek reçeli kaynat', goal: { type: 'craft', count: 2, item: 'strawberryjam' }, minLevel: 31,
+    reward: { coins: 340, xp: 47, gems: 2 },
+    intro: [
+      { who: 'nine', mood: 'wink', text: 'Reçelhaneye çilek götür, iki kavanoz kaynat. Biri kahvaltıya, biri kışa!' },
+    ],
+    early: [
+      { who: 'nine', mood: 'happy', text: 'Reçel de mi kaynattın? Kavanozlar ışıl ışıl!' },
+    ],
+    outro: [
+      { who: 'nine', mood: 'love', text: 'Ellerine sağlık evladım. Bu ada yeniden bir yuva oldu, hem de senin sayende.' },
+      { who: 'nine', mood: 'happy', text: 'Bundan sonra her gün sana küçük ricalarım olacak. Gerisi senin; çiftliğin keyfini çıkar!' },
     ],
   },
 ];
