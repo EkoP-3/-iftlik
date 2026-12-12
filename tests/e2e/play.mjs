@@ -303,15 +303,15 @@ async function run(name, viewport, isMobile) {
     }
   }
 
-  // Tavuk kümesi: seviye 3'te açılır, kurulur, yumurta verir, toplanır.
+  // Tavuk kümesi: seviye 8'de açılır (COOP_UNLOCK_LEVEL), kurulur, yumurta verir, toplanır.
   {
     await page.waitForTimeout(500);
     const c = await f(() => window.__farm.coop);
     await walk(c.x, c.z);
     const tg = await f(() => window.__farm.target());
     if (tg?.kind !== 'coop') throw new Error(`kümes hedeflenmedi: ${JSON.stringify(tg)}`);
-    if (await page.locator('[data-action="coop-panel"]').count()) throw new Error('kümes seviye 5 olmadan açılmamalı');
-    await f(() => { const s = window.__farm.game.state; s.level = 5; s.coins += 200; s.wood += 20; });
+    if (await page.locator('[data-action="coop-panel"]').count()) throw new Error('kümes seviye 8 olmadan açılmamalı');
+    await f(() => { const s = window.__farm.game.state; s.level = 8; s.coins += 200; s.wood += 20; });
     await page.locator('[data-action="coop-panel"]').click();
     await page.locator('[data-coop]').click();
     await page.waitForTimeout(1200);
@@ -332,15 +332,15 @@ async function run(name, viewport, isMobile) {
     if (s.coop.level !== 1 || s.basket.egg !== 2) throw new Error('kümes kaydı yüklenmedi');
   }
 
-  // Mandıra: seviye 5'te açılır; içeri girilir, inek başına ödenir, her inekten ayrı süt sağılır.
+  // Mandıra: seviye 14'te açılır (DAIRY_UNLOCK_LEVEL); içeri girilir, inek başına ödenir, her inekten ayrı süt sağılır.
   {
     await page.waitForTimeout(400);
     const d = await f(() => window.__farm.dairy);
     await walk(d.x, d.z);
     const tg = await f(() => window.__farm.target());
     if (tg?.kind !== 'dairy') throw new Error(`mandıra hedeflenmedi: ${JSON.stringify(tg)}`);
-    if (await page.locator('[data-action="enter-dairy"]').count()) throw new Error('mandıra seviye 9 olmadan açılmamalı');
-    await f(() => { const s = window.__farm.game.state; s.level = 9; s.coins += 400; });
+    if (await page.locator('[data-action="enter-dairy"]').count()) throw new Error('mandıra seviye 14 olmadan açılmamalı');
+    await f(() => { const s = window.__farm.game.state; s.level = 14; s.coins += 400; });
     await page.locator('[data-action="enter-dairy"]').click();
     await page.waitForFunction(() => window.__farm.where === 'dairy' && !window.__farm.switching, null, { timeout: 5000 });
     await page.waitForTimeout(400);
@@ -408,10 +408,10 @@ async function run(name, viewport, isMobile) {
     if (await f(() => window.__farm.questsHidden)) throw new Error('evden çıkınca görev kartları dönmeli');
   }
 
-  // Misafir: seviye 9'da Postacı Diken gelir; tanışılır, ricası kabul edilir.
+  // Misafir: seviye 26'da Postacı Diken gelir; tanışılır, ricası kabul edilir.
   {
-    await f(() => { const g = window.__farm.game; g.state.level = 16; g.state.xp = 0; while (g.state.level < 17) g.gainXp(5); });
-    // Seviye 17: 5. bölüm kartı (Misafirler)
+    await f(() => { const g = window.__farm.game; g.state.level = 25; g.state.xp = 0; while (g.state.level < 26) g.gainXp(5); });
+    // Seviye 26: 5. bölüm kartı (Misafirler)
     await page.locator('.chapter-card').waitFor({ timeout: 4000 });
     await page.waitForTimeout(400);
     await shot('14e-chapter-card');
@@ -476,7 +476,7 @@ async function run(name, viewport, isMobile) {
     if (!(await f(() => window.__farm.valleyOpen))) throw new Error('köprü onarılmadı');
   }
 
-  // Arka Vadi: köprüden geç, değirmeni kur, un öğüt, topla.
+  // Arka Vadi: köprüden geç, değirmeni kur (seviye 21), un öğüt, topla.
   {
     for (const [x, z] of [[2.6, -4.2], [1.6, -11], [0.8, -17.4]]) await walk(x, z);
     await shot('20-bridge');
@@ -571,7 +571,7 @@ async function run(name, viewport, isMobile) {
     s = await state();
     if (s.hat !== 'flower' || !s.hats.includes('flower')) throw new Error(`festival şapkası alınmadı: ${s.hat}`);
     await shot('27-book-festival');
-    for (const [tab, n] of [['album', '28-book-album'], ['mastery', '29-book-mastery'], ['badges', '30-book-badges']]) {
+    for (const [tab, n] of [['road', '27b-book-road'], ['album', '28-book-album'], ['mastery', '29-book-mastery'], ['badges', '30-book-badges']]) {
       await page.locator(`[data-tab="${tab}"]`).click();
       await page.waitForTimeout(300);
       await shot(n);
@@ -613,6 +613,33 @@ async function run(name, viewport, isMobile) {
     await first.click();
     await page.waitForTimeout(300);
     if ((await state()).plots[0].cropId !== cropId) throw new Error(`soldaki ekin ekilmedi: ${cropId}`);
+
+    // Çanta neredeyse doluyken hasat: sığan kadarı alınır, kalanı tarlada bekler (46 çilek hatası).
+    await f(() => {
+      const g = window.__farm.game, s = g.state;
+      Object.assign(s.plots[0], { cropId: null, plantedAt: 0, taken: 0 });
+      s.basket = {}; s.basket.egg = window.__farm.basketCap() - 1;
+      g.plant(0, 'wheat'); g.touch();
+    });
+    await f(() => window.__farm.skip(25));
+    await page.waitForTimeout(400);
+    await act();
+    await page.waitForTimeout(500);
+    s = await state();
+    {
+      const cap = await f(() => window.__farm.basketCap());
+      const total = Object.values(s.basket).reduce((a, b) => a + b, 0);
+      if (s.basket.wheat !== 1 || total !== cap || s.plots[0].cropId !== 'wheat' || !(s.plots[0].taken > 0)) {
+        throw new Error(`kısmi hasat olmadı: ${JSON.stringify({ basket: s.basket, cap, plot: s.plots[0] })}`);
+      }
+    }
+    await shot('33b-partial-harvest');
+    await f(() => { const s = window.__farm.game.state; s.basket = {}; window.__farm.game.touch(); });
+    await page.waitForTimeout(200);
+    await act();
+    await page.waitForTimeout(500);
+    s = await state();
+    if (!(s.basket.wheat >= 2) || s.plots[0].cropId) throw new Error(`kalan hasat alınmadı: ${JSON.stringify({ basket: s.basket, plot: s.plots[0] })}`);
 
     // Giyilen hediye: admin düğmesiyle atkı takılır; portrede ve 3D'de görünür, oyuncu da konuşur.
     await admin('wear');

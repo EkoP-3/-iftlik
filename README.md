@@ -24,7 +24,7 @@ URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?sl
 - **Oyunum** (`ciftlik.save`): asıl kayıt; güncellemelerde **hiç silinmez**.
 - **Test kaydı** (`ciftlik.save.test`): `src/config.ts` içindeki `RESET_ON_UPDATE = true` iken her yeni build'de kendiliğinden sıfırlanır (kartta "yeni sürüm: sıfırlandı" rozeti). "Sıfırdan" düğmesiyle elle de sıfırlanabilir. Test kaydındayken ekranın üstünde "TEST" etiketi durur.
 
-**Admin paneli:** iki kayıtta da seviye rozetinin yanındaki anahtar düğmesiyle açılır. Kayıt değiştir / sıfırla; seviye –1, +1, +4 ve Bölüm 1–5'e atla (seviye atlarken gerçek seviye olayları çalışır, açılımlar ve misafirler doğru gelir); altın, elmas, odun, kalp; sepeti doldur / boşalt; zamanı +1 dk / +10 dk / +1 sa / yarına sar; Nine'nin görevini hazırla, hikâyede atla, günlük sınırları sıfırla, misafir ricalarını hazırla; FPS göstergesi. Mantık `src/game/admin.ts` içinde.
+**Admin paneli:** iki kayıtta da seviye rozetinin yanındaki anahtar düğmesiyle açılır. Kayıt değiştir / sıfırla; seviye –1, +1, +4 ve Bölüm 1–6'ya atla (seviye atlarken gerçek seviye olayları çalışır, açılımlar ve misafirler doğru gelir); altın, elmas, odun, kalp; sepeti doldur / boşalt; zamanı +1 dk / +10 dk / +1 sa / yarına sar; Nine'nin görevini hazırla, hikâyede atla, günlük sınırları sıfırla, misafir ricalarını hazırla; FPS göstergesi. Mantık `src/game/admin.ts` içinde.
 
 **Zaman ve kayıt:** zamanı ileri saran her şey (admin, "yarına atla") ofsetini kayda yazar; oyun yeniden açılınca saat asla geri gitmez, bu yüzden bekleme süreleri gir-çık yapınca bozulmaz. Oyun her değişiklikten 1 sn sonra, ayrıca 15 sn'de bir ve sayfa gizlenince kaydedilir.
 
@@ -61,7 +61,7 @@ Tarlalar da seviyeyle açılır (4. tarla sv 2, sonra 4, 6, 9, 12, 17). Güçlen
 
 ## Oyunda neler var
 - **Mantar ev:** başlangıçta karşında duran ev. Kapıya yaklaşınca "Gir" butonu çıkar; içeride küçük bir sera var.
-- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (28 görevlik hikâye, aralarda ve sonrasında günlük ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve Nine'ninkiler +1 kalp (dostluk) verir.
+- **Nane Nine ve görevler:** Nine ile konuşunca hikâyeli görevler verir (30 görevlik hikâye, aralarda ve sonrasında günlük ricalar). Görevler `src/data/quests.ts` içinde. Her görev altın / elmas / XP / odun ve Nine'ninkiler +1 kalp (dostluk) verir.
   - **İki iz:** hikâye görevlerinde günlük sınır yoktur; Nine ilk gün her şeyi art arda öğretir (ek, buğday, odun, pazar, **dükkândan güçlendirme (u1)**, …). Sıradaki hikâye görevi seviye bekliyorsa Nine bir kez "Seviye X olunca sana anlatacağım bir şey var" der ve araya **günlük ricalar** koyar; seviye gelince (rica henüz kabul edilmediyse) hikâye öne geçer.
   - **Günde 3 rica:** günlük ricalar (hikâye dışı) günde en fazla 3 tanedir; sonra "yarın yine gel" der. Yeni gün yerel gece yarısında başlar. Test döneminde Nine'nin "dinleniyor" konuşmasında **"Yarına atla (test)"** seçeneği vardır.
   - **Ödüller tek formülle** (`src/data/rewards.ts`): ölçü istenenlerin pazar değeridir. Sipariş = değer × 1,4 / 1,6 / 1,8 (hızlı / büyük / karışık; acil ×1,4) + 5; rica = değer × 1,8 + 10 + seviye (+1 kalp). Emek görevleri (ekim, kesim, sipariş, iyilik) değere çevrilir. Hikâye ödülleri aynı eğriye göre elle ayarlıdır. XP işin büyüklüğüne değil seviyeye göredir (yukarıdaki seviye yolu).
@@ -141,14 +141,16 @@ Tarlalar da seviyeyle açılır (4. tarla sv 2, sonra 4, 6, 9, 12, 17). Güçlen
   | Kıyı | 1-2: Arka Vadi'de 3'er tarla · 3: Ambar, sepet +10 · 4: pazarda her şey %5 daha değerli · 5: ağaçlar iki kat hızlı biter, ağaç başına +1 odun |
 
   - **Kilometre taşları** (toplam ikram): 1 → köprü, 3 → 3 elmas + 100 altın, 6 → 5 elmas + 250, 10 → 8 elmas + 500, 15 → 12 elmas + 900, 21 (hepsi) → 20 elmas + 1500.
-- **Arka Vadi ve atölyeler:** köprünün ötesindeki ikinci ada. Atölyeler 4. bölümde açılır, altın + odunla bir kez kurulur. Hammadde sepetten alınır, üretim sıraya girer (2 yuva), biten ürün "Topla" ile sepete alınır; sepet doluysa atölyede bekler. Tarifler `src/data/factories.ts` içinde.
+- **Arka Vadi ve atölyeler:** köprünün ötesindeki ikinci ada. Değirmen 4. bölümde, Fırın ve Peynirhane 5. bölümde, Reçelhane 6. bölümde açılır; her biri altın + odunla bir kez kurulur. Her tarifin kendi açılış seviyesi vardır. Hammadde sepetten alınır, üretim sıraya girer (2 yuva), biten ürün "Topla" ile sepete alınır; sepet doluysa atölyede bekler. Tarifler `src/data/factories.ts` içinde.
 
-  | Sv | Atölye | Tarifler |
+  | Sv | Atölye | Tarifler (açılış seviyesi) |
   |---|---|---|
-  | 14 | Değirmen | 3 buğday → un (1 dk) · 2 mısır → mısır unu (2 dk) |
-  | 16 | Fırın | 2 un → ekmek (2 dk) · 2 mısır unu + 1 yumurta → mısır ekmeği (3 dk) · 2 un + 2 havuç + 1 yumurta → havuçlu kek (5 dk) |
+  | 21 | Değirmen | 3 buğday → un, 1 dk (21) · 2 mısır → mısır unu, 2 dk (22) |
+  | 24 | Fırın | 2 un → ekmek, 2 dk (24) · 2 mısır unu + 1 yumurta → mısır ekmeği, 3 dk (25) · 2 un + 2 havuç + 1 yumurta → havuçlu kek, 5 dk (27) · 2 un + 1 tereyağı + 1 yumurta → kurabiye, 4 dk (33) · 2 un + 1 çilek reçeli + 1 süt → çilekli pasta, 6 dk (37) |
+  | 27 | Peynirhane | 3 süt → tekerlek peynir, 2,5 dk (27) · 2 süt → tereyağı, 2 dk (29) |
+  | 31 | Reçelhane | 4 çilek → çilek reçeli, 4 dk (31) · 5 havuç → havuç reçeli, 3 dk 20 sn (35) |
 
-  İşlenmiş ürünler pazarda satılır, panodaki karışık siparişlerde ve Nine'nin ricalarında da istenir. Sırada: Peynirhane, Pastane, Reçelhane.
+  İşlenmiş ürünler pazarda satılır, panodaki karışık siparişlerde ve Nine'nin ricalarında da istenir. Peynirhane taş duvarlı, yuvarlak peynir tabelalı; Reçelhane bakır kazanlı, kavanoz raflı bir kulübe. İkisi de Arka Vadi'de değirmen ve fırının yanında durur. Hikâyenin son dört görevi bu iki atölyeyi kurdurur ve ilk ürünlerini yaptırır.
 - **Yön oku:** yeni oyuncunun karakterinin yanında, gidilecek yeri (mantar ev, tarla, koru, pazar, dükkân, kümes, mandıra, pano) gösteren küçük altın bir ok döner. Bu yerlerin hepsi bir kez kullanılınca ok kaybolur (kümes, mandıra ve pano, açıldıktan sonra listeye girer).
 - **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir.
 

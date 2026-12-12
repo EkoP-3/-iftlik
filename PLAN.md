@@ -93,19 +93,23 @@ Her faz sonunda size **telefonda açılan bir oyun linki**, ekran görüntüleri
 - **Faz 2 — Görsel kimlik:** Stil rehberi, Higgsfield modelleri ve optimizasyon, toon materyali, juice efektleri, yuvarlak UI, sesler.
 - **Faz 3 — İçerik:** Hayvanlar, üretim binaları, sipariş panosu, teslimat kamyonu, XP ve seviye, ambar, arazi genişletme, yardımcı işçi, tutorial.
 - **Faz 4 — Uzun vadeli oyun (tamam):** ustalık yıldızları ve rozetler, koleksiyon albümü, günlük giriş takvimi, gezgin tüccar, uzun süreli ekinler, haftalık Hasat Şenliği, mevsimler ve aylık festivaller (ayrıntı README'de).
-- **Sırada:** misafirlerle dostluk seviyeleri (kalpler, hediye, küçük sahneler), sonra dekorasyon ve çiftlik düzenleme; yerel bildirimler (Capacitor) APK aşamasında.
-- **Faz 5 — APK ve yayın:**
+- **Seviye yolu (tamam):** XP yalnızca işlerden gelir (hasattan gelmez), yeni XP eğrisi, 6 bölüm ve seviye 1–40 arasına yayılmış açılımlar; kademeli güçlendirmeler (sepet 12, hız 6, büyüme 7, verim 4 kademe); dolu çantada kısmi hasat; görev ve sipariş adetleri sepete göre; Peynirhane, Reçelhane, kurabiye ve çilekli pasta; Kalbin 3–5. basamakları; Defter'de "Yol" sekmesi; eski kayıtlar için seviye göçü (ayrıntı README'de).
+- **Sırada — Görselleştirme:** modeller, dokular, ışık ve efektlerle oyunun görünümünün elden geçirilmesi.
+- **Faz 5 — Dostluk seviyeleri:** misafirlerle kalp seviyeleri; konuşma, rica ve sevdiği hediyeyle artar; her eşikte küçük bir sahne ve ödül; Defter'de dostluk sekmesi.
+- **Faz 6 — Dekorasyon ve çiftlik düzenleme:** dükkânda süs eşyaları (çit, çiçek, fener, bank), düzenleme modunda yerleştirme, döndürme ve taşıma; tarla ve binaların da taşınması.
+- **Faz 7 — APK ve yayın:**
   - Capacitor Android projesi, uygulama ikonu ve açılış ekranı
+  - Yerel bildirimler ("ekinler hazır", "tüccar geldi")
   - İmzalı APK/AAB
   - AdMob ödüllü reklam, uygulama içi satın alma
   - Play Console dahili test
 
   Bu faz için Google Play geliştirici hesabı (25 $) ve AdMob hesabı gerekir.
-- **Faz 6 — Çevrimiçi (sonra):** Bulut kayıt, arkadaşlar ve ortak etkinlikler (Firebase veya benzeri).
+- **Faz 8 — Çevrimiçi (sonra):** Bulut kayıt, arkadaşlar ve ortak etkinlikler (Firebase veya benzeri).
 
 ## Sizden gerekenler
 1. **GitHub'da boş bir repo** (ör. `ciftlik-oyunu`). Bu ortam geçicidir; kodun kaybolmaması için şart. Oturuma ben bağlarım.
-2. **APK için ağ izni:** APK üretmek için Android SDK gerekir. SDK'nın indirildiği `dl.google.com` şu an engelli. Faz 5'te bu adres için ortam ayarı önereceğim, siz onaylayacaksınız. Olmazsa APK'yı GitHub Actions ile repoda ürettiririz.
+2. **APK için ağ izni:** APK üretmek için Android SDK gerekir. SDK'nın indirildiği `dl.google.com` şu an engelli. Faz 7'de bu adres için ortam ayarı önereceğim, siz onaylayacaksınız. Olmazsa APK'yı GitHub Actions ile repoda ürettiririz.
 3. **Higgsfield kredisi** ve oyun için bir çalışma adı.
 
 ## Doğrulama

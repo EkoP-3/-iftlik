@@ -27,7 +27,7 @@ import type { Mood } from './data/quests';
 import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_LEVELS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason, type GiverId } from './game/game';
 import {
-  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, factorySlots, factoryStatus, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, sellPrice, treePhase,
+  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, factorySlots, factoryStatus, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, sellPrice, treePhase, upgradeLevelNeed,
   upgradeCost, type CoopPhase, type CowPhase, type PlotPhase, type TreePhase,
 } from './game/rules';
 import { G } from './render/build';
@@ -315,6 +315,13 @@ async function boot(): Promise<void> {
     hud.floater(s.x, s.y, `-${CROP_BY_ID[cropId].seedCost} ${ICONS.coin}`);
   };
 
+  /** Sepet dolu uyarısı oturumda bir kez; sıradaki Büyük Sepet kademesi seviyeyle açıldıysa dükkânı hatırlatır. */
+  let toldFull = false;
+  const biggerBasketReady = () => {
+    const lvl = game.state.upgrades.basket;
+    const need = upgradeLevelNeed('basket', lvl);
+    return need !== null && need <= game.state.level;
+  };
   const harvest = (i: number) => {
     const r = game.harvest(i);
     if (!r.ok) return fail(r.reason);
@@ -332,7 +339,9 @@ async function boot(): Promise<void> {
     hud.floater(s.x, s.y, `+${r.amount} ${cropIcon(r.cropId)}`);
     if (r.left > 0) {
       hud.shakeBasket();
-      hud.toast(`Sepet doldu! Tarlada ${r.left} ${cropIcon(r.cropId)} kaldı, satıp geri gel`);
+      const tip = !toldFull && biggerBasketReady() ? ' · Dükkânda <b>Büyük Sepet</b> var' : '';
+      toldFull = true;
+      hud.toast(`Sepet doldu! Tarlada ${r.left} ${cropIcon(r.cropId)} kaldı, satıp geri gel${tip}`);
     }
   };
 
@@ -365,7 +374,6 @@ async function boot(): Promise<void> {
     hud.openBag({ sell: sellOne, sellAll: sell, shop: () => { hud.closeShop(); openShop(); } });
   };
   hud.onBag = openBag;
-  let toldFull = false;
 
   const unlockPlot = (i: number) => {
     const r = game.unlockPlot(i);
@@ -1796,6 +1804,7 @@ async function boot(): Promise<void> {
     dairyExit: DAIRY_EXIT,
     board: BOARD_FRONT,
     get boardOpen() { return hud.boardOpen; },
+    basketCap: () => basketCapacity(game.state),
     get panel() { return hud.livePanel; },
     tentPos: FEST_FRONT,
     traderPos: TRADER_POS,
@@ -1890,10 +1899,10 @@ async function boot(): Promise<void> {
     if (inp.zoom !== 1) rig.zoom(inp.zoom);
     const frozen = hud.shopOpen || dialog.isOpen || switching || talkWalk;
     if (!frozen) hud.setNearMarket(where === 'out' && player.position.distanceTo(MARKET_FRONT) < 3.2);
-    // Sepet ilk kez dolunca bir kez: dükkândaki Büyük Sepet'i hatırlat.
-    if (!toldFull && basketCount(game.state) >= basketCapacity(game.state) && game.state.upgrades.basket < UPGRADE_BY_ID.basket.maxLevel) {
+    // Sepet ilk kez dolunca bir kez: dükkândaki Büyük Sepet'i hatırlat (seviyesi yetiyorsa).
+    if (!toldFull && basketCount(game.state) >= basketCapacity(game.state)) {
       toldFull = true;
-      hud.toast(`${ICONS.basket} Sepet doldu! Dükkânda <b>Büyük Sepet</b> var`);
+      if (biggerBasketReady()) hud.toast(`${ICONS.basket} Sepet doldu! Dükkânda <b>Büyük Sepet</b> var`);
     }
 
     // Hareket: joystick/klavye kamera yönüne göre, yoksa otomatik yürüme (test botu).
