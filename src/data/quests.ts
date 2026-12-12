@@ -47,7 +47,7 @@ export type Goal =
   /** Adanın Kalbi'ne count ikram sun (sayaç). */
   | { type: 'offer'; count: number }
   /** Atölyeyi kur (durum). */
-  | { type: 'workshop'; count: 1; id: 'mill' | 'bakery' }
+  | { type: 'workshop'; count: 1; id: FactoryId }
   /** Atölyede count ürün üret ve topla (sayaç; item verilirse yalnızca o ürün). */
   | { type: 'craft'; count: number; item?: string };
 
@@ -88,6 +88,7 @@ export interface QuestDef {
 
 import { PRODUCTS } from './animals';
 import { CROP_BY_ID } from './crops';
+import type { FactoryId } from './factories';
 import { giverName } from './names';
 import { bonusReward, questReward } from './rewards';
 

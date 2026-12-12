@@ -6,6 +6,15 @@ const O = '#5a3b28'; // kontür
 const svg = (body: string) =>
   `<svg viewBox="0 0 32 32" class="icon" aria-hidden="true" fill="none" stroke="${O}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 
+/** Reçel kavanozu: reçel rengi, kumaş kapak rengi ve etiketteki küçük resim. */
+const jar = (jam: string, cloth: string, label: string) => svg(`
+    <path d="M8.5 12h15v13a4 4 0 01-4 4h-7a4 4 0 01-4-4z" fill="${jam}"/>
+    <path d="M6.5 11c0-2.2 1.8-3.5 4-3.5h11c2.2 0 4 1.3 4 3.5l-1 2.5h-17z" fill="${cloth}"/>
+    <circle cx="11" cy="10" r=".8" fill="#fff" stroke="none"/><circle cx="16" cy="9.6" r=".8" fill="#fff" stroke="none"/><circle cx="21" cy="10" r=".8" fill="#fff" stroke="none"/>
+    <path d="M8 13.5h16" stroke-width="1.8"/>
+    <rect x="10.5" y="16.5" width="11" height="8.5" rx="2.5" fill="#fff3e0" stroke-width="1.4"/>${label}
+    <path d="M11 27v-1.5" stroke="#fff" stroke-width="1.6"/>`);
+
 export const ICONS = {
   wheat: svg(`
     <path d="M16 29V11" />
@@ -190,6 +199,37 @@ export const ICONS = {
     <path d="M5 19c3 1.5 5-1 8 0s5 1.5 8 0 4 0 6 0" fill="none" stroke="#fff3e0" stroke-width="2.4"/>
     <path d="M14 7.5c1-2 3-2 4-3.5" stroke="#3f9f3e" stroke-width="2"/>
     <path d="M14.5 9l2.5-2.5 1 2.5z" fill="#ff8a2b" stroke-width="1.4"/>`),
+  cheese: svg(`
+    <path d="M4 17L21 6.5 28 17z" fill="#ffe27a"/>
+    <path d="M4 17h24v8.5a2 2 0 01-2 2H6a2 2 0 01-2-2z" fill="#ffc93c"/>
+    <circle cx="9.5" cy="22" r="2" fill="#f0a92c" stroke-width="1.4"/><circle cx="17.5" cy="23.5" r="1.5" fill="#f0a92c" stroke-width="1.4"/>
+    <circle cx="23" cy="20.5" r="1.2" fill="#f0a92c" stroke-width="1.4"/><ellipse cx="18.5" cy="13" rx="1.8" ry="1.1" fill="#f6c84a" stroke-width="1.4"/>`),
+  butter: svg(`
+    <ellipse cx="16" cy="24.5" rx="13" ry="4" fill="#bfe3ff"/>
+    <path d="M6 14.5h15v8H6z" fill="#ffe680"/>
+    <path d="M6 14.5l5-5h15l-5 5z" fill="#fff3b0"/>
+    <path d="M21 14.5l5-5v8l-5 5z" fill="#ffd95c"/>
+    <path d="M13 12h6" stroke="#fff" stroke-width="1.6"/>`),
+  strawberryjam: jar('#e8344f', '#ff9ec7', `
+    <path d="M16 23.2c-2-1-3-2.5-3-3.8 0-1.3 1.4-1.9 3-1.3 1.6-.6 3 0 3 1.3s-1 2.8-3 3.8z" fill="#ff4d6a" stroke-width="1.2"/>
+    <path d="M14.6 17.8l1.4 1 1.4-1" stroke="#3f9f3e" stroke-width="1.3"/>`),
+  carrotjam: jar('#ff9a3c', '#a6ec7c', `
+    <path d="M14 18.5c1.5-.8 3.2-.6 3.6.6.3.8-.3 1.7-1 2.7L14.6 24c-.3.4-.9.2-.8-.3l.5-2.9c.1-.9-.6-1.6-.3-2.3z" fill="#ff8a2b" stroke-width="1.2"/>
+    <path d="M15.5 18.2c.3-.8.8-1.4 1.6-1.7M14.6 18.3c-.3-.7-.8-1.2-1.4-1.4" stroke="#3f9f3e" stroke-width="1.2"/>`),
+  cookie: svg(`
+    <path d="M21.8 6.9a3 3 0 002.9 3.5 3 3 0 002.6 3.7A11.5 11.5 0 1121.8 6.9z" fill="#e8b06a"/>
+    <path d="M9 13.5c.8-2.2 2.4-3.8 4.4-4.6" stroke="#f6d3a0" stroke-width="2"/>
+    <ellipse cx="12" cy="17" rx="1.6" ry="1.2" fill="#6b4630" stroke="none"/><ellipse cx="18.5" cy="14" rx="1.3" ry="1" fill="#6b4630" stroke="none"/>
+    <ellipse cx="20" cy="21.5" rx="1.6" ry="1.2" fill="#6b4630" stroke="none"/><ellipse cx="13.5" cy="23.5" rx="1.2" ry=".9" fill="#6b4630" stroke="none"/>
+    <circle cx="24" cy="16.5" r=".8" fill="#6b4630" stroke="none"/>`),
+  strawberrycake: svg(`
+    <ellipse cx="16" cy="26.5" rx="13.5" ry="3.2" fill="#bfe3ff"/>
+    <path d="M5 14v9.5c0 2 5 3.5 11 3.5s11-1.5 11-3.5V14" fill="#fff3e0"/>
+    <path d="M5 19.5c0 2 5 3.5 11 3.5s11-1.5 11-3.5" stroke="#ff8fb8" stroke-width="2.2"/>
+    <ellipse cx="16" cy="14" rx="11" ry="4" fill="#ffc4da"/>
+    <path d="M7 16.5v2M11.5 17.6v2.4M20.5 17.6v1.8M25 16.5v2.2" stroke="#ffc4da" stroke-width="2.2"/>
+    <path d="M11 9.5c-1.6 0-2.4 1.2-2 2.4s1.4 2 2 2.4c.6-.4 1.6-1.2 2-2.4s-.4-2.4-2-2.4zM16 7.5c-1.6 0-2.4 1.2-2 2.4s1.4 2 2 2.4c.6-.4 1.6-1.2 2-2.4s-.4-2.4-2-2.4zM21 9.5c-1.6 0-2.4 1.2-2 2.4s1.4 2 2 2.4c.6-.4 1.6-1.2 2-2.4s-.4-2.4-2-2.4z" fill="#ff4d6a" stroke-width="1.4"/>
+    <path d="M10 9.6l1 .7 1-.7M15 7.6l1 .7 1-.7M20 9.6l1 .7 1-.7" stroke="#3f9f3e" stroke-width="1.3"/>`),
   mill: svg(`
     <path d="M11 28l2-15h6l2 15z" fill="#fff3e0"/>
     <path d="M10.5 13.5L16 8l5.5 5.5z" fill="#e8594f"/>
@@ -202,6 +242,23 @@ export const ICONS = {
     <path d="M11 28v-6a5 5 0 0110 0v6" fill="#5a3b28" stroke-width="1.6"/>
     <path d="M13 26.5h6" stroke="#ff8a2b" stroke-width="2"/>
     <rect x="20" y="4" width="4" height="7" rx="1" fill="#c0653d" stroke-width="1.6"/>`),
+  creamery: svg(`
+    <path d="M3 15L16 4l13 11" fill="#6fb0ea" stroke-width="2.4"/>
+    <path d="M6 14v14h20V14" fill="#fdf9f0"/>
+    <path d="M6 22.5h20" stroke-width="1.6"/><path d="M6.8 23.3h18.4v4H6.8z" fill="#bfe3ff" stroke="none"/>
+    <path d="M9.5 28v-6.5a2.5 2.5 0 015 0V28" fill="#5aa8ff" stroke-width="1.6"/>
+    <circle cx="16" cy="11.6" r="3" fill="#ffd45c" stroke-width="1.6"/>
+    <circle cx="15" cy="11" r=".8" fill="#e0a12c" stroke="none"/><circle cx="17.2" cy="12.4" r=".6" fill="#e0a12c" stroke="none"/>
+    <rect x="18" y="16.5" width="5" height="4.5" rx="1.2" fill="#9fe3ff" stroke-width="1.4"/>
+    <path d="M2 28h28" />`),
+  jam: svg(`
+    <path d="M3 14L16 4l13 10" fill="#e8505f" stroke-width="2.4"/>
+    <path d="M6 13v15h20V13" fill="#ffc9d4"/>
+    <path d="M9 28v-6a2.5 2.5 0 015 0v6" fill="#c68a52" stroke-width="1.6"/>
+    <path d="M18 18h6v6.5a1.5 1.5 0 01-1.5 1.5h-3a1.5 1.5 0 01-1.5-1.5z" fill="#e8344f" stroke-width="1.4"/>
+    <path d="M17.2 17.2h7.6" stroke-width="2"/><path d="M19.6 20.5v3" stroke="#ff9ec7" stroke-width="1.4"/>
+    <circle cx="16" cy="10.5" r="1.9" fill="#ff4d6a" stroke-width="1.4"/>
+    <path d="M2 28h28" />`),
   shore: svg(`
     <path d="M3 20c3-6 8-9 13-9s10 3 13 9" fill="#8fd16a"/>
     <path d="M3 20h26" stroke-width="1.6"/>

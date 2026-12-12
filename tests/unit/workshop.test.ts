@@ -167,8 +167,10 @@ describe('atölyeler', () => {
   it('fırının tarifleri seviyeyle açılır; Atölye kökü yuva ekler', () => {
     const g = withMill(FACTORY_BY_ID.bakery.level);
     expect(g.buildFactory('bakery')).toEqual({ ok: true });
+    expect(g.recipesOf('bakery').map((r) => r.id)).toEqual(['bread']);
+    g.state.level = RECIPE_BY_ID.carrotcake.level;
     expect(g.recipesOf('bakery').map((r) => r.id)).toEqual(['bread', 'cornbread', 'carrotcake']);
-    g.state.level -= 1;
+    g.state.level = FACTORY_BY_ID.bakery.level - 1;
     expect(g.recipesOf('bakery')).toEqual([]);
     expect(factorySlots(g.state, 'bakery')).toBe(2);
     g.state.heart.roots.craft = 2;

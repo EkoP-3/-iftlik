@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { FactoryId } from '../data/factories';
 import { GUESTS } from '../data/guests';
 
 /**
@@ -106,13 +107,20 @@ export const BRIDGE_HALF_W = 1.05;
 /** Köprünün güney başı: kırıkken "Kapalı" tabelası burada. */
 export const BRIDGE_FRONT = v(BRIDGE_X, -17.4);
 
-/** Atölye arsaları (vadide). */
-export const FACTORY_POS: Record<string, THREE.Vector3> = {
+/**
+ * Atölye arsaları (vadide). Değirmen ve Fırın köprü tarafında; Peynirhane ve Reçelhane
+ * tarlaların batısında ve doğusunda (arsaları biraz daha küçük).
+ */
+export const FACTORY_POS: Record<FactoryId, THREE.Vector3> = {
   mill: v(-6.0, -29.6),
   bakery: v(6.2, -29.8),
+  creamery: v(-8.5, -37.6),
+  jam: v(8.5, -37.6),
 };
 /** Atölyenin önü: etkileşim noktası (atölyeler güneye bakar). */
-export const factoryFront = (id: string) => FACTORY_POS[id].clone().add(v(0, 2.7));
+export const factoryFront = (id: FactoryId) => FACTORY_POS[id].clone().add(v(0, 2.7));
+/** Vadi ortasından batı ve doğudaki atölyelere giden yan patikaların z'si (x yönünde uzanır). */
+export const VALLEY_SIDE_PATH_Z = -33.7;
 
 /** Vadideki tarlalar (Kıyı kökü açar): 2 sıra x 3. */
 const VALLEY_FIELD_X = [-3.7, 0, 3.7];
@@ -162,7 +170,7 @@ export function clampWalk(p: THREE.Vector3, bridgeOpen: boolean): void {
 export function isValleyReserved(x: number, z: number, pad = 0): boolean {
   const f = VALLEY_FIELD_BOUNDS;
   if (x > f.minX - pad && x < f.maxX + pad && z > f.minZ - pad && z < f.maxZ + pad) return true;
-  for (const id of Object.keys(FACTORY_POS)) {
+  for (const id of Object.keys(FACTORY_POS) as FactoryId[]) {
     const fp = FACTORY_POS[id];
     if (Math.hypot(x - fp.x, z - fp.z) < 3.6 + pad) return true;
     const fr = factoryFront(id);
@@ -170,5 +178,6 @@ export function isValleyReserved(x: number, z: number, pad = 0): boolean {
   }
   if (Math.abs(x - BRIDGE_X) < 2 + pad && z > -27 - pad) return true; // köprüden gelen yol
   if (Math.abs(x) < 1.6 + pad && z > -36 && z < -24) return true; // vadi patikası
+  if (Math.abs(x) < 8.6 + pad && Math.abs(z - VALLEY_SIDE_PATH_Z) < 0.9 + pad) return true; // yan patikalar
   return false;
 }

@@ -6,7 +6,7 @@ import { toon } from '../render/toon';
 import { sign, type Obstacle } from './environment';
 import {
   BRIDGE_FRONT, BRIDGE_HALF_W, BRIDGE_X, BRIDGE_Z0, BRIDGE_Z1, isValleyReserved, VALLEY_CENTER, VALLEY_FIELD_BOUNDS,
-  VALLEY_RADIUS,
+  VALLEY_RADIUS, VALLEY_SIDE_PATH_Z,
 } from './layout';
 
 /**
@@ -144,6 +144,8 @@ export class ValleyView {
     for (let i = 0; i < 4; i++) stone(-1.2 - i * 1.25, -30.2 - i * 0.05);
     for (let i = 0; i < 4; i++) stone(1.4 + i * 1.25, -30.3 - i * 0.05);
     for (let i = 0; i < 3; i++) stone(0, -32 - i * 1.3);
+    // Yan patikalar: tarlaların önünden Peynirhane'ye (batı) ve Reçelhane'ye (doğu)
+    for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) stone(sx * (1.5 + i * 1.3), VALLEY_SIDE_PATH_Z + 0.6 - i * 0.3);
     // Köprünün ana ada tarafındaki yol
     for (let i = 0; i < 2; i++) stone(BRIDGE_X, -16.2 - i * 1.2);
     const path = vcMesh(merge(stones), vc());

@@ -1061,7 +1061,7 @@ export class Hud {
           <div class="rc-body">
             <div class="rc-name">${itemName(r.output)}${r.amount > 1 ? ` ×${r.amount}` : ''} <span class="rc-val">${ICONS.coin}${itemPrice(r.output) * r.amount}</span></div>
             <div class="rc-ins">${ins}</div>
-            <div class="rc-sub">${ICONS.clock}${formatDuration(r.seconds * mult)} · +${r.xp} XP</div>
+            <div class="rc-sub">${ICONS.clock}${formatDuration(r.seconds * mult)}</div>
           </div>
           <button class="buy ${can ? '' : 'cant'}" data-start="${r.id}">Başlat</button>
         </div>`;
