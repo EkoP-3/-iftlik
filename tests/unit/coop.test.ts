@@ -7,7 +7,7 @@ import { Game } from '../../src/game/game';
 import { basketCapacity, coopPhase } from '../../src/game/rules';
 import { createNewState, newQuestState } from '../../src/game/state';
 
-function rich(level = 13) {
+function rich(level = 22) {
   const s = createNewState(now());
   s.level = level;
   s.coins = 100000;
@@ -131,7 +131,7 @@ describe('tavuk kümesi', () => {
     const v2 = { getItem: () => JSON.stringify({ ...old, version: 2, quest: { index: 9, status: 'active', progress: 1 } }) } as unknown as Storage;
     const s = loadState(now(), v2);
     expect(s.coop).toEqual({ level: 0, startedAt: 0, waiting: 0 });
-    expect(STORY_QUESTS[s.quest.index].id).toBe('q10');
+    expect(STORY_QUESTS[s.quest.index].id).toBe('q11');
   });
 
   it('kümes açılınca yön oku onu da öğretir', () => {

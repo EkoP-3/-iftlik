@@ -1,9 +1,10 @@
 import { formatDuration, now } from '../core/time';
+import { numDat, numLoc } from '../core/tr';
 import { COOP_LEVELS, COOP_MAX_LEVEL } from '../data/animals';
 import { GUEST_BY_ID } from '../data/guests';
 import { FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from '../data/factories';
 import { chapterOf, type ChapterDef } from '../data/chapters';
-import { MILESTONES, ROOT_MAX, ROOTS, ROOTS_DEF, type BasketKey, type RootId } from '../data/heart';
+import { MILESTONES, ROOT_MAX, ROOT_TIER_LEVELS, ROOTS, ROOTS_DEF, type BasketKey, type RootId } from '../data/heart';
 import { CUSTOMERS, DAILY_ORDER_GOAL, KIND_INFO, ORDER_NOTES, chestReward } from '../data/orders';
 import { dative, itemLabel } from '../data/quests';
 import { UPGRADE_BY_ID, UPGRADES } from '../data/upgrades';
@@ -438,7 +439,7 @@ export class Hud {
 
   /** Seviye atlama kartı: başlık ve altında en fazla üç küçük satır (yeni ekin, açılan yer …). */
   levelCard(level: number, lines: { icon: string; text: string }[], ms = 4200): void {
-    const rows = lines.slice(0, 3).map((l) => `<div class="lc-row"><span class="lc-ic">${l.icon}</span><span>${l.text}</span></div>`).join('');
+    const rows = lines.slice(0, 4).map((l) => `<div class="lc-row"><span class="lc-ic">${l.icon}</span><span>${l.text}</span></div>`).join('');
     const html = `<div class="lc-head"><span class="lc-badge">${level}</span><span>Seviye ${level}!</span><span class="lc-gem">+1 ${ICONS.gem}</span></div>${rows}`;
     // Seviye kartı sıranın önüne geçer.
     this.toastQueue.unshift({ html, cls: 'level-card', ms });
@@ -755,7 +756,7 @@ export class Hud {
       const upNeed = upgradeLevelNeed('basket', s.upgrades.basket) ?? 0;
       const upLine = !canUp || bc < cap * 0.8 ? ''
         : s.level < upNeed
-          ? `<div class="bag-up soft">${ICONS.basket}<span>Sıradaki <b>Büyük Sepet</b> seviye ${upNeed}'de açılır</span></div>`
+          ? `<div class="bag-up soft">${ICONS.basket}<span>Sıradaki <b>Büyük Sepet</b> seviye ${numLoc(upNeed)} açılır</span></div>`
           : `<button class="bag-up" data-shop>${ICONS.basket}<span>Dükkânda <b>Büyük Sepet</b>: ${cap} → ${cap + BASKET_PER_TIER}</span><span class="c-cost">${ICONS.coin}${fmt(upgradeCost('basket', s.upgrades.basket))}</span></button>`;
       this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive bag-panel">
         <div class="panel-head"><span style="width:42px"></span><h2>Çanta</h2><button class="close">✕</button></div>
@@ -866,7 +867,7 @@ export class Hud {
         }
         why = lacks.length ? `<div class="c-why">${lacks.join(' · ')}</div>` : '';
         const cost = `${ICONS.coin}${fmt(next.coins)} ${ICONS.wood}${next.wood}${next.gems ? ` ${ICONS.gem}${next.gems}` : ''}`;
-        btn = `<button class="buy wide ${lacks.length ? 'cant' : ''}" data-coop>${lvl === 0 ? 'Kümesi kur' : `Seviye ${lvl + 1}'e geliştir`}<span class="c-cost">${cost}</span></button>`;
+        btn = `<button class="buy wide ${lacks.length ? 'cant' : ''}" data-coop>${lvl === 0 ? 'Kümesi kur' : `Seviye ${numDat(lvl + 1)} geliştir`}<span class="c-cost">${cost}</span></button>`;
       }
       const ladder = COOP_LEVELS.map((d, i) => {
         const n = i + 1;
@@ -1058,7 +1059,7 @@ export class Hud {
       const all = def.recipes.filter((r) => r.level <= s.level + 2);
       const cards = all.map((r) => {
         if (r.level > s.level) {
-          return `<div class="rc locked"><span class="rc-ic">${icon(r.output)}</span><div class="rc-body"><div class="rc-name">${itemName(r.output)}</div><div class="rc-sub">${ICONS.lock} Seviye ${r.level}'de açılır</div></div></div>`;
+          return `<div class="rc locked"><span class="rc-ic">${icon(r.output)}</span><div class="rc-body"><div class="rc-name">${itemName(r.output)}</div><div class="rc-sub">${ICONS.lock} Seviye ${numLoc(r.level)} açılır</div></div></div>`;
         }
         const miss = game.missingFor(r.id);
         const ins = Object.entries(r.inputs).map(([k, n]) => {
@@ -1090,20 +1091,24 @@ export class Hud {
 
   /**
    * Adanın Kalbi paneli: üstte harcanabilir kalpler ve kilometre taşları; uyanmadıysa tek "Uyanış" sepeti,
-   * uyandıysa 4 kök sekmesi; seçili kökün sepeti (kalem kalem "Bırak" + "Hepsini bırak").
+   * uyandıysa 4 kök sekmesi ve seçili kökün basamak merdiveni (biten ✓, sıradaki, seviyesi gelmeyen kilitli).
+   * Sıradaki basamağın sepeti kalem kalem "Bırak" + "Hepsini bırak"; merdivendeki başka basamağa dokununca
+   * o basamağın ne istediği ve ne verdiği görünür. Bütün basamakları biten kök "Tamamlandı" kartı gösterir.
    */
   openHeart(h: { offer(key: BasketKey, id: string): void; offerAll(key: BasketKey): void }): void {
     const game = this.game;
     const rootIcon: Record<RootId, string> = { soil: ICONS.sprout, herd: ICONS.chicken, craft: ICONS.mill, shore: ICONS.shore };
     const lineIcon = (k: string) => (k === 'wood' ? ICONS.wood : k === 'heart' ? ICONS.heart : cropIcon(k));
-    let tab: RootId = (ROOTS.find((r) => game.state.heart.roots[r] === 0) ?? 'soil');
+    const start = () => ROOTS.find((r) => game.nextTier(r)?.open) ?? ROOTS.find((r) => game.nextTier(r)) ?? 'soil';
+    let tab: RootId = start();
+    /** Merdivende önizlenen basamak (null: sıradaki basamak). */
+    let pick: number | null = null;
     const sig = () => {
       const s = game.state;
-      return [tab, s.heart.total, JSON.stringify(s.heart.roots), JSON.stringify(s.heart.given), s.wood, game.spendableHearts(), JSON.stringify(s.basket)].join('|');
+      return [tab, pick, s.level, s.heart.total, JSON.stringify(s.heart.roots), JSON.stringify(s.heart.given), s.wood, game.spendableHearts(), JSON.stringify(s.basket)].join('|');
     };
     const basketHtml = (key: BasketKey, title: string, gives: string) => {
-      const lines = game.basketLines(key);
-      if (!lines) return `<div class="hb soon"><div class="hb-title">${title}</div><div class="hb-gives">Yakında: kök daha da derine uzanacak…</div></div>`;
+      const lines = game.basketLines(key) ?? [];
       const rows = lines.map((l) => {
         const done = l.given >= l.need;
         const can = game.canOffer(key, l.id);
@@ -1123,11 +1128,37 @@ export class Hud {
         <button class="buy wide ${any ? '' : 'cant'}" data-offer-all="${key}">Elindekileri bırak</button>
       </div>`;
     };
+    /** Kökün t. basamağının kartı: biten, beslenebilen ya da kilitli (seviye / önceki basamak). */
+    const tierHtml = (root: RootId, t: number) => {
+      const def = ROOTS_DEF[root];
+      const tier = def.tiers[t - 1];
+      const lv = game.state.heart.roots[root];
+      const title = `${t}. basamak`;
+      if (t <= lv) {
+        return `<div class="hb done"><div class="hb-title">${title} <span class="hb-tag">✓ Tamam</span></div><div class="hb-gives">${ICONS.star} ${tier.gives}</div></div>`;
+      }
+      const open = t === lv + 1 && game.rootTierOpen(t);
+      if (open) return basketHtml(`${root}:${t}`, title, tier.gives);
+      const why: string[] = [];
+      if (t > lv + 1) why.push(`Önce ${lv + 1}. basamak`);
+      if (!game.rootTierOpen(t)) why.push(`Seviye ${numLoc(ROOT_TIER_LEVELS[t - 1])} açılır`);
+      const pre = Object.entries(tier.items).map(([k, n]) => `<span>${lineIcon(k)}${n}</span>`).join('');
+      return `<div class="hb locked">
+        <div class="hb-title">${title}</div>
+        <div class="hb-gives">${ICONS.star} ${tier.gives}</div>
+        <div class="hb-pre">${pre}</div>
+        <div class="hb-why">${ICONS.lock} ${why.join(' · ')}</div>
+      </div>`;
+    };
     const draw = () => {
       const s = game.state;
       const hs = s.heart;
       const total = hs.total;
-      const miles = MILESTONES.map((m) => `<div class="hm ${total >= m.total ? 'on' : ''}"><b>${m.total}</b><span>${m.text}${m.reward?.gems ? ` · ${ICONS.gem}${m.reward.gems}` : ''}</span></div>`).join('');
+      const miles = MILESTONES.map((m) => {
+        const rw = m.reward;
+        const got = `${rw?.gems ? ` · ${ICONS.gem}${rw.gems}` : ''}${rw?.coins ? ` ${ICONS.coin}${rw.coins}` : ''}`;
+        return `<div class="hm ${total >= m.total ? 'on' : ''}"><b>${m.total}</b><span>${m.text}${got}</span></div>`;
+      }).join('');
       let body: string;
       if (!game.bridgeOpen()) {
         body = basketHtml('awaken', 'Uyanış ikramı', 'Kalp uyanır, Arka Vadi\'ye giden köprü onarılır');
@@ -1135,15 +1166,28 @@ export class Hud {
         const tabs = ROOTS.map((r) => {
           const lv = hs.roots[r];
           const pips = Array.from({ length: ROOT_MAX }, (_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('');
-          return `<button class="ht ${r === tab ? 'sel' : ''}" data-tab="${r}"><span class="ht-ic">${rootIcon[r]}</span><span class="ht-name">${ROOTS_DEF[r].name}</span><span class="ht-pips">${pips}</span></button>`;
+          return `<button class="ht ${r === tab ? 'sel' : ''} ${lv >= ROOT_MAX ? 'full' : ''}" data-tab="${r}"><span class="ht-ic">${rootIcon[r]}</span><span class="ht-name">${ROOTS_DEF[r].name}</span><span class="ht-pips">${pips}</span></button>`;
         }).join('');
         const def = ROOTS_DEF[tab];
-        const next = hs.roots[tab] + 1;
-        const tier = def.tiers[next - 1];
+        const lv = hs.roots[tab];
+        const next = lv + 1;
+        const steps = Array.from({ length: ROOT_MAX }, (_, k) => {
+          const t = k + 1;
+          const st = t <= lv ? 'done' : t === next && game.rootTierOpen(t) ? 'cur' : 'lock';
+          const sub = st === 'done' ? '✓' : st === 'cur' ? 'Sıradaki' : `Sv ${ROOT_TIER_LEVELS[k]}`;
+          const sel = (pick ?? (lv >= ROOT_MAX ? null : next)) === t;
+          return `<button class="hs ${st} ${sel ? 'sel' : ''}" data-step="${t}"><b>${t}</b><small>${sub}</small></button>`;
+        }).join('<i class="hs-link"></i>');
+        let card: string;
+        if (pick !== null) card = tierHtml(tab, pick);
+        else if (lv >= ROOT_MAX) {
+          const gl = def.tiers.map((t) => `<li>✓ ${t.gives}</li>`).join('');
+          card = `<div class="hb full"><div class="hb-title">${ICONS.star} Tamamlandı</div><div class="hb-sub">${def.name} kökü tamamen büyüdü; bütün basamakları işliyor.</div><ul class="hb-gl">${gl}</ul></div>`;
+        } else card = tierHtml(tab, next);
         body = `<div class="ht-row">${tabs}</div>
           <div class="hr-blurb">${rootIcon[tab]}<span><b>${def.name} kökü</b> · ${def.blurb}</span></div>
-          ${next > ROOT_MAX ? '<div class="hb soon"><div class="hb-title">Kök tamamen büyüdü!</div></div>'
-            : basketHtml(`${tab}:${next}`, `${next}. basamak`, tier?.gives ?? '')}`;
+          <div class="hs-row">${steps}</div>
+          ${card}`;
       }
       this.mountPanel('heart-panel', 'Adanın Kalbi', `
         <div class="hh"><span class="hh-heart">${ICONS.heart}<b>${game.spendableHearts()}</b></span><span class="hh-txt">Nine'nin kalplerini de ikram edebilirsin; dostluğunuz azalmaz.</span></div>
@@ -1151,6 +1195,14 @@ export class Hud {
         <div class="hm-row"><div class="hm-title">Toplam ikram: <b>${total}</b></div>${miles}</div>`);
       this.el.modal.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => {
         tab = b.dataset.tab as RootId;
+        pick = null;
+        this.live?.render();
+      }));
+      this.el.modal.querySelectorAll<HTMLButtonElement>('[data-step]').forEach((b) => b.addEventListener('click', () => {
+        const t = Number(b.dataset.step);
+        const lv = game.state.heart.roots[tab];
+        // Sıradaki basamağa (ya da biten kökte seçili olana) dokununca varsayılan karta dönülür.
+        pick = (lv < ROOT_MAX && t === lv + 1) || pick === t ? null : t;
         this.live?.render();
       }));
       this.el.modal.querySelectorAll<HTMLButtonElement>('[data-offer]').forEach((b) => b.addEventListener('click', () => {

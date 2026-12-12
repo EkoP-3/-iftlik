@@ -10,7 +10,8 @@ import { CROPS, SEASON_CROP_LEVEL } from './crops';
 import { FEST_LEVEL, LOGIN_LEVEL, TRADER_LEVEL, WEEK_LEVEL } from './daily';
 import { FACTORIES } from './factories';
 import { GUESTS } from './guests';
-import { HEART_LEVEL } from './heart';
+import { HEART_LEVEL, ROOT_TIER_LEVELS } from './heart';
+import { BADGES } from './mastery';
 import { BOARD_UNLOCK_LEVEL } from './orders';
 import { PLOT_UNLOCK_LEVELS, UPGRADES } from './upgrades';
 
@@ -43,6 +44,7 @@ export function levelUnlocks(level: number): Unlock[] {
   if (level === COOP_LEVELS[0].minLevel) add('coop', 'Tavuk kümesi', true);
   if (level === DAIRY_UNLOCK_LEVEL) add('dairy', 'Mandıra', true);
   if (level === HEART_LEVEL) add('heart', 'Adanın Kalbi (bodrum)', true);
+  ROOT_TIER_LEVELS.forEach((l, i) => { if (i > 0 && l === level) add('root', `Kalbin kökleri ${i + 1}. basamak`); });
   for (const f of FACTORIES) if (f.level === level) add(FACTORY_ICON[f.id] ?? 'mill', `${f.name} (Arka Vadi)`, true);
   if (level === BOARD_UNLOCK_LEVEL) add('board', 'Sipariş panosu', true);
   if (level === TRADER_LEVEL) add('trader', 'Gezgin tüccar Çıngıl', true);
@@ -69,6 +71,7 @@ export function levelUnlocks(level: number): Unlock[] {
       add(UP_ICON[u.id] ?? 'wrench', i === 0 ? `Dükkânda yeni: ${u.name}` : `${u.name} ${ordinal(i + 1)} kademe`);
     });
   }
+  for (const b of BADGES) if (b.stat === 'level' && b.goal === level) add('medal', `Rozet: ${b.name}`);
   return out.sort((a, b) => Number(b.major) - Number(a.major));
 }
 

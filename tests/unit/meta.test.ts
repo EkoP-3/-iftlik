@@ -3,6 +3,8 @@ import { loadState } from '../../src/core/save';
 import { now } from '../../src/core/time';
 import { ALBUM_SETS, SET_BY_ID } from '../../src/data/collections';
 import { LOGIN_REWARDS, WEEK_CHESTS, weekKey } from '../../src/data/daily';
+import { FEST_LEVEL, WEEK_LEVEL } from '../../src/data/daily';
+import { SEASON_CROP_LEVEL } from '../../src/data/crops';
 import { masteryGoals } from '../../src/data/mastery';
 import { festivalDay, seasonOfMonth } from '../../src/data/seasons';
 import * as admin from '../../src/game/admin';
@@ -33,7 +35,7 @@ describe('mevsimler', () => {
   });
 
   it('mevsimlik ekin yalnızca kendi mevsiminde ekilir; görevlerde istenmez', () => {
-    const g = fresh(5);
+    const g = fresh(SEASON_CROP_LEVEL);
     g.state.cal.season = 'winter';
     expect(cropAvailable(g.state, 'cabbage', now())).toBe(true);
     expect(cropAvailable(g.state, 'tulip', now())).toBe(false);
@@ -127,8 +129,11 @@ describe('günlük', () => {
 });
 
 describe('Hasat Şenliği', () => {
-  it('8 görev, puanlar ve sandıklar', () => {
-    const g = fresh(6);
+  it('8 görev, puanlar ve sandıklar (seviye 10\'dan itibaren)', () => {
+    const low = fresh(WEEK_LEVEL - 1);
+    admin.weekDone(low);
+    expect(claimWeekChest(low, 0).ok).toBe(false);
+    const g = fresh(WEEK_LEVEL);
     const w = week(g);
     expect(w.id).toBe(weekKey(now()));
     expect(w.tasks).toHaveLength(8);
@@ -145,7 +150,8 @@ describe('Hasat Şenliği', () => {
 
 describe('festival', () => {
   it('görevlerden jeton, tezgâhtan albüm parçası ve şapka', () => {
-    const g = fresh(5);
+    expect(festival(fresh(FEST_LEVEL - 1))).toBeNull();
+    const g = fresh(FEST_LEVEL);
     g.state.cal.season = 'winter';
     g.state.cal.fest = true;
     const f = festival(g)!;

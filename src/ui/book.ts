@@ -3,8 +3,11 @@
  * Ayrıca giriş takvimi, mevsim kartı ve gezgin tüccar panelinin HTML'i. Olaylar hud.ts'te bağlanır.
  */
 import { formatDuration, now } from '../core/time';
+import { numLoc } from '../core/tr';
 import { ALBUM_ITEM, ALBUM_SETS } from '../data/collections';
+import { CHAPTERS } from '../data/chapters';
 import { CROP_BY_ID, SEASON_CROP_LEVEL } from '../data/crops';
+import { levelRoad, ROAD_END, type Unlock } from '../data/levels';
 import {
   FEST_HARVEST_TOKENS, LOGIN_REWARDS, secondsToNextWeek, taskLabel, TRADER_LOOK, TRADER_NAME, WEEK_CHESTS,
   weekChestReward, type TraderOffer,
@@ -16,13 +19,13 @@ import {
   badgeProgress, FEST_LEVEL, festival, festivalDef, festOffers, festTasks, taskProgress, traderBought, traderOffers, traderTiming,
   traderVisit, week, WEEK_LEVEL, weekPoints,
 } from '../game/meta';
-import { itemName, masteryStars, seasonOf } from '../game/rules';
+import { itemName, masteryStars, seasonOf, xpToNext } from '../game/rules';
 import { critterPortrait } from './dialog';
 import { albumIcon, cropIcon, ICONS, type IconName } from './icons';
 
-export type BookTab = 'fest' | 'album' | 'mastery' | 'badges';
+export type BookTab = 'road' | 'fest' | 'album' | 'mastery' | 'badges';
 export const BOOK_TABS: [BookTab, string, IconName][] = [
-  ['fest', 'Şenlik', 'chest'], ['album', 'Albüm', 'book'], ['mastery', 'Ustalık', 'star'], ['badges', 'Rozetler', 'medal'],
+  ['road', 'Yol', 'pointer'], ['fest', 'Şenlik', 'chest'], ['album', 'Albüm', 'book'], ['mastery', 'Ustalık', 'star'], ['badges', 'Rozetler', 'medal'],
 ];
 
 const fmt = (n: number) => n.toLocaleString('tr-TR');
@@ -42,7 +45,31 @@ export function bookBody(game: Game, tab: BookTab): string {
     case 'album': return albumTab(game);
     case 'mastery': return masteryTab(game);
     case 'badges': return badgesTab(game);
+    case 'road': return roadTab(game);
   }
+}
+
+/** Seviye yolu: sıradaki seviye üstte, sonra ileride açılacaklar, en altta açtıkların. */
+function roadTab(game: Game): string {
+  const s = game.state;
+  const row = (level: number, items: Unlock[], cls: string) => {
+    const ch = CHAPTERS.find((c) => c.level === level);
+    const head = ch && ch.n > 1 ? `<div class="rd-ch">${ICONS[ch.icon]}<b>Bölüm ${ch.n}: ${ch.title}</b></div>` : '';
+    const chips = items.filter((u) => !u.text.startsWith('Bölüm '))
+      .map((u) => `<span class="rd-chip ${u.major ? 'major' : ''}">${ICONS[u.icon]}${u.text}</span>`).join('');
+    return `${head}<div class="rd-row ${cls}"><span class="rd-lv">${level}</span><div class="rd-items">${chips || '<span class="rd-chip">Yeni görevler</span>'}</div></div>`;
+  };
+  const road = levelRoad(Math.max(ROAD_END, s.level + 1));
+  const next = road.find((r) => r.level === s.level + 1);
+  const need = xpToNext(s.level);
+  const top = next ? `<div class="bk-card rd-next"><div class="bk-h">${ICONS.star}<b>Seviye ${numLoc(next.level)}</b><span class="bk-time">${fmt(s.xp)}/${fmt(need)} XP</span></div>
+      ${bar(s.xp, need)}
+      <div class="rd-items">${next.items.map((u) => `<span class="rd-chip ${u.major ? 'major' : ''}">${ICONS[u.icon]}${u.text}</span>`).join('') || '<span class="rd-chip">Yeni görevler</span>'}</div>
+      <p class="bk-p">XP yalnızca işlerden gelir: Nine'nin ve misafirlerin ricaları, panodaki siparişler, Kalbe ikramlar.</p></div>` : '';
+  const ahead = road.filter((r) => r.level > s.level + 1).map((r) => row(r.level, r.items, '')).join('');
+  const past = road.filter((r) => r.level <= s.level).reverse().map((r) => row(r.level, r.items, 'past')).join('');
+  return `${top}<div class="bk-sub">İleride</div><div class="bk-card rd-list">${ahead}</div>
+    ${past ? `<div class="bk-sub">Açtıkların</div><div class="bk-card rd-list">${past}</div>` : ''}`;
 }
 
 function festTab(game: Game): string {
@@ -79,7 +106,7 @@ function festTab(game: Game): string {
       <div class="bk-offers">${offers}</div></div>`;
   } else {
     const d = daysToFestival(t);
-    const lock = s.level < FEST_LEVEL ? ` (seviye ${FEST_LEVEL}'de açılır)` : '';
+    const lock = s.level < FEST_LEVEL ? ` (seviye ${numLoc(FEST_LEVEL)} açılır)` : '';
     fest = `<div class="bk-card soft"><div class="bk-h">${ICONS.tent}<b>${def.name}</b></div>
       <p class="bk-p">Her ayın 10–13'ünde pazarın batısında festival çadırı kurulur${lock}. ${d > 0 ? `Sonraki festivale <b>${d} gün</b> var.` : ''}</p></div>`;
   }
@@ -100,7 +127,7 @@ function festTab(game: Game): string {
   if (s.level < WEEK_LEVEL) {
     return `${fest}
     <div class="bk-card soft"><div class="bk-h">${ICONS.chest}<b>Hasat Şenliği</b></div>
-      <p class="bk-p">Her pazartesi 8 görevlik yeni bir liste gelir, puan biriktikçe sandıklar açılır. Şenlik <b>seviye ${WEEK_LEVEL}</b>'da başlar.</p></div>`;
+      <p class="bk-p">Her pazartesi 8 görevlik yeni bir liste gelir, puan biriktikçe sandıklar açılır. Şenlik <b>seviye ${numLoc(WEEK_LEVEL)}</b> başlar.</p></div>`;
   }
   return `${fest}
     <div class="bk-card"><div class="bk-h">${ICONS.chest}<b>Hasat Şenliği</b><span class="bk-time">${ICONS.clock}${formatDuration(secondsToNextWeek(t))}</span></div>

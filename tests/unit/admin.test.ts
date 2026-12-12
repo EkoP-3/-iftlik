@@ -11,9 +11,9 @@ describe('admin paneli', () => {
     const guests: string[] = [];
     g.events.on('levelUp', (e) => ups.push(e.level));
     g.events.on('guestArrived', (e) => guests.push(e.guest));
-    levelTo(g, 17);
-    expect(g.state.level).toBe(17);
-    expect(ups).toEqual(Array.from({ length: 16 }, (_, i) => i + 2));
+    levelTo(g, 26);
+    expect(g.state.level).toBe(26);
+    expect(ups).toEqual(Array.from({ length: 25 }, (_, i) => i + 2));
     expect(guests).toEqual(['diken']);
     expect(g.coopUnlocked()).toBe(true);
     levelTo(g, 3);

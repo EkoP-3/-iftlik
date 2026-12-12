@@ -4,11 +4,13 @@ import { BUILD_ID, RESET_ON_UPDATE } from './config';
 import { clearSave, clockOffsetFor, getSlot, loadState, resetIfNewBuild, saveState, setSlot, type Slot } from './core/save';
 import { sfx, unlockAudio } from './core/sfx';
 import { formatDuration, getOffset, now, setOffset, skipTime } from './core/time';
+import { numLoc } from './core/tr';
 import { activeTweenCount, ease, tween, updateTweens } from './core/tween';
 import { COOP_LEVELS, COOP_MAX_LEVEL, COOP_UNLOCK_LEVEL, COWS, DAIRY_UNLOCK_LEVEL } from './data/animals';
 import { CROP_BY_ID } from './data/crops';
 import { FACTORIES, FACTORY_BY_ID, RECIPE_BY_ID, type FactoryId } from './data/factories';
-import { HEART_LEVEL } from './data/heart';
+import { HEART_LEVEL, ROOT_MAX, ROOTS_DEF } from './data/heart';
+import { levelUnlocks } from './data/levels';
 import { GUEST_BY_ID } from './data/guests';
 import { BOARD_UNLOCK_LEVEL, DAILY_ORDER_GOAL } from './data/orders';
 import { CHAPTERS, chapterStartingAt, type ChapterDef } from './data/chapters';
@@ -1028,31 +1030,21 @@ async function boot(): Promise<void> {
   // --- Oyun olayları ---
   // Seviye atlayınca tek kart: açılanlar kısa satırlar olarak altında (misafir gelişi de eklenir).
   // Aynı anda birden çok seviye atlanırsa (admin) tek kart; bölüm başlarsa büyük bölüm kartı.
-  let levelCardLines: { icon: string; text: string }[] | null = null;
+  type CardLine = { icon: string; text: string; major?: boolean };
+  let levelCardLines: CardLine[] | null = null;
   let pendingLevel: { level: number; chapter: ChapterDef | null } | null = null;
   game.events.on('levelUp', (e) => {
     sfx.levelUp();
     feedback('large');
-    const lines: { icon: string; text: string }[] = [];
-    for (const id of e.unlocked) lines.push({ icon: cropIcon(id), text: `Yeni ekin: <b>${CROP_BY_ID[id].name}</b>` });
-    const c = game.state.coop.level;
-    if (e.level === COOP_UNLOCK_LEVEL && c === 0) lines.push({ icon: ICONS.coop, text: '<b>Tavuk kümesi</b> açıldı, tarlanın kuzeyinde' });
-    else if (c > 0 && c < COOP_MAX_LEVEL && COOP_LEVELS[c].minLevel === e.level) lines.push({ icon: ICONS.coop, text: `Kümes seviye ${c + 1}'e geliştirilebilir` });
-    if (e.level === BOARD_UNLOCK_LEVEL) {
-      board.setUnlocked(true, true);
-      lines.push({ icon: ICONS.board, text: '<b>Sipariş panosu</b> açıldı, pazarın yanında' });
-    }
+    // Açılanların listesi tek yerden (src/data/levels.ts). Misafir gelişi ayrıca eklenir.
+    const lines: CardLine[] = levelUnlocks(e.level)
+      .filter((u) => !u.text.startsWith('Misafir:'))
+      .map((u) => ({ icon: ICONS[u.icon], text: u.major ? `<b>${u.text}</b>` : u.text, major: u.major }));
+    if (e.level === BOARD_UNLOCK_LEVEL) board.setUnlocked(true, true);
     if (e.level === HEART_LEVEL) {
       trapdoor.root.visible = true;
       lines.push({ icon: ICONS.heart, text: 'Mantar evin altından bir ses geliyor…' });
     }
-    for (const d of FACTORIES) {
-      if (d.level === e.level && !game.state.factories[d.id].built) {
-        lines.push({ icon: cropIcon(d.id), text: game.bridgeOpen() ? `<b>${d.name}</b> Arka Vadi'de kurulabilir` : `${d.name} açıldı (önce köprü onarılmalı)` });
-      }
-    }
-    if (e.level === DAIRY_UNLOCK_LEVEL) lines.push({ icon: ICONS.dairy, text: '<b>Mandıra</b> açıldı, kuzeybatıda' });
-    else if (e.level > DAIRY_UNLOCK_LEVEL && COWS.some((cw) => cw.minLevel === e.level)) lines.push({ icon: ICONS.cow, text: 'Mandırada yeni bölme açıldı' });
     const nst = game.questState('nine');
     if (nst.status === 'new' && STORY_QUESTS[nst.index]?.minLevel === e.level) lines.push({ icon: ICONS.gift, text: "Nine'nin sana anlatacağı bir şey var" });
     const ch = chapterStartingAt(e.level);
@@ -1069,7 +1061,10 @@ async function boot(): Promise<void> {
         pendingLevel = null;
         levelCardLines = null;
         // Bölüm kartı da açılacaksa seviye kartı, oyuncu onu okurken kaybolmasın.
-        hud.levelCard(p.level, all.slice(-3), p.chapter ? 9000 : 4200);
+        // Büyük yenilikler önce; fazlası için Defter'deki Yol sekmesine yönlendir.
+        const sorted = [...all].sort((a, b) => Number(!!b.major) - Number(!!a.major));
+        const shown = sorted.length > 4 ? [...sorted.slice(0, 3), { icon: ICONS.book, text: `+${sorted.length - 3} yenilik daha · Defter'de <b>Yol</b>` }] : sorted;
+        hud.levelCard(p.level, shown, p.chapter ? 9000 : 4200);
         if (p.chapter) {
           const chap = p.chapter;
           setTimeout(() => {
@@ -1099,11 +1094,14 @@ async function boot(): Promise<void> {
       bridgeReveal = true;
       hud.toast(`${ICONS.heart} <b>Kalp uyandı!</b> Köprü onarıldı, Arka Vadi açıldı`, true);
     } else {
-      const root = e.root ? `${e.tier}. basamak tamam` : '';
-      hud.toast(`${ICONS.root} <b>İkram kabul edildi!</b> ${root}`, true);
+      const def = e.root ? ROOTS_DEF[e.root] : null;
+      const gives = def?.tiers[e.tier - 1]?.gives ?? '';
+      const head = def ? (e.tier >= ROOT_MAX ? `${def.name} kökü tamamen büyüdü!` : `${def.name} kökü ${e.tier}. basamak`) : 'İkram kabul edildi!';
+      hud.toast(`${ICONS.root} <b>${head}</b> ${gives}`, true);
       if (e.milestone) {
         const rw = e.milestone.reward;
-        setTimeout(() => hud.toast(`${ICONS.star} <b>${e.milestone!.text}</b>${rw?.gems ? ` +${rw.gems} ${ICONS.gem}` : ''}`, true), 900);
+        const got = `${rw?.gems ? ` +${rw.gems} ${ICONS.gem}` : ''}${rw?.coins ? ` +${rw.coins} ${ICONS.coin}` : ''}`;
+        setTimeout(() => hud.toast(`${ICONS.star} <b>${e.milestone!.text}</b>${got}`, true), 900);
       }
     }
     for (const i of e.plots) plots[i].unlockFx();
@@ -1126,7 +1124,7 @@ async function boot(): Promise<void> {
     }
     const where2 = d.where === 'house' ? 'Mantar evde' : 'Çiftlikte';
     if (levelCardLines) {
-      levelCardLines.push({ icon: ICONS.heart, text: `<b>${d.name}</b> geldi! ${where2} bekliyor` });
+      levelCardLines.push({ icon: ICONS.heart, text: `<b>${d.name}</b> geldi! ${where2} bekliyor`, major: true });
       setTimeout(() => sfx.heart(), 1200);
       return;
     }
@@ -1212,7 +1210,7 @@ async function boot(): Promise<void> {
       hat: (id) => { meta.wearHat(game, id); },
     }, tab);
   };
-  hud.onBook = () => openBook(meta.festival(game) || game.state.level >= meta.FEST_LEVEL ? 'fest' : 'album');
+  hud.onBook = () => openBook(meta.festival(game) ? 'fest' : 'road');
   const openTrader = () => {
     sfx.tap();
     hud.openTrader((i) => {
@@ -1329,7 +1327,7 @@ async function boot(): Promise<void> {
 
   const coopActions = (ph: CoopPhase): { title: string; actions: Action[] } => {
     if (ph.kind === 'unbuilt') {
-      if (!game.coopUnlocked()) return { title: `Tavuk Kümesi · Seviye ${COOP_UNLOCK_LEVEL}'te açılır`, actions: [] };
+      if (!game.coopUnlocked()) return { title: `Tavuk Kümesi · Seviye ${numLoc(COOP_UNLOCK_LEVEL)} açılır`, actions: [] };
       return { title: 'Tavuk Kümesi', actions: [{ id: 'coop-panel', icon: ICONS.coop, label: 'Kümesi kur', style: 'pink', run: openCoop }] };
     }
     const lvl = game.state.coop.level;
@@ -1351,7 +1349,7 @@ async function boot(): Promise<void> {
     }
     const next = game.nextCow();
     if (i !== next) return { title: next >= 0 ? `Önce ${COWS[next].name} bölmesini doldur` : '', actions: [] };
-    if (s.level < def.minLevel) return { title: `${def.name} · Seviye ${def.minLevel}'de`, actions: [] };
+    if (s.level < def.minLevel) return { title: `${def.name} · Seviye ${numLoc(def.minLevel)}`, actions: [] };
     return {
       title: `${def.name} · inek başına ödeme`,
       actions: [{ id: 'buy-cow', icon: ICONS.cow, label: 'İnek al', sub: coinChip(def.price), style: 'pink', disabled: s.coins < def.price, run: buyCow }],
@@ -1382,7 +1380,7 @@ async function boot(): Promise<void> {
       case 'shop':
         return { title: 'Güçlendirme Dükkanı', actions: [{ id: 'shop', icon: ICONS.shop, label: 'Dükkanı aç', style: 'blue', run: openShop }] };
       case 'board': {
-        if (!game.boardUnlocked()) return { title: `Sipariş Panosu · Seviye ${BOARD_UNLOCK_LEVEL}'te açılır`, actions: [] };
+        if (!game.boardUnlocked()) return { title: `Sipariş Panosu · Seviye ${numLoc(BOARD_UNLOCK_LEVEL)} açılır`, actions: [] };
         const ready = game.readyOrders();
         return {
           title: 'Sipariş Panosu',
@@ -1392,7 +1390,7 @@ async function boot(): Promise<void> {
       case 'door':
         return { title: 'Mantar Ev', actions: [{ id: 'enter', icon: ICONS.door, label: 'Gir', style: 'pink', run: enterHouse }] };
       case 'dairy':
-        if (!game.dairyUnlocked()) return { title: `Mandıra · Seviye ${DAIRY_UNLOCK_LEVEL}'te açılır`, actions: [] };
+        if (!game.dairyUnlocked()) return { title: `Mandıra · Seviye ${numLoc(DAIRY_UNLOCK_LEVEL)} açılır`, actions: [] };
         return { title: 'Mandıra', actions: [{ id: 'enter-dairy', icon: ICONS.dairy, label: 'Gir', style: 'pink', run: enterDairy }] };
       case 'exit':
         return { title: '', actions: [{ id: 'exit', icon: ICONS.exit, label: 'Dışarı çık', style: 'blue', run: exitHouse }] };
@@ -1416,12 +1414,12 @@ async function boot(): Promise<void> {
         return { title: meta.festivalDef(game).name, actions: [{ id: 'tent', icon: ICONS.tent, label: 'Festival', sub: ready ? `✓${ready}` : undefined, style: 'pink', run: () => openBook('fest') }] };
       }
       case 'bridge':
-        return { title: game.heartUnlocked() ? "Kırık köprü · Bodrumdaki Kalp onarabilir" : `Kırık köprü · Seviye ${HEART_LEVEL}'de bir ipucu gelir`, actions: [] };
+        return { title: game.heartUnlocked() ? "Kırık köprü · Bodrumdaki Kalp onarabilir" : `Kırık köprü · Seviye ${numLoc(HEART_LEVEL)} bir ipucu gelir`, actions: [] };
       case 'factory': {
         const d = FACTORY_BY_ID[t.id];
         const f = s.factories[t.id];
         if (!f.built) {
-          if (!game.factoryUnlocked(t.id)) return { title: `${d.name} · Seviye ${d.level}'de kurulur`, actions: [] };
+          if (!game.factoryUnlocked(t.id)) return { title: `${d.name} · Seviye ${numLoc(d.level)} kurulur`, actions: [] };
           return { title: d.name, actions: [{ id: 'workshop', icon: cropIcon(t.id), label: 'Kur', sub: `${coinChip(d.coins)} ${ICONS.wood}${d.wood}`, style: 'pink', run: () => openWorkshop(t.id) }] };
         }
         const st = factoryStatus(f, now());
@@ -1458,7 +1456,7 @@ async function boot(): Promise<void> {
         const cost = PLOT_UNLOCK_COSTS[i];
         const wood = PLOT_UNLOCK_WOOD[i];
         const lv = PLOT_UNLOCK_LEVELS[i] ?? 1;
-        if (next && s.level < lv) return { title: `Kilitli tarla · seviye ${lv}'de açılır`, actions: [] };
+        if (next && s.level < lv) return { title: `Kilitli tarla · seviye ${numLoc(lv)} açılır`, actions: [] };
         return {
           title: next ? 'Kilitli tarla · çit için odun gerekir' : 'Önce yandaki tarlayı aç',
           actions: next ? [{
@@ -1914,7 +1912,7 @@ async function boot(): Promise<void> {
 
     const s = game.state;
     const plotPh = s.plots.map((pl) => plotPhase(s, pl, nowMs));
-    const treePh = s.trees.map((t) => treePhase(t, nowMs));
+    const treePh = s.trees.map((t) => treePhase(s, t, nowMs));
     const target = frozen ? null : findTarget();
     const coopPh = coopPhase(s.coop, nowMs, herdMultiplier(s, 'egg'));
     const milkK = herdMultiplier(s, 'milk');

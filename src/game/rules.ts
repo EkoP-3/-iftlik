@@ -4,7 +4,10 @@ import { CROP_BY_ID } from '../data/crops';
 import { masteryGoals } from '../data/mastery';
 import { festivalDay, seasonOfMonth, SEASONS, type SeasonId } from '../data/seasons';
 import { FACTORY_BY_ID, type FactoryId } from '../data/factories';
-import { CRAFT_SLOT_TIER, TIER_SPEEDUP } from '../data/heart';
+import {
+  CRAFT_SLOT_TIERS, SHORE_BASKET_BONUS, SHORE_BASKET_TIER, SHORE_GROVE_SPEED, SHORE_GROVE_TIER, SHORE_GROVE_WOOD,
+  SHORE_PRICE_BONUS, SHORE_PRICE_TIER, TIER_SPEEDUP,
+} from '../data/heart';
 import { UPGRADE_BY_ID, type UpgradeId } from '../data/upgrades';
 import type { CoopState, CowState, FactoryState, GameState, PlotState, TreeState } from './state';
 
@@ -21,7 +24,7 @@ export function xpToNext(level: number): number {
 export const BASKET_BASE = 10;
 export const BASKET_PER_TIER = 6;
 export function basketCapacity(s: GameState): number {
-  return BASKET_BASE + s.upgrades.basket * BASKET_PER_TIER;
+  return BASKET_BASE + s.upgrades.basket * BASKET_PER_TIER + heartBasketBonus(s);
 }
 
 export function basketCount(s: GameState): number {
@@ -65,19 +68,48 @@ export function craftMultiplier(s: GameState): number {
   return (1 - TIER_SPEEDUP * (s.heart?.roots.craft ?? 0)) * setK(s, 'craft');
 }
 
-/** Pazarda satış fiyatı: temel fiyat + ustalık ve albüm bonusları. */
+// --- Adanın Kalbi: Atölye ve Kıyı köklerinin basamak etkileri ---
+
+const rootTier = (s: GameState, id: 'craft' | 'shore') => s.heart?.roots[id] ?? 0;
+
+/** Atölye kökünün her atölyeye eklediği yuva (2. ve 4. basamak). */
+export function heartCraftSlots(s: GameState): number {
+  return CRAFT_SLOT_TIERS.filter((t) => rootTier(s, 'craft') >= t).length;
+}
+
+/** Kıyı 3 (Ambar): sepete ek yer. */
+export function heartBasketBonus(s: GameState): number {
+  return rootTier(s, 'shore') >= SHORE_BASKET_TIER ? SHORE_BASKET_BONUS : 0;
+}
+
+/** Kıyı 4: pazarda satış fiyatına eklenen oran. */
+export function heartPriceBonus(s: GameState): number {
+  return rootTier(s, 'shore') >= SHORE_PRICE_TIER ? SHORE_PRICE_BONUS : 0;
+}
+
+/** Kıyı 5 (Koru) açık mı: ağaçlar iki kat hızlı biter, ağaç başına +1 odun. */
+export function heartGrove(s: GameState): boolean {
+  return rootTier(s, 'shore') >= SHORE_GROVE_TIER;
+}
+
+/** Pazarda satış fiyatı: temel fiyat + ustalık, albüm ve Kalp (Kıyı 4) bonusları. */
 export function sellPrice(s: GameState, id: string): number {
   const base = itemPrice(id);
   if (!base) return 0;
   const st = masteryStars(s, id);
   const animal = !CROP_BY_ID[id];
-  const k = 1 + (st >= 1 ? 0.1 : 0) + (animal && st >= 2 ? 0.1 : 0) + (hasSetBonus(s, 'price') ? SET_BONUS_FACTOR : 0);
+  const k = 1 + (st >= 1 ? 0.1 : 0) + (animal && st >= 2 ? 0.1 : 0) + (hasSetBonus(s, 'price') ? SET_BONUS_FACTOR : 0) + heartPriceBonus(s);
   return Math.max(base, Math.round(base * k));
 }
 
-/** Ağaç başına odun (Koru seti +1). */
+/** Ağaç başına odun (Koru seti +1, Kalbin Kıyı 5 basamağı +1). */
 export function woodPerTree(s: GameState): number {
-  return WOOD_PER_TREE + (hasSetBonus(s, 'wood') ? 1 : 0);
+  return WOOD_PER_TREE + (hasSetBonus(s, 'wood') ? 1 : 0) + (heartGrove(s) ? SHORE_GROVE_WOOD : 0);
+}
+
+/** Devrilen ağacın yeniden bitme süresi (saniye); Kalbin Kıyı 5 basamağı iki kat hızlandırır. */
+export function treeRespawnSeconds(s: GameState): number {
+  return TREE_RESPAWN_S / (heartGrove(s) ? SHORE_GROVE_SPEED : 1);
 }
 
 // --- Mevsim ve festival ---
@@ -102,7 +134,7 @@ export const seasonDef = (s: GameState, ms: number) => SEASONS[seasonOf(s, ms)];
 
 /** Atölyenin üretim yuvası (sıra uzunluğu). */
 export function factorySlots(s: GameState, id: FactoryId): number {
-  return FACTORY_BY_ID[id].slots + ((s.heart?.roots.craft ?? 0) >= CRAFT_SLOT_TIER ? 1 : 0);
+  return FACTORY_BY_ID[id].slots + heartCraftSlots(s);
 }
 
 /** Atölyede bitmiş (toplanmayı bekleyen) işler ve sıradaki işin kalan süresi. */
@@ -157,9 +189,9 @@ export type TreePhase =
   | { kind: 'standing'; hits: number }
   | { kind: 'stump'; progress: number; secondsLeft: number };
 
-export function treePhase(tree: TreeState, nowMs: number): TreePhase {
+export function treePhase(s: GameState, tree: TreeState, nowMs: number): TreePhase {
   if (!tree.choppedAt) return { kind: 'standing', hits: tree.hits };
-  const total = TREE_RESPAWN_S * 1000;
+  const total = treeRespawnSeconds(s) * 1000;
   const t = nowMs - tree.choppedAt;
   if (t >= total) return { kind: 'standing', hits: 0 };
   const progress = Math.max(0, t / total);

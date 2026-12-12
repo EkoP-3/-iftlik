@@ -81,16 +81,18 @@ describe('sipariş panosu', () => {
   it(`günde ${DAILY_ORDER_GOAL} sipariş sandık verir; ertesi gün sayım sıfırlanır`, () => {
     const g = boardGame(6);
     let chest = null;
+    let level = g.state.level;
     for (let k = 0; k < DAILY_ORDER_GOAL; k++) {
       skipTime(300);
       const slot = g.board().slots.findIndex((sl) => sl.order);
       fill(g, g.board().slots[slot].order!);
+      level = g.state.level; // sandık, teslimden önceki seviyeye göre (XP sonra gelir)
       const r = g.deliverOrder(slot);
       expect(r.ok).toBe(true);
       if (r.ok) chest = r.chest;
       if (k < DAILY_ORDER_GOAL - 1) expect(chest).toBeNull();
     }
-    expect(chest).toEqual(chestReward(g.state.level));
+    expect(chest).toEqual(chestReward(level));
     expect(g.state.board.chest).toBe(true);
     skipTime(24 * 3600);
     expect(g.board()).toMatchObject({ done: 0, chest: false });
@@ -133,7 +135,7 @@ describe('sipariş panosu', () => {
     delete old.board;
     const v4 = { getItem: () => JSON.stringify({ ...old, version: 4, quest: { index: 10, status: 'new' } }) } as unknown as Storage;
     const s = loadState(now(), v4);
-    expect(STORY_QUESTS[s.quest.index].id).toBe('q9');
+    expect(STORY_QUESTS[s.quest.index].id).toBe('q11');
     expect(s.board.slots.length).toBe(3);
   });
 });

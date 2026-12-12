@@ -36,11 +36,11 @@ const DEFS: Omit<UpgradeDef, 'maxLevel'>[] = [
   },
   {
     id: 'growth', name: 'Sihirli Gübre', icon: '✨', desc: 'Büyüme süresi -8%',
-    tiers: tiers([5, 7, 12, 17, 24, 30, 37], [50, 110, 250, 480, 850, 1400, 2200]),
+    tiers: tiers([5, 7, 12, 17, 24, 30, 39], [50, 110, 250, 480, 850, 1400, 2200]),
   },
   {
     id: 'yield', name: 'Bereketli Toprak', icon: '🌱', desc: 'Hasatta +1 ürün',
-    tiers: tiers([10, 18, 28, 38], [150, 450, 1100, 2400]),
+    tiers: tiers([10, 18, 28, 40], [150, 450, 1100, 2400]),
   },
 ];
 

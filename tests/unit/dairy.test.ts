@@ -24,17 +24,20 @@ describe('mandıra', () => {
     g.state.level = DAIRY_UNLOCK_LEVEL;
     expect(g.buyCow()).toEqual({ ok: true, index: 0 });
     expect(g.state.coins).toBe(5000 - COWS[0].price);
+    // İkinci bölme bir sonraki seviyede açılır.
+    expect(g.buyCow()).toEqual({ ok: false, reason: 'locked' });
+    g.state.level = COWS[1].minLevel;
     expect(g.buyCow()).toEqual({ ok: true, index: 1 });
     expect(g.state.coins).toBe(5000 - COWS[0].price - COWS[1].price);
     // Üçüncü bölme daha yüksek seviye ister
     expect(g.buyCow()).toEqual({ ok: false, reason: 'locked' });
-    g.state.level = 20;
+    g.state.level = 30;
     for (let i = 2; i < COWS.length; i++) expect(g.buyCow().ok).toBe(true);
     expect(g.buyCow()).toEqual({ ok: false, reason: 'max_level' });
   });
 
   it('her inek ayrı sağılır; süt pazarda satılır', () => {
-    const g = rich(DAIRY_UNLOCK_LEVEL);
+    const g = rich(COWS[1].minLevel);
     g.buyCow(); g.buyCow();
     expect(g.collectMilk(0)).toEqual({ ok: false, reason: 'not_ready' });
     skipTime(COW_CYCLE_S + 1);
@@ -80,25 +83,25 @@ describe('mandıra', () => {
 
     const old = createNewState(now()) as unknown as Record<string, unknown>;
     delete old.dairy; delete old.guests; delete old.counters;
-    // v3'te 13. görev "300 altın kazan"dı; araya iki mandıra görevi girdi.
+    // v3'te 13. görev "300 altın kazan"dı; araya mandıra görevleri, v11'de de yeni hikâye görevleri girdi.
     const v3 = { getItem: () => JSON.stringify({ ...old, version: 3, quest: { index: 13, status: 'active', progress: 1 } }) } as unknown as Storage;
     const s = loadState(now(), v3);
     expect(s.dairy).toEqual({ cows: [] });
-    expect(STORY_QUESTS[s.quest.index].id).toBe('q12');
-    expect(s.quest).toMatchObject({ status: 'active', base: {}, done: 0 });
+    expect(STORY_QUESTS[s.quest.index].id).toBe('s1');
+    expect(s.quest).toMatchObject({ status: 'new', base: {}, done: 0 });
   });
 });
 
 describe('misafirler', () => {
-  it('seviye 17\'den itibaren her 2 seviyede biri gelir, her biri günde 1 rica verir', () => {
+  it('seviye 26\'dan itibaren her 2 seviyede biri gelir, her biri günde 1 rica verir', () => {
     const g = new Game(createNewState(now()));
     const arrived: string[] = [];
     g.events.on('guestArrived', (e) => arrived.push(e.guest));
-    expect(GUESTS.map((x) => x.level)).toEqual([17, 19, 21, 23, 25, 27]);
+    expect(GUESTS.map((x) => x.level)).toEqual([26, 28, 30, 32, 34, 36]);
     expect(g.givers()).toEqual(['nine']);
-    // Seviye 19'a kadar XP ver (görev ödülüyle)
+    // Seviye 28'e kadar XP ver (görev ödülüyle)
     const s = g.state;
-    while (s.level < 19) {
+    while (s.level < 28) {
       s.xp = xpToNext(s.level) - 1;
       s.quest = { ...newQuestState(), index: 0, status: 'ready' };
       g.claimQuest();

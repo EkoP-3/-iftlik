@@ -435,7 +435,8 @@ async function run(name, viewport, isMobile) {
   }
   // Adanın Kalbi: evdeki kapaktan bodruma in, uyanış ikramını sun → köprü onarılır.
   {
-    await f(() => { const g = window.__farm.game; g.state.coins = 3000; g.state.wood = 200; g.state.hearts = 6; g.state.upgrades.basket = 6;
+    // Kalp seviye 20'de açılır (HEART_LEVEL).
+    await f(() => { const g = window.__farm.game; g.state.level = Math.max(g.state.level, 20); g.state.coins = 3000; g.state.wood = 200; g.state.hearts = 6; g.state.upgrades.basket = 6;
       for (const [k, n] of Object.entries({ wheat: 12, carrot: 3, egg: 2 })) g.state.basket[k] = (g.state.basket[k] ?? 0) + n; });
     await enterHouse();
     const td = await f(() => window.__farm.trapdoor);
