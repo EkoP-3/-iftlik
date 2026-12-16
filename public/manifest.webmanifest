@@ -1,0 +1,14 @@
+{
+  "name": "Çiftlik",
+  "short_name": "Çiftlik",
+  "lang": "tr",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#9cd3df",
+  "theme_color": "#8fd16a",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

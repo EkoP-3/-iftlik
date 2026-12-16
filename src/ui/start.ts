@@ -6,6 +6,7 @@
 import { chapterOf } from '../data/chapters';
 import { peekSave, type SaveInfo, type Slot } from '../core/save';
 import { ICONS } from './icons';
+import startArt from '../assets/start.webp';
 
 const ago = (ms: number): string => {
   if (!ms) return '';
@@ -30,6 +31,7 @@ export function chooseSlot(root: HTMLElement, testWasReset: boolean): Promise<{ 
     const test = peekSave('test');
     const el = document.createElement('div');
     el.className = 'start-screen interactive';
+    el.style.setProperty('--start-art', `url("${startArt}")`);
     el.innerHTML = `
       <div class="start-box">
         <div class="start-logo">${ICONS.wheat}<h1>Çiftlik</h1></div>

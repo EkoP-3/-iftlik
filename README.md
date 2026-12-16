@@ -177,10 +177,23 @@ Takvimler oyun saatini kullanır (admin "zaman atla" ile birlikte ilerler). Kay�
 
 Kayıt sürümü 10: eski kayıtlar `worn: {}` ile açılır.
 
+## Görünüm
+- **Zemin dokuları:** çimen, toprak, taş yol, tahta ve kum için elle boyanmış gibi duran gri ayrıntı haritaları (`src/assets/tex/`). Dünya koordinatında üç yönden örneklenir (`src/render/surfaces.ts`), köşe renklerinin ve mevsim tonlarının üstüne biner. Geniş alanlarda (çimen, toprak) ikinci döndürülmüş örnek ve büyük ölçekli lekeler döşeme tekrarını gizler. Ahşap parçalar renginden tanınıp otomatik etiketlenir (`tagWood`).
+- **Su ve kumsal:** sığdan derine renk geçişi, parıltılar ve kıyıyı saran köpük (`src/world/water.ts`); adanın ve vadinin kıyısında kumsal şeridi.
+- **Rüzgâr:** ağaç taçları, ekinler ve çimen öbekleri yükseklikle artan bir salınımla sallanır (`toon({ sway })`).
+- **Çimen öbekleri:** adaya dağılmış 320 ince yaprak öbeği (kışın 70), tek InstancedMesh.
+- **Kontur:** oyuncu, Nine, misafirler, tavuklar ve inekler ekranda sabit kalınlıkta, kendi renginin koyusuyla çizilen ince bir hatla çevrelenir (`src/render/outline.ts`).
+- **Işık:** biraz daha sıcak güneş, yumuşak gölge kenarı ve ekran kenarlarında hafif kararma.
+- **Otomatik grafik kalitesi:** açılıştan 3 sn sonra 4 sn boyunca kare hızı ölçülür; saniyede 24 karenin altındaysa zemin ayrıntısı kapanır (`src/render/quality.ts`). Admin panelindeki "Grafik" düğmesiyle ya da `?gfx=low` / `?gfx=high` ile elle seçilir. FPS göstergesinde düşük kalite "(düşük)" diye yazar.
+- **Açılış ekranı ve ikon:** ada çizimi açılış ekranının arka planı (`src/assets/start.webp`); uygulama ikonu `public/` içinde (favicon, apple-touch-icon, 192/512 manifest ikonları).
+
+**Yapay zekâ ile üretilen görseller:** açılış çizimi, 5 zemin dokusu ve uygulama ikonu Higgsfield'da `nano_banana_3` modeliyle üretildi (Aralık 2026), sonra elle işlendi (dikişsiz hale getirme, griye çevirme, ölçekleme). Kaynak ve iş kimlikleri `ASSETS.md` dosyasında.
+
 ## Yapı
 - `src/game/` — oyun kuralları (Three.js'ten bağımsız, test edilir)
 - `src/data/` — ekin, güçlendirme ve fiyat tabloları (denge ayarı buradan)
 - `src/world/` — 3D dünya: ada, harita (`layout.ts`), tarlalar, ağaçlar, mantar ev, iç mekân, Nane Nine, kümes, mandıra ve inekler (`dairy.ts`), sipariş panosu (`board.ts`), Arka Vadi ve köprü (`valley.ts`), atölyeler (`factories.ts`), bodrum ve Kalp (`basement.ts`), misafir figürleri (`critter.ts`), mevsim görünümü ve kar (`season.ts`), festival çadırı (`festival.ts`), karakter ve şapkalar, kamera
-- `src/render/` — toon materyal, parçacıklar, yer tutucu model yardımcıları
+- `src/render/` — toon materyal, yüzey dokuları (`surfaces.ts`), kontur (`outline.ts`), parçacıklar, model yardımcıları
+- `src/assets/` — açılış çizimi ve zemin dokuları; `public/` — ikonlar ve manifest
 - `src/ui/` — arayüz, SVG ikonlar, diyalog, joystick, dükkân, pano, atölye ve Kalp panelleri, Defter (`book.ts`)
 - `PLAN.md` — yol haritası

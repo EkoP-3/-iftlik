@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addOutlines } from '../render/outline';
 import { ease, squash, tweenOn } from '../core/tween';
 import { G, merge, part, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
@@ -70,6 +71,7 @@ export class Player {
     this.hatMesh = vcMesh(merge(parts), this.hatMat);
     this.hatMesh.castShadow = true;
     this.body.add(this.hatMesh);
+    addOutlines(this.root);
   }
 
   constructor() {
@@ -137,7 +139,8 @@ export class Player {
     this.body.add(this.basket, this.armL, this.armR);
     this.hop.add(this.body, this.legL, this.legR);
     this.root.add(this.hop);
-    this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+    this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.isOutline) o.castShadow = true; });
+    addOutlines(this.root);
   }
 
   /** Sepetteki ürünleri küçük küreler olarak gösterir (taşıma hissi). */

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tagWood } from '../render/surfaces';
 import { leafColors } from './season';
 import { ease, squash, tween, tweenOn } from '../core/tween';
 import type { TreePhase } from '../game/rules';
@@ -75,7 +76,7 @@ export class TreeView {
   private seed: number;
 
   constructor(readonly index: number) {
-    shared ??= { trunk: trunkGeometry(), stump: stumpGeometry(), sapling: saplingGeometry() };
+    shared ??= { trunk: tagWood(trunkGeometry()), stump: tagWood(stumpGeometry()), sapling: saplingGeometry() };
     const mat = toon(0xffffff, { vertexColors: true });
     this.seed = 100 + index * 17;
     const r = seeded(this.seed);
@@ -85,7 +86,7 @@ export class TreeView {
     this.group.scale.setScalar(s);
 
     const trunk = vcMesh(shared.trunk, mat);
-    this.crown = vcMesh(crownGeometry(this.seed), mat);
+    this.crown = vcMesh(crownGeometry(this.seed), toon(0xffffff, { vertexColors: true, sway: 0.018, swayBase: 1.2 }));
     this.crown.position.y = 2.0;
     this.standing.add(trunk, this.crown);
     this.stump = vcMesh(shared.stump, mat);

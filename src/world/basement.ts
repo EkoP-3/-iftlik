@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tagWood } from '../render/surfaces';
 import { ease, squash, tweenOn } from '../core/tween';
 import { ROOT_MAX, ROOTS, type RootId } from '../data/heart';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
@@ -42,10 +43,10 @@ function heartGeo(color: number, s = 1): THREE.BufferGeometry {
 export function buildTrapdoor(): { root: THREE.Group; setOpen(open: boolean, animate?: boolean): void; setHighlighted(on: boolean): void } {
   const root = new THREE.Group();
   root.position.copy(TRAPDOOR_POS);
-  const frame = vcMesh(merge([
+  const frame = vcMesh(tagWood(merge([
     part(G.cylinder, 0x6e4c38, [0, 0.02, 0], [0, 0, 0], [0.95, 0.04, 0.95]),
     part(G.torus, 0x9a6440, [0, 0.05, 0], [Math.PI / 2, 0, 0], [0.95, 0.95, 0.35]),
-  ]), vc());
+  ])), vc());
   frame.castShadow = false;
   const hole = new THREE.Mesh(new THREE.CircleGeometry(0.82, 24), new THREE.MeshBasicMaterial({ color: 0x2a1a12 }));
   hole.rotation.x = -Math.PI / 2;
@@ -161,7 +162,7 @@ export function buildBasement(): Basement {
     parts.push(part(G.capsuleLow, ROOT, [HEART_POS.x + Math.cos(a) * 0.7, 0.75, HEART_POS.z + Math.sin(a) * 0.5], [Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5], [0.14, 0.9, 0.14]));
   }
 
-  const room = vcMesh(merge(parts), vc());
+  const room = vcMesh(tagWood(merge(parts)), vc());
   scene.add(room);
   scene.add(new THREE.Mesh(merge(glow), new THREE.MeshBasicMaterial({ vertexColors: true })));
 

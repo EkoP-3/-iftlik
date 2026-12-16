@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { buildBeach } from './water';
+import { setSurf, tagWood } from '../render/surfaces';
 import { seasonLook } from './season';
 import { ease, tween } from '../core/tween';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
@@ -24,18 +26,15 @@ function islandMeshes(): THREE.Object3D[] {
     const a = (i / 10) * (Math.PI / 2);
     top.push(new THREE.Vector2(R - 1.2 + Math.sin(a) * 1.2, -1.2 + Math.cos(a) * 1.2));
   }
-  const grass = new THREE.Mesh(new THREE.LatheGeometry(top.reverse(), 48), toon(seasonLook().valleyGrass, { rim: 0.1 }));
+  const grass = new THREE.Mesh(new THREE.LatheGeometry(top.reverse(), 48), toon(seasonLook().valleyGrass, { rim: 0.1, surf: 'grass' }));
   grass.receiveShadow = true;
   const dirt = new THREE.Mesh(new THREE.LatheGeometry([
     new THREE.Vector2(R - 0.05, -1.0), new THREE.Vector2(R - 0.4, -2.6),
     new THREE.Vector2(R - 2, -4), new THREE.Vector2(R - 5, -5.2), new THREE.Vector2(0, -5.6),
-  ].reverse(), 40), toon(0xc98f5b, { rim: 0.1 }));
-  const foam = new THREE.Mesh(new THREE.RingGeometry(R - 0.6, R + 0.5, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
-  foam.rotation.x = -Math.PI / 2;
-  foam.position.y = -2.15;
-  for (const m of [grass, dirt, foam]) m.position.x = VALLEY_CENTER.x, m.position.z = VALLEY_CENTER.z;
-  foam.position.y = -2.15;
-  return [grass, dirt, foam];
+  ].reverse(), 40), toon(0xc98f5b, { rim: 0.1, surf: 'soil' }));
+  const beach = buildBeach(R);
+  for (const m of [grass, dirt, beach]) m.position.x = VALLEY_CENTER.x, m.position.z = VALLEY_CENTER.z;
+  return [grass, dirt, beach];
 }
 
 /** Köprü: tahta döşeme, iki yanda halat korkuluk. broken: ortası kopuk, tahtalar eğri. */
@@ -132,8 +131,8 @@ export class ValleyView {
   constructor() {
     const r = seeded(7070);
     this.group.add(...islandMeshes());
-    this.broken = vcMesh(bridge(true, seeded(5)), vc());
-    this.fixed = vcMesh(bridge(false, seeded(5)), vc());
+    this.broken = vcMesh(tagWood(bridge(true, seeded(5))), vc());
+    this.fixed = vcMesh(tagWood(bridge(false, seeded(5))), vc());
     this.fixed.visible = false;
     this.group.add(this.broken, this.fixed);
 
@@ -148,11 +147,11 @@ export class ValleyView {
     for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) stone(sx * (1.5 + i * 1.3), VALLEY_SIDE_PATH_Z + 0.6 - i * 0.3);
     // Köprünün ana ada tarafındaki yol
     for (let i = 0; i < 2; i++) stone(BRIDGE_X, -16.2 - i * 1.2);
-    const path = vcMesh(merge(stones), vc());
+    const path = vcMesh(setSurf(merge(stones), 'stone'), vc());
     path.castShadow = false;
     this.group.add(path);
 
-    this.group.add(vcMesh(fieldFence(this.obstacles), vc()));
+    this.group.add(vcMesh(tagWood(fieldFence(this.obstacles)), vc()));
 
     // Kenarlarda ağaçlar
     const geos = [tree(r), tree(r), tree(r)];
@@ -162,7 +161,7 @@ export class ValleyView {
       const x = VALLEY_CENTER.x + Math.cos(a) * d, z = VALLEY_CENTER.z + Math.sin(a) * d;
       if (z > -26 && Math.abs(x - BRIDGE_X) < 4) continue; // köprü girişi açık
       if (isValleyReserved(x, z, 0.8)) continue;
-      const t = vcMesh(geos[Math.floor(r() * 3)], vc());
+      const t = vcMesh(tagWood(geos[Math.floor(r() * 3)]), toon(0xffffff, { vertexColors: true, sway: 0.006 }));
       const s = 0.75 + r() * 0.45;
       t.scale.setScalar(s);
       t.position.set(x, 0, z);
@@ -204,7 +203,7 @@ export class ValleyView {
 
     // Köprü başında tabela
     this.closedSign = new THREE.Group();
-    const post = vcMesh(merge([part(G.cylinderLow, PLANK_DARK, [0, 0.6, 0], [0, 0, 0], [0.1, 1.2, 0.1])]), vc());
+    const post = vcMesh(tagWood(merge([part(G.cylinderLow, PLANK_DARK, [0, 0.6, 0], [0, 0, 0], [0.1, 1.2, 0.1])])), vc());
     const s = sign('KAPALI', '#a8703f');
     s.scale.setScalar(0.55);
     s.position.set(0, 1.3, 0.06);

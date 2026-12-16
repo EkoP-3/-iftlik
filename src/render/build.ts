@@ -18,6 +18,8 @@ export function paint(geo: THREE.BufferGeometry, color: number): THREE.BufferGeo
   tmpColor.setHex(color).convertSRGBToLinear();
   for (let i = 0; i < n; i++) arr.set([tmpColor.r, tmpColor.g, tmpColor.b], i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  // Yüzey dokusu etiketi (0 = yok); dünya modellerinde tagWood / setSurf ile doldurulur.
+  g.setAttribute('surf', new THREE.BufferAttribute(new Float32Array(n), 1));
   return g;
 }
 

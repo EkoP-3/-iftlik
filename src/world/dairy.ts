@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { addOutlines } from '../render/outline';
+import { tagWood } from '../render/surfaces';
 import { ease, squash, tweenOn } from '../core/tween';
 import { COWS, type CowDef } from '../data/animals';
 import type { CowPhase } from '../game/rules';
@@ -164,6 +166,7 @@ export class CowView {
     this.root.rotation.y = this.baseFacing;
     this.root.scale.setScalar(0.92);
     this.root.visible = false;
+    addOutlines(this.root);
   }
 
   /** Kafanın dünyadaki konumu (etiket ve parçacıklar için). */
@@ -346,13 +349,13 @@ export function buildDairy(): Dairy {
   const piles: THREE.Mesh[] = COW_SPOTS.map((sp) => {
     const pp: THREE.BufferGeometry[] = [];
     hayPile(pp, 0, 0, 1, r);
-    const m = vcMesh(merge(pp), vc());
+    const m = vcMesh(tagWood(merge(pp)), vc());
     m.position.set(sp.x, 0, sp.z);
     scene.add(m);
     return m;
   });
 
-  const room = vcMesh(merge(parts), vc());
+  const room = vcMesh(tagWood(merge(parts)), vc());
   room.castShadow = true;
   room.receiveShadow = true;
   scene.add(room);

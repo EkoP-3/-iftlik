@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { addOutlines } from '../render/outline';
+import { setSurf, tagWood } from '../render/surfaces';
 import { COOP_LEVELS } from '../data/animals';
 import { ease, squash, tween, tweenOn } from '../core/tween';
 import type { CoopPhase } from '../game/rules';
@@ -118,7 +120,7 @@ function coopGeometry(level: number): THREE.BufferGeometry {
 /** Kurulmamış kümesin yeri: toprak, tahta yığını ve tabela. */
 function siteGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [
-    part(G.cylinder, 0xc99a6a, [0, 0.02, 0], [0, 0, 0], [1.9, 0.04, 1.6]),
+    setSurf(part(G.cylinder, 0xc99a6a, [0, 0.02, 0], [0, 0, 0], [1.9, 0.04, 1.6]), 'soil'), // toprak zemin (tahta sanılmasın)
     part(G.cylinderLow, WOOD_DARK, [1.3, 0.6, 1.2], [0, 0, 0], [0.07, 1.2, 0.07]),
     part(G.rboxSoft, WOOD, [1.3, 1.15, 1.25], [0, 0, 0], [0.9, 0.5, 0.1]),
   ];
@@ -138,7 +140,7 @@ function yardGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const { minX, maxX, minZ, maxZ } = YARD;
   const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
-  parts.push(part(G.cylinder, 0xe8cc96, [cx, 0.012, cz - 0.3], [0, 0, 0], [(maxX - minX) / 2 + 0.3, 0.02, (maxZ - minZ) / 2 + 0.5]));
+  parts.push(setSurf(part(G.cylinder, 0xe8cc96, [cx, 0.012, cz - 0.3], [0, 0, 0], [(maxX - minX) / 2 + 0.3, 0.02, (maxZ - minZ) / 2 + 0.5]), 'sand'));
   // Doğu kenarında çit
   const fx = maxX + 0.6;
   const z0 = minZ - 1.6, z1 = maxZ + 0.2;
@@ -217,6 +219,7 @@ class Chicken {
     this.root.position.copy(this.target);
     this.root.rotation.y = this.r() * Math.PI * 2;
     this.wait = this.r() * 2;
+    addOutlines(this.root);
   }
 
   private speed = 0.75;
@@ -309,15 +312,15 @@ export class CoopView {
   constructor() {
     this.building.position.copy(COOP_POS);
     this.group.add(this.building, this.chickenLayer);
-    this.site = vcMesh(siteGeometry(), this.mat);
+    this.site = vcMesh(tagWood(siteGeometry()), this.mat);
     this.building.add(this.site);
-    const yard = vcMesh(yardGeometry(), this.mat);
+    const yard = vcMesh(tagWood(yardGeometry()), this.mat);
     yard.castShadow = false;
     this.group.add(yard);
 
     // Yuva: kümesin önünde, sol tarafta
     this.nest.position.set(-1.45, 0, 1.75);
-    this.nest.add(vcMesh(nestGeometry(), this.mat));
+    this.nest.add(vcMesh(tagWood(nestGeometry()), this.mat));
     const eggGeo = G.sphere;
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + (i > 3 ? 0.4 : 0);
@@ -362,7 +365,7 @@ export class CoopView {
       this.houseMesh = null;
     }
     if (level > 0) {
-      this.houseMesh = vcMesh(coopGeometry(level), this.mat);
+      this.houseMesh = vcMesh(tagWood(coopGeometry(level)), this.mat);
       this.building.add(this.houseMesh);
       if (animate) {
         if (prev <= 0) {

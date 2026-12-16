@@ -1,5 +1,6 @@
 /** Festival çadırı: festival günlerinde dükkânın batısında kurulur. */
 import * as THREE from 'three';
+import { tagWood } from '../render/surfaces';
 import { G, merge, part, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
 import { FEST_POS } from './layout';
@@ -33,7 +34,7 @@ export function buildFestivalTent(colors: [number, number]): { group: THREE.Grou
     parts.push(part(G.sphereLow, x < 0 ? c1 : 0xffd45c, [x, 2.15, 2.0], [0, 0, 0], [0.2, 0.26, 0.2]));
   }
   const group = new THREE.Group();
-  group.add(vcMesh(merge(parts), toon(0xffffff, { vertexColors: true, rim: 0.2 })));
+  group.add(vcMesh(tagWood(merge(parts)), toon(0xffffff, { vertexColors: true, rim: 0.2 })));
   group.position.copy(FEST_POS);
   group.traverse((o) => { o.castShadow = true; });
   return { group, obstacles: [{ x: FEST_POS.x, z: FEST_POS.z, r: 1.9 }, { x: FEST_POS.x, z: FEST_POS.z + 2.2, r: 0.9 }] };

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setSurf, tagWood } from '../render/surfaces';
 import { ease, squash, tweenOn } from '../core/tween';
 import type { PlotPhase } from '../game/rules';
 import { G, merge, part, vcMesh } from '../render/build';
@@ -60,10 +61,10 @@ export class PlotView {
 
   constructor(readonly index: number) {
     this.group.position.copy(PLOT_POSITIONS[index]);
-    this.soil = vcMesh(soilGeometry(), toon(0xffffff, { vertexColors: true, rim: 0.15 }));
+    this.soil = vcMesh(setSurf(soilGeometry(), 'soil'), toon(0xffffff, { vertexColors: true, rim: 0.15 }));
     this.soil.castShadow = false;
-    this.locked = vcMesh(lockedGeometry(), toon(0xffffff, { vertexColors: true, rim: 0.15 }));
-    this.crop = vcMesh(new THREE.BufferGeometry(), toon(0xffffff, { vertexColors: true }));
+    this.locked = vcMesh(setSurf(tagWood(lockedGeometry()), 'grass', true), toon(0xffffff, { vertexColors: true, rim: 0.15 }));
+    this.crop = vcMesh(new THREE.BufferGeometry(), toon(0xffffff, { vertexColors: true, sway: 0.1 }));
     this.crop.position.y = 0.3;
     this.crop.visible = false;
     this.ring = new THREE.Mesh(ringGeometry(), ringMat);

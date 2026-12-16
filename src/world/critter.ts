@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addOutlines } from '../render/outline';
 import { ease, squash, tweenOn } from '../core/tween';
 import type { CritterLook } from '../data/guests';
 import { WEAR_COLORS, type Wearable } from '../data/wearables';
@@ -216,6 +217,7 @@ export class Critter {
     this.root.add(this.breath);
     this.root.scale.setScalar(L.scale);
     this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+    addOutlines(this.root);
   }
 
   /**
@@ -269,6 +271,7 @@ export class Critter {
         part(G.torus, k, [sd * 0.17, 0.15, 0.07], [Math.PI / 2, 0, 0], [0.11, 0.11, 0.12]),
       ]));
     }
+    addOutlines(this.root);
   }
 
   /** Kafanın dünyadaki yüksekliği (etiketler için), oturma yüksekliği hariç. */

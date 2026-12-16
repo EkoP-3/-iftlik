@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addOutlines } from '../render/outline';
 import { ease, squash, tweenOn } from '../core/tween';
 import type { Mood } from '../data/quests';
 import { WEAR_COLORS, type Wearable } from '../data/wearables';
@@ -96,6 +97,7 @@ export class Nine {
     this.bob.add(vcMesh(body, mat), this.head, this.armL, this.armR);
     this.root.add(this.bob);
     this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+    addOutlines(this.root);
   }
 
   /** Hediye olarak giyilen örgüler (bkz. Critter.setWorn). */
@@ -141,6 +143,7 @@ export class Nine {
         part(G.torus, k, [sd * 0.15, 0.1, 0.2], [Math.PI / 2, 0, 0], [0.09, 0.09, 0.1]),
       ]));
     }
+    addOutlines(this.root);
   }
 
   /** Verilen noktaya yumuşakça döner. */

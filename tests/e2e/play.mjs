@@ -163,6 +163,8 @@ async function run(name, viewport, isMobile) {
 
   // Pazar: çantayı aç, buğdayı tezgâha sürükle → yalnızca buğday satılır, havuç kalır.
   const m = await page.evaluate(() => window.__farm.market);
+  // Bot düz yürür: tezgâhın içinden geçmeye çalışıp panoyla arasına sıkışmasın diye doğusundan dolaş.
+  await walk(m.x + 3, m.z - 2.5);
   await walk(m.x, m.z);
   await page.waitForTimeout(200);
   await shot('06-market');
@@ -375,7 +377,12 @@ async function run(name, viewport, isMobile) {
     if (tg?.kind !== 'board') throw new Error(`pano hedeflenmedi: ${JSON.stringify(tg)}`);
     await f(() => {
       const g = window.__farm.game;
-      const o = g.board().slots[0].order;
+      // Acil sipariş 5 dakikada süresi dolup boşalabilir (yavaş tarayıcıda): boşsa hemen yenisini getir,
+      // acilse bu adım sürerken dolmasın diye süresini kaldır.
+      const sl = g.board().slots[0];
+      if (!sl.order) { sl.readyAt = 0; g.board(); }
+      const o = sl.order;
+      o.until = 0;
       for (const [id, n] of Object.entries(o.items)) {
         if (id === 'wood') g.state.wood += n;
         else g.state.basket[id] = (g.state.basket[id] ?? 0) + n;

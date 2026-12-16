@@ -1,5 +1,8 @@
 import './ui/styles.css';
 import * as THREE from 'three';
+import { isLowGraphics, setLowGraphics, surfUniforms, timeUniform } from './render/surfaces';
+import { setOutlineResolution } from './render/outline';
+import { lockQuality, watchQuality } from './render/quality';
 import { BUILD_ID, RESET_ON_UPDATE } from './config';
 import { clearSave, clockOffsetFor, getSlot, loadState, resetIfNewBuild, saveState, setSlot, type Slot } from './core/save';
 import { sfx, unlockAudio } from './core/sfx';
@@ -152,9 +155,11 @@ async function boot(): Promise<void> {
   const weather = season.fall ? new Weather(season.fall) : null;
   if (weather) scene.add(weather.points);
   scene.add(new THREE.HemisphereLight(0xe4f6ff, 0xa5d67c, 1.5));
-  const sun = new THREE.DirectionalLight(0xfff2da, 1.7);
+  // Biraz daha sıcak, öğleden sonra güneşi; gölge kenarları yumuşak.
+  const sun = new THREE.DirectionalLight(0xffecd0, 1.75);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.radius = 3;
   const sc = sun.shadow.camera;
   sc.left = -16; sc.right = 16; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 60;
   sun.shadow.bias = -0.0006;
@@ -1771,6 +1776,8 @@ async function boot(): Promise<void> {
       guests: () => { for (const g of game.givers()) if (g !== 'nine') admin.questReady(game, g); },
       fps: () => !!debugEl,
       toggleFps: () => setFps(!debugEl),
+      lowGfx: () => isLowGraphics(),
+      toggleGfx: () => { lockQuality(); setLowGraphics(!isLowGraphics()); },
       clockText: () => (getOffset() < 60_000 ? 'gerçek saat' : `+${formatDuration(getOffset() / 1000)} ileri`),
       switchSlot: () => { save(); noSave = true; reloadTo(''); },
       resetSlot: () => { noSave = true; clearSave(); reloadTo(`slot=${getSlot()}`); },
@@ -1790,6 +1797,7 @@ async function boot(): Promise<void> {
   hud.onAdmin = openAdmin;
   (window as unknown as { __farm: unknown }).__farm = {
     game,
+    gfx: { scene, sun, surf: surfUniforms, renderer },
     player,
     rig,
     plots: PLOT_POSITIONS,
@@ -1861,6 +1869,7 @@ async function boot(): Promise<void> {
   const resize = () => {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false);
+    setOutlineResolution(renderer);
     rig.camera.aspect = w / h;
     // Dikey telefonda biraz daha geniş görüş.
     rig.camera.fov = w < h ? 52 : 38;
@@ -1889,8 +1898,11 @@ async function boot(): Promise<void> {
   const traderObstacle = [{ x: TRADER_POS.x, z: TRADER_POS.z, r: 0.55 }];
   const frame = () => {
     timer.update();
-    const dt = Math.min(Math.max(timer.getDelta(), 0), 0.05);
+    const rawDt = Math.max(timer.getDelta(), 0);
+    watchQuality(rawDt);
+    const dt = Math.min(rawDt, 0.05);
     time += dt;
+    timeUniform.value = time;
     const nowMs = now();
     chopCooldown = Math.max(0, chopCooldown - dt);
 
@@ -2200,7 +2212,7 @@ async function boot(): Promise<void> {
     if (fpsAcc >= 0.5) { fps = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }
     if (debugEl) {
       const info = renderer.info.render;
-      debugEl.textContent = `FPS ${fps.toFixed(0)}\ndraw ${info.calls}\ntris ${(info.triangles / 1000).toFixed(1)}k`;
+      debugEl.textContent = `FPS ${fps.toFixed(0)}${isLowGraphics() ? " (düşük)" : ""}\ndraw ${info.calls}\ntris ${(info.triangles / 1000).toFixed(1)}k`;
     }
   };
   renderer.setAnimationLoop(frame);

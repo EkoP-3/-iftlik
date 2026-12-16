@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tagWood } from '../render/surfaces';
 import { ease, tweenOn } from '../core/tween';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
@@ -196,13 +197,13 @@ export function buildMushroomHouse(): MushroomHouse {
   parts.push(part(G.rboxSoft, 0x5aa8ff, [2.4, 1.08, 2.6], [0, 0, 0], [0.34, 0.3, 0.5]));
   parts.push(part(G.rbox, 0xff6b6b, [2.6, 1.2, 2.5], [0, 0, 0], [0.04, 0.24, 0.1]));
 
-  const body = vcMesh(merge(parts), toon(0xffffff, { vertexColors: true, rim: 0.25 }));
+  const body = vcMesh(tagWood(merge(parts)), toon(0xffffff, { vertexColors: true, rim: 0.25 }));
   group.add(body);
 
   // Kapı kanadı (açılabilir)
   const doorPivot = new THREE.Group();
   doorPivot.position.set(-0.625, 0, dz + 0.04);
-  const door = vcMesh(doorGeometry(), toon(0xffffff, { vertexColors: true }));
+  const door = vcMesh(tagWood(doorGeometry()), toon(0xffffff, { vertexColors: true }));
   doorPivot.add(door);
   group.add(doorPivot);
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tagWood } from '../render/surfaces';
 import { ease, squash, tweenOn } from '../core/tween';
 import type { FactoryId } from '../data/factories';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
@@ -309,7 +310,7 @@ export class FactoryView {
     const look = (this.look = FACTORY_LOOK[id]);
     this.top = look.top;
     this.root.position.copy(pos);
-    this.lotMesh = vcMesh(lot(), vc());
+    this.lotMesh = vcMesh(tagWood(lot()), vc());
     this.lotMesh.castShadow = false;
     this.lotMesh.scale.set(look.lot, 1, look.lot);
     this.root.add(this.lotMesh);
@@ -318,13 +319,13 @@ export class FactoryView {
     this.lotSign.position.set(0, 1.0, 1.9 * look.lot);
     this.root.add(this.lotSign);
 
-    this.building.add(vcMesh(look.build(), vc()));
+    this.building.add(vcMesh(tagWood(look.build()), vc()));
     const s = sign(label, look.sign.color);
     s.scale.setScalar(0.6);
     s.position.set(0, look.sign.y, look.sign.z);
     this.building.add(s);
     if (look.mover) {
-      this.mover = vcMesh(look.mover.build(), vc());
+      this.mover = vcMesh(tagWood(look.mover.build()), vc());
       this.mover.position.set(...look.mover.at);
       this.building.add(this.mover);
     }

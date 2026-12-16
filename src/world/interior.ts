@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tagWood } from '../render/surfaces';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
 import type { Obstacle } from './environment';
@@ -246,7 +247,7 @@ export function buildInterior(): Interior {
     part(G.rboxSoft, 0xffc4dd, [0, 0.65, 0.05], [0, 0, 0], [0.9, 0.18, 0.8]),
     part(G.sphereLow, 0xfff3e0, [0.25, 0.95, -0.2], [0.3, 0, 0.3], [0.25, 0.2, 0.08]),
   ]);
-  const chair = vcMesh(ach, vc());
+  const chair = vcMesh(tagWood(ach), vc());
   chair.position.set(ax, 0, az);
   chair.rotation.y = 0.9;
   scene.add(chair);
@@ -371,7 +372,7 @@ export function buildInterior(): Interior {
     tinyMushroom(parts, x, z, 1.0, c);
   }
 
-  const room = vcMesh(merge(parts), vc());
+  const room = vcMesh(tagWood(merge(parts)), vc());
   room.castShadow = true;
   room.receiveShadow = true;
   scene.add(room);

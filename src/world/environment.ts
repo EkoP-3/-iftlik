@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { BEACH_OUT, buildBeach, buildWater } from './water';
+import { setSurf, tagWood } from '../render/surfaces';
 import { seasonLook } from './season';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
 import {
-  BARN_POS, isReserved, ISLAND_RADIUS, MARKET_FRONT, MARKET_POS, pathStones, SHOP_FRONT, SHOP_POS, WALK_RADIUS,
+  BARN_POS, isReserved, ISLAND_RADIUS, MARKET_FRONT, MARKET_POS, pathStones, SHOP_FRONT, SHOP_POS, VALLEY_CENTER, VALLEY_RADIUS,
+  WALK_RADIUS,
 } from './layout';
 
 export interface Obstacle { x: number; z: number; r: number }
@@ -147,24 +150,21 @@ export function buildEnvironment(): Environment {
     const a = (i / 10) * (Math.PI / 2);
     top.push(new THREE.Vector2(R - 1.2 + Math.sin(a) * 1.2, -1.2 + Math.cos(a) * 1.2));
   }
-  const grass = new THREE.Mesh(new THREE.LatheGeometry(top.reverse(), 64), toon(seasonLook().grass, { rim: 0.1 }));
+  const grass = new THREE.Mesh(new THREE.LatheGeometry(top.reverse(), 64), toon(seasonLook().grass, { rim: 0.1, surf: 'grass' }));
   grass.receiveShadow = true;
   const dirtProfile = [
     new THREE.Vector2(R - 0.05, -1.0), new THREE.Vector2(R - 0.4, -2.6),
     new THREE.Vector2(R - 2.5, -4.2), new THREE.Vector2(R - 7, -5.4), new THREE.Vector2(0, -6),
   ];
-  const dirt = new THREE.Mesh(new THREE.LatheGeometry(dirtProfile.reverse(), 48), toon(0xc98f5b, { rim: 0.1 }));
+  const dirt = new THREE.Mesh(new THREE.LatheGeometry(dirtProfile.reverse(), 48), toon(0xc98f5b, { rim: 0.1, surf: 'soil' }));
   group.add(grass, dirt);
 
-  // Su
-  const water = new THREE.Mesh(new THREE.CircleGeometry(90, 48), toon(0x6fd3f7, { rim: 0 }));
-  water.rotation.x = -Math.PI / 2;
-  water.position.y = -2.2;
-  group.add(water);
-  const foam = new THREE.Mesh(new THREE.RingGeometry(R - 0.6, R + 0.5, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
-  foam.rotation.x = -Math.PI / 2;
-  foam.position.y = -2.15;
-  group.add(foam);
+  // Su (iki adanın kıyısında köpük) ve kumsal
+  group.add(buildWater([
+    { x: 0, z: 0, r: R + BEACH_OUT },
+    { x: VALLEY_CENTER.x, z: VALLEY_CENTER.z, r: VALLEY_RADIUS + BEACH_OUT },
+  ], seasonLook().id === 'winter'));
+  group.add(buildBeach(R));
 
   // Patika: pazar ve dükkâna giden yumuşak taş yollar
   const pathParts: THREE.BufferGeometry[] = [];
@@ -172,13 +172,13 @@ export function buildEnvironment(): Environment {
   for (const [x, z] of pathPoints) {
     pathParts.push(part(G.cylinder, 0xf3e2b8, [x, 0.02, z], [0, r() * 3, 0], [0.55 + r() * 0.15, 0.05, 0.45 + r() * 0.15]));
   }
-  const path = vcMesh(merge(pathParts), vc());
+  const path = vcMesh(setSurf(merge(pathParts), 'stone'), vc());
   path.castShadow = false;
   group.add(path);
 
   // Pazar tezgâhı
   const market = new THREE.Group();
-  market.add(vcMesh(stall(0xff6b6b, 0xffffff, [0xffd45c, 0xff8a2b, 0xff4d6a]), vc()));
+  market.add(vcMesh(tagWood(stall(0xff6b6b, 0xffffff, [0xffd45c, 0xff8a2b, 0xff4d6a])), vc()));
   const ms = sign('PAZAR', '#ff6b6b');
   ms.position.set(0, 3.55, 0.75);
   market.add(ms);
@@ -189,7 +189,7 @@ export function buildEnvironment(): Environment {
 
   // Güçlendirme dükkânı
   const shop = new THREE.Group();
-  shop.add(vcMesh(stall(0x5aa8ff, 0xffffff, [0xb48cff, 0x7be0c3, 0xffd45c]), vc()));
+  shop.add(vcMesh(tagWood(stall(0x5aa8ff, 0xffffff, [0xb48cff, 0x7be0c3, 0xffd45c])), vc()));
   const ss = sign('DÜKKAN', '#5aa8ff');
   ss.position.set(0, 3.55, 0.75);
   shop.add(ss);
@@ -200,7 +200,7 @@ export function buildEnvironment(): Environment {
 
   // Mandıra: kırmızı ahır, kapısı güneye (oyuncuya) bakar; içeri girilir.
   const b = new THREE.Group();
-  b.add(vcMesh(barn(), vc()));
+  b.add(vcMesh(tagWood(barn()), vc()));
   const bs = sign('MANDIRA', '#e8594f');
   bs.scale.setScalar(0.8);
   bs.position.set(0, 2.42, 2.36);
@@ -218,14 +218,15 @@ export function buildEnvironment(): Environment {
   for (let z = fz0; z <= fz1 + 0.01; z += (fz1 - fz0) / 8) { post(fx1, z); }
   rail((fx0 + fx1) / 2, fz0, fx1 - fx0, true);
   rail(fx1, (fz0 + fz1) / 2, fz1 - fz0, false);
-  const fm = vcMesh(merge(fence), vc());
+  const fm = vcMesh(tagWood(merge(fence)), vc());
   fm.receiveShadow = false;
   group.add(fm);
   obstacles.push(...Array.from({ length: 9 }, (_, i) => ({ x: fx0 + (i * (fx1 - fx0)) / 8, z: fz0 - 0.3, r: 0.5 })));
   obstacles.push(...Array.from({ length: 9 }, (_, i) => ({ x: fx1 + 0.3, z: fz0 + (i * (fz1 - fz0)) / 8, r: 0.5 })));
 
   // Ağaçlar: kenarlar boyunca
-  const treeGeos = [tree(r), tree(r), tree(r)];
+  const treeGeos = [tagWood(tree(r)), tagWood(tree(r)), tagWood(tree(r))];
+  const treeMat = toon(0xffffff, { vertexColors: true, sway: 0.006 });
   const spots: [number, number][] = [];
   for (let i = 0; i < 22; i++) {
     const a = (i / 22) * Math.PI * 2 + r() * 0.2;
@@ -237,7 +238,7 @@ export function buildEnvironment(): Environment {
   }
   spots.push([16.8, -4], [13.2, -12.4], [-1.2, -13.6], [16.2, 4.5]);
   for (const [x, z] of spots) {
-    const t = vcMesh(treeGeos[Math.floor(r() * 3)], vc());
+    const t = vcMesh(treeGeos[Math.floor(r() * 3)], treeMat);
     const s = 0.8 + r() * 0.5;
     t.scale.setScalar(s);
     t.position.set(x, 0, z);
@@ -267,6 +268,35 @@ export function buildEnvironment(): Environment {
     fi++;
   }
   group.add(flowers);
+
+  // Çimen öbekleri: rüzgârda salınan ince yapraklar (tek InstancedMesh). Kışın karın altından az sayıda çıkar.
+  const winter = seasonLook().id === 'winter';
+  const bladeGeo = new THREE.ConeGeometry(1, 1, 4);
+  const tuftParts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + r() * 0.6;
+    const h = 0.22 + r() * 0.16;
+    const lean = 0.18 + r() * 0.22;
+    const ox = Math.cos(a) * 0.06, oz = Math.sin(a) * 0.06;
+    tuftParts.push(part(bladeGeo, i % 2 ? 0xffffff : 0xe8f2d8, [ox + Math.cos(a) * lean * h * 0.5, h / 2, oz + Math.sin(a) * lean * h * 0.5], [Math.sin(a) * lean, 0, -Math.cos(a) * lean], [0.035, h, 0.035]));
+  }
+  const tuftGeo = merge(tuftParts);
+  const tuftCount = winter ? 70 : 320;
+  const tufts = new THREE.InstancedMesh(tuftGeo, toon(0xffffff, { vertexColors: true, rim: 0, sway: 0.9 }), tuftCount);
+  const base = new THREE.Color(winter ? 0xa7c79a : seasonLook().grass);
+  for (let ti = 0; ti < tuftCount;) {
+    const a = r() * Math.PI * 2, d = 3 + r() * 16.5;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    if (isReserved(x, z, 0.3)) continue;
+    if (pathPoints.some(([px, pz]) => Math.hypot(px - x, pz - z) < 0.75)) continue;
+    const s = 0.8 + r() * 0.7;
+    m4.makeRotationY(r() * 6).scale(new THREE.Vector3(s, s * (0.8 + r() * 0.5), s)).setPosition(x, 0, z);
+    tufts.setMatrixAt(ti, m4);
+    tufts.setColorAt(ti, col.copy(base).multiplyScalar(0.72 + r() * 0.2));
+    ti++;
+  }
+  tufts.name = 'tufts';
+  group.add(tufts);
 
   const bushGeo = merge([
     part(G.sphereLow, 0x5fb84a, [0, 0.3, 0], [0, 0, 0], [0.55, 0.45, 0.55]),

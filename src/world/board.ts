@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tagWood } from '../render/surfaces';
 import { ease, squash, tween, tweenOn } from '../core/tween';
 import { G, merge, part, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
@@ -97,7 +98,7 @@ export class BoardView {
     parts.push(part(G.cylinderLow, 0xc68a52, [-0.5, 0.66, 0.2], [0, 0, 0], [0.16, 0.2, 0.16]));
     parts.push(part(G.sphereLow, 0xffd45c, [-0.5, 0.78, 0.2], [0, 0, 0], 0.11));
     parts.push(part(G.sphereLow, 0xff8a2b, [0.45, 0.62, 0.2], [0, 0, 0], [0.12, 0.08, 0.12]));
-    const mesh = vcMesh(merge(parts), vc());
+    const mesh = vcMesh(tagWood(merge(parts)), vc());
     this.body.add(mesh);
 
     const s = sign('SİPARİŞ', '#ffb35c');
