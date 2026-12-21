@@ -24,6 +24,8 @@ import {
   harvestYield, herdMultiplier, plotPhase, sellPrice, treePhase, upgradeCost, upgradeLevelNeed, woodPerTree, xpToNext,
 } from './rules';
 import { checkProgress, festHarvest, tryDrop } from './meta';
+import { addFriendPts } from './friends';
+import { hasPerk, PERK_BOARD, PERK_XP, PTS } from '../data/friends';
 import { wearableOf, type Wearable } from '../data/wearables';
 import { createNewState, newQuestState, PLACES, type BoardState, type GameState, type Place, type QuestState } from './state';
 
@@ -86,6 +88,10 @@ export interface GameEvents extends Record<string, unknown> {
   festTokens: { amount: number; total: number };
   festBought: { id: string };
   hatChanged: { hat: string };
+  /** Faz 5: dostluk puanı, yeni kalp, hediye. */
+  friendPts: { friend: string; pts: number; total: number };
+  friendHeart: { friend: string; hearts: number; gems: number; hat: string | null };
+  gifted: { friend: string; item: string; taste: string };
   wearableOn: { who: string; item: Wearable };
 }
 
@@ -978,6 +984,7 @@ export class Game {
     const quest = this.quest(g);
     const bonus = !!quest.bonus && !!st.bonusOk;
     const r = addReward(quest.reward, bonus ? quest.bonus!.reward : undefined);
+    if (r.xp && hasPerk(s, 'questXp')) r.xp = Math.round(r.xp * PERK_XP);
     s.coins += r.coins ?? 0;
     s.gems += r.gems ?? 0;
     s.wood += r.wood ?? 0;
@@ -1002,6 +1009,7 @@ export class Game {
     this.ensureGen(g, st, prev);
     this.count('quest');
     this.events.emit('questCompleted', { giver: g, quest, reward: r, hearts: s.hearts, early, bonus });
+    addFriendPts(this, g, PTS.quest);
     if (r.xp) this.addXp(r.xp);
     this.changed();
     return { ok: true, reward: r, quest, bonus };
@@ -1089,7 +1097,7 @@ export class Game {
     this.count('order');
     this.learn('board');
     sl.order = null;
-    sl.readyAt = now() + refillSeconds(b.done) * 1000;
+    sl.readyAt = now() + refillSeconds(b.done) * (hasPerk(s, 'board') ? PERK_BOARD : 1) * 1000;
     let chest: Reward | null = null;
     if (b.done >= DAILY_ORDER_GOAL && !b.chest) {
       b.chest = true;
@@ -1153,7 +1161,7 @@ export class Game {
     return CROPS.filter((c) => isRequestCrop(c) && c.unlockLevel <= this.state.level);
   }
 
-  private addXp(amount: number): void {
+  addXp(amount: number): void {
     const s = this.state;
     s.xp += amount;
     this.events.emit('xp', { amount });

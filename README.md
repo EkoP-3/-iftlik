@@ -158,7 +158,7 @@ Tarlalar da seviyeyle açılır (4. tarla sv 2, sonra 4, 6, 9, 12, 17). Güçlen
 Aylarca oynanan çiftlik oyunlarından (FarmVille, Hay Day, Stardew Valley, Animal Crossing) alınan dersler: geri dönme nedeni, uzun hedefler, takvim ve sürpriz. Hepsi sağ üstteki **Defter** düğmesinden izlenir. Hazır ödül varsa düğmede kırmızı sayı çıkar.
 
 - **Ustalık yıldızları:** her ekin, yumurta ve süt topladıkça 3 yıldıza kadar ustalaşılır. Yıldızlar ve verdikleri bonuslar: ★1 satış fiyatı +%10, ★2 her hasatta +1 ürün, ★3 büyüme süresi -%15. Her yıldız 1, 3 ya da 5 elmas verir. Eşikler `src/data/mastery.ts` içinde.
-- **Rozetler:** 37 uzun vadeli başarı (seviye 10, 20, 30 ve 40 rozetleri dahil) (hasat, kazanç, kesim, sipariş, albüm, giriş, festival...). Hepsi elmas verir.
+- **Rozetler:** 40 uzun vadeli başarı (seviye 10, 20, 30 ve 40 rozetleri dahil) (hasat, kazanç, kesim, sipariş, albüm, giriş, festival...). Hepsi elmas verir.
 - **Koleksiyon albümü:** işler yapılırken nadir eşyalar düşer. 5 iş seti var: hasat, kesim, kümes ve ahır, sipariş, atölye. 4 festival seti de var. Eksik eşyaların çıkma olasılığı daha yüksektir. Set tamamlanınca elmas ve kalıcı %5 bonus gelir (büyüme, odun, sürü, fiyat, atölye). Veri `src/data/collections.ts` içinde.
 - **Günlük giriş takvimi** (seviye 2+): 7 günlük ödül şeridi. Bir gün kaçırılırsa sıfırlanmaz, kaldığın yerden devam eder.
 - **Gezgin tüccar Çıngıl** (seviye 5+): günde iki kez, ikişer saatliğine dükkânla pano arasına gelir. 3 teklif getirir (nadir albüm eşyası, indirimli ürün, odun, elmas), her biri ziyaret başına bir kez alınır.
@@ -176,6 +176,20 @@ Takvimler oyun saatini kullanır (admin "zaman atla" ile birlikte ilerler). Kay�
 - **Kaydırılan eylem şeridi:** 4'ten fazla eylem varsa (ör. boş tarlada 7 ekin) şerit yana kayar ve her butonun altında adı yazar.
 
 Kayıt sürümü 10: eski kayıtlar `worn: {}` ile açılır.
+
+## Dostluk (Faz 5)
+Altı misafirle (Diken, Pamuk, Vırak, Fındık, Bilge, Mırnav) 0–5 kalplik dostluk kurulur. Nane Nine'nin kendi kalpleri (Adanın Kalbi için) ayrıdır.
+
+- **Puan:** günün ilk sohbeti +10, biten rica +20, günde bir hediye (bayıldığı +40, sevdiği +20, fark etmeyen +10, sevmediği +2). Kalp eşikleri 100, 250, 450, 700 ve 1000 puan; her gün uğrayan biri için 2–3 hafta.
+- **Hediye:** misafirin yanında "Hediye" düğmesi sepetteki ürünleri gösterir. Tepkiden ne sevdiği öğrenilir ve Defter'e not düşülür; bilinen sevdikleri listede önde ve sarı çıkar.
+- **Kalp ödülleri:** 1. kalp 2 elmas; 2. kalp her gün sohbette küçük hediye (altın, odun ya da XP); 3. kalp misafire özel şapka (postacı kasketi, örgü fiyonk, gezgin silindiri, meşe tacı, bilgin kepi, kedi kulakları); 4. kalp kalıcı kolaylık; 5. kalp "can dostu": 5 elmas ve günlük hediye iki katı.
+- **4. kalp kolaylıkları:** Diken pano %25 hızlı yenilenir, Pamuk atölyeler %10 hızlı, Vırak tüccar %15 indirimli, Fındık ağaç başına +1 odun, Bilge ricalardan %20 fazla XP, Mırnav nadir eşya 1,5 kat sık.
+- **Sahneler:** her yeni kalpte misafir kısa bir şey anlatır, oyuncu cevap verir; 3. kalpte şapka hemen takılabilir.
+- **Arayüz:** konuşma panelinde misafirin adının yanında 5 kalp görünür ve kalp artınca zıplar. Defter'in **Dostlar** sekmesinde portreler, kalpler, sıradaki ödül, açılan kolaylıklar, öğrenilen hediyeler ve o günkü haklar yer alır.
+- **Rozetler:** Sıcak Selam (toplam 5 kalp), Can Dostu (bir can dostu), Adanın Gönlü (altı can dostu).
+- **Admin:** "Dostluk" bölümünde her misafir için "+1 kalp" (sahne bir sonraki sohbette oynar) ve "Hediye hakkını yenile".
+
+Veri `src/data/friends.ts`, mantık `src/game/friends.ts` içinde. Kayıt sürümü 12: eski kayıtlarda bitirilen misafir ricaları başlangıç dostluğu sayılır (rica başına 20 puan, en fazla 2. kalbin hemen altı); kazanılan kalbin sahnesi bir sonraki sohbette oynar.
 
 ## Görünüm
 - **Zemin dokuları:** çimen, toprak, taş yol, tahta ve kum için elle boyanmış gibi duran gri ayrıntı haritaları (`src/assets/tex/`). Dünya koordinatında üç yönden örneklenir (`src/render/surfaces.ts`), köşe renklerinin ve mevsim tonlarının üstüne biner. Geniş alanlarda (çimen, toprak) ikinci döndürülmüş örnek ve büyük ölçekli lekeler döşeme tekrarını gizler. Ahşap parçalar renginden tanınıp otomatik etiketlenir (`tagWood`).

@@ -1,4 +1,5 @@
 import { COOP_MAX_LEVEL } from '../data/animals';
+import { FRIEND_IDS, HEART_PTS, heartsFor, isFriend, PTS } from '../data/friends';
 import { FACTORY_IDS } from '../data/factories';
 import { ROOT_MAX, ROOTS } from '../data/heart';
 import { ORDER_KINDS } from '../data/orders';
@@ -7,7 +8,7 @@ import { WEARABLE_IDS, type Wearable } from '../data/wearables';
 import { getOffset, now } from './time';
 import { xpToNext } from '../game/rules';
 import {
-  createNewState, newBoard, newFactories, newHeart, newMeta, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState,
+  createNewState, newBoard, newFactories, newFriend, newHeart, newMeta, newQuestState, PLACES, SAVE_VERSION, type GameState, type Place, type QuestState,
 } from '../game/state';
 
 /** İki kayıt: "Oyunum" (asıl, hiç silinmez) ve "Test kaydı" (her yeni sürümde sıfırlanır). */
@@ -298,6 +299,26 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
     for (const [who, list] of Object.entries(data.worn)) {
       const items = [...new Set(strs(list).filter((w): w is Wearable => (WEARABLE_IDS as string[]).includes(w)))];
       if (items.length) merged.worn[who] = items;
+    }
+  }
+  merged.friends = {};
+  if (obj(data.friends)) {
+    for (const [id, v] of Object.entries(data.friends)) {
+      if (!isFriend(id) || !obj(v)) continue;
+      const pts = Math.min(HEART_PTS[HEART_PTS.length - 1], Math.max(0, Math.floor(+(v.pts as number) || 0)));
+      merged.friends[id] = {
+        pts,
+        seen: Math.min(heartsFor(pts), Math.max(0, Math.floor(+(v.seen as number) || 0))),
+        talk: typeof v.talk === 'string' ? v.talk : '',
+        gift: typeof v.gift === 'string' ? v.gift : '',
+        known: [...new Set(strs(v.known))],
+      };
+    }
+  } else {
+    // Faz 5 öncesi kayıt: bitirilen ricalar başlangıç dostluğu olur (en fazla 1 kalp + biraz; kalp sahnesi sonraki sohbette).
+    for (const id of FRIEND_IDS) {
+      const done = merged.guests[id]?.index ?? 0;
+      if (done > 0) merged.friends[id] = { ...newFriend(), pts: Math.min(HEART_PTS[1] - 1, done * PTS.quest) };
     }
   }
   if (Array.isArray(data.learned)) {

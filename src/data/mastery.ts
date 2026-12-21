@@ -27,7 +27,7 @@ export function masteryPerks(id: string): string[] {
 
 export interface BadgeStats {
   harvested: number; earned: number; chopped: number; eggs: number; milk: number; orders: number; crafted: number;
-  offerings: number; guests: number; sets: number; stars: number; logins: number; weeks: number; festivals: number; level: number;
+  offerings: number; guests: number; sets: number; stars: number; logins: number; weeks: number; festivals: number; level: number; friends: number; hearts: number;
 }
 
 export interface BadgeDef {
@@ -81,4 +81,7 @@ export const BADGES: BadgeDef[] = [
   b('v4', 'Seviye 20', 'Seviye 20\'ye ulaş', 'level', 20, 5, 'star'),
   b('v5', 'Seviye 30', 'Seviye 30\'a ulaş', 'level', 30, 8, 'star'),
   b('v6', 'Seviye 40', 'Seviye 40\'a ulaş', 'level', 40, 12, 'star'),
+  b('d1', 'Sıcak Selam', 'Misafirlerle toplam 5 kalp kazan', 'hearts', 5, 2, 'heart'),
+  b('d2', 'Can Dostu', 'Bir misafirle 5 kalbe ulaş', 'friends', 1, 4, 'heart'),
+  b('d3', 'Adanın Gönlü', 'Bütün misafirlerle can dostu ol', 'friends', 6, 12, 'heart'),
 ];

@@ -1,4 +1,5 @@
 import { COOP_LEVELS, COW_CYCLE_S, MILK_PER_COW, PRODUCTS } from '../data/animals';
+import { hasPerk, PERK_CRAFT, PERK_WOOD } from '../data/friends';
 import { SET_BONUS_FACTOR, SET_BY_ID, type SetBonus } from '../data/collections';
 import { CROP_BY_ID } from '../data/crops';
 import { masteryGoals } from '../data/mastery';
@@ -65,7 +66,7 @@ export function herdMultiplier(s: GameState, kind?: 'egg' | 'milk'): number {
 
 /** Atölyelerin süre çarpanı (Atölye kökü, albüm). */
 export function craftMultiplier(s: GameState): number {
-  return (1 - TIER_SPEEDUP * (s.heart?.roots.craft ?? 0)) * setK(s, 'craft');
+  return (1 - TIER_SPEEDUP * (s.heart?.roots.craft ?? 0)) * setK(s, 'craft') * (hasPerk(s, 'craft') ? PERK_CRAFT : 1);
 }
 
 // --- Adanın Kalbi: Atölye ve Kıyı köklerinin basamak etkileri ---
@@ -104,7 +105,7 @@ export function sellPrice(s: GameState, id: string): number {
 
 /** Ağaç başına odun (Koru seti +1, Kalbin Kıyı 5 basamağı +1). */
 export function woodPerTree(s: GameState): number {
-  return WOOD_PER_TREE + (hasSetBonus(s, 'wood') ? 1 : 0) + (heartGrove(s) ? SHORE_GROVE_WOOD : 0);
+  return WOOD_PER_TREE + (hasSetBonus(s, 'wood') ? 1 : 0) + (heartGrove(s) ? SHORE_GROVE_WOOD : 0) + (hasPerk(s, 'wood') ? PERK_WOOD : 0);
 }
 
 /** Devrilen ağacın yeniden bitme süresi (saniye); Kalbin Kıyı 5 basamağı iki kat hızlandırır. */

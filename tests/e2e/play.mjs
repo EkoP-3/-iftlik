@@ -670,6 +670,51 @@ async function run(name, viewport, isMobile) {
     }
     if (!sawYou) throw new Error('oyuncunun konuşma satırı görünmedi');
     if (!sawScarf) throw new Error('Diken portresinde atkı görünmedi');
+
+    // Faz 5: dostluk — Diken'e hediye ver (tadı öğrenilir), kalpleri admin ile doldur, 3. kalp sahnesinde şapkayı tak.
+    await f(() => { const g = window.__farm.game; g.state.basket = { strawberry: 3, cabbage: 1 }; g.touch(); });
+    await admin('giftReset');
+    await page.waitForTimeout(200);
+    await closeModal();
+    const pts0 = (await state()).friends.diken?.pts ?? 0;
+    await walk(dp.x + 0.2, dp.z + 1.4);
+    await page.locator('[data-action="gift"]').click();
+    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 4000 });
+    let gave = false;
+    for (let k = 0; k < 30 && (await f(() => window.__farm.dialogOpen)); k++) {
+      await page.waitForTimeout(300);
+      const pick = page.locator('.dlg-choice', { hasText: 'Çilek' });
+      if (!gave && (await pick.count())) { await shot('37-gift-pick'); await pick.first().click(); gave = true; continue; }
+      const ch = page.locator('.dlg-choice').first();
+      if (await ch.count()) await ch.click(); else await f(() => window.__farm.advance());
+    }
+    s = await state();
+    if (!s.friends.diken?.known.includes('strawberry') || s.basket.strawberry !== 2) throw new Error(`hediye verilmedi: ${JSON.stringify(s.friends.diken)}`);
+    if (s.friends.diken.pts < pts0 + 40) throw new Error(`sevdiği hediye puanı eklenmedi: ${pts0} → ${s.friends.diken.pts}`);
+    for (let i = 0; i < 3; i++) { await admin('fr-diken'); await page.waitForTimeout(150); await closeModal(); }
+    if ((await state()).friends.diken.pts < 450) throw new Error('admin kalp eklemedi');
+    await act();
+    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 4000 });
+    let sawScene = false;
+    for (let k = 0; k < 60 && (await f(() => window.__farm.dialogOpen)); k++) {
+      await page.waitForTimeout(300);
+      const tak = page.locator('.dlg-choice', { hasText: 'Hemen tak' });
+      if (await tak.count()) { sawScene = true; await shot('38-heart-scene'); await tak.click(); continue; }
+      const ch = page.locator('.dlg-choice').first();
+      if (await ch.count()) await ch.click(); else await f(() => window.__farm.advance());
+    }
+    s = await state();
+    if (!sawScene || s.hat !== 'postcap' || s.friends.diken.seen < 3) throw new Error(`3. kalp sahnesi / şapka olmadı: ${JSON.stringify({ hat: s.hat, f: s.friends.diken })}`);
+    await page.waitForTimeout(400);
+    await shot('39-postcap');
+    await page.locator('.book-btn').click();
+    await page.locator('.book-panel').waitFor({ timeout: 3000 });
+    await page.locator('[data-tab="friends"]').click();
+    await page.waitForTimeout(300);
+    if (!(await page.locator('.fr-card').count())) throw new Error('Dostlar sekmesi boş');
+    if (!(await page.locator('.fr-chip.lv', { hasText: 'Çilek' }).count())) throw new Error('öğrenilen hediye Defter\'de yok');
+    await shot('40-book-friends');
+    await closeModal();
   }
   // Asıl kayıt ("Oyunum") test kaydından etkilenmemeli.
   if (await f(() => localStorage.getItem('ciftlik.save'))) throw new Error('test oynanırken asıl kayıt yazıldı');

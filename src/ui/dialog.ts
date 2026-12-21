@@ -227,6 +227,36 @@ function playerHat(hat: string): string {
         <rect x="23" y="41" width="54" height="10" rx="5" fill="${rim}" ${s}/>
         ${hat === 'bobble' ? `<circle cx="50" cy="15" r="7" fill="#fff" stroke="${O}" stroke-width="2.6"/>` : ''}`;
     }
+    case 'postcap':
+      return `<path d="M27 46q0-26 23-26t23 26z" fill="#5aa8ff" ${s}/>
+        <path d="M30 46q20 10 44 0q-4 6-22 7q-16 0-22-7z" fill="#3d7fd1" ${s}/>
+        <circle cx="50" cy="33" r="4.5" fill="#ffd45c" stroke="${O}" stroke-width="2"/>`;
+    case 'knitbow':
+      return `<path d="M62 30q8-12 16-3q-6 9-16 3zM62 30q-2-12 9-16q4 9-9 16z" fill="#ff9ec7" ${s}/>
+        <circle cx="63" cy="30" r="5" fill="#ff7bab" stroke="${O}" stroke-width="2.4"/>`;
+    case 'tophat':
+      return `<ellipse cx="50" cy="42" rx="30" ry="6" fill="#6b4fa0" ${s}/>
+        <rect x="35" y="6" width="30" height="36" rx="3" fill="#6b4fa0" ${s}/>
+        <rect x="35" y="30" width="30" height="7" fill="#ffd45c" stroke="${O}" stroke-width="2.4"/>`;
+    case 'leafcrown': {
+      const lv = ['#6cc24a', '#ff9a3c', '#4fa83a', '#ffc93c', '#6cc24a', '#ff9a3c', '#4fa83a'];
+      return `<path d="M24 46q26-12 52 0" stroke="${O}" stroke-width="8" fill="none" stroke-linecap="round"/>
+        <path d="M24 46q26-12 52 0" stroke="#8a5a36" stroke-width="4" fill="none" stroke-linecap="round"/>
+        ${lv.map((c, i) => {
+          const x = 26 + i * 8;
+          const y = 42 - Math.sin((i / 6) * Math.PI) * 7;
+          return `<ellipse cx="${x}" cy="${y.toFixed(1)}" rx="4" ry="7" transform="rotate(${(i - 3) * 14} ${x} ${y.toFixed(1)})" fill="${c}" stroke="${O}" stroke-width="1.8"/>`;
+        }).join('')}`;
+    }
+    case 'mortar':
+      return `<path d="M30 44q0-18 20-18t20 18z" fill="#3a3550" ${s}/>
+        <path d="M18 27l32-11l32 11l-32 11z" fill="#3a3550" ${s}/>
+        <path d="M66 27v16" stroke="#ffc93c" stroke-width="3"/><circle cx="66" cy="45" r="3.5" fill="#ffc93c" stroke="${O}" stroke-width="1.8"/>`;
+    case 'catears':
+      return `<path d="M26 44q24-14 48 0" stroke="${O}" stroke-width="8" fill="none" stroke-linecap="round"/>
+        <path d="M26 44q24-14 48 0" stroke="#ffb35c" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path d="M27 40l4-22l14 14z" fill="#ffb35c" ${s}/><path d="M73 40l-4-22l-14 14z" fill="#ffb35c" ${s}/>
+        <path d="M31 34l2-10l6 7z" fill="#ffd0d8"/><path d="M69 34l-2-10l-6 7z" fill="#ffd0d8"/>`;
     default:
       return `<ellipse cx="50" cy="42" rx="38" ry="7" fill="#f6d36b" ${s}/>
         <path d="M32 41q0-20 18-20t18 20z" fill="#f6d36b" ${s}/>
@@ -307,9 +337,13 @@ export class Dialog {
     });
   }
 
-  async play(lines: Line[], opts: { choices?: Choice[]; hearts?: number } = {}): Promise<number> {
+  /** Konuşulan misafir ve dostluk kalbi (Faz 5): o konuşurken adının yanında görünür. */
+  private friend: { who: string; hearts: number } | null = null;
+
+  async play(lines: Line[], opts: { choices?: Choice[]; hearts?: number; friend?: { who: string; hearts: number } } = {}): Promise<number> {
     this.isOpen = true;
     this.el.classList.add('open');
+    this.friend = opts.friend ?? null;
     this.setHearts(opts.hearts ?? 0);
     for (let i = 0; i < lines.length; i++) {
       const last = i === lines.length - 1;
@@ -328,12 +362,29 @@ export class Dialog {
   }
 
   setHearts(n: number): void {
+    this.heartsEl.classList.toggle('friend', !!this.friend);
+    if (this.friend) {
+      const h = this.friend.hearts;
+      this.heartsEl.innerHTML = [0, 1, 2, 3, 4].map((i) => (i < h ? ICONS.heart : ICONS.heartEmpty)).join('');
+      this.heartsEl.title = `Dostluk: ${h}/5`;
+      return;
+    }
     const shown = Math.min(5, n % 5 === 0 && n > 0 ? 5 : n % 5);
     const level = Math.floor(n / 5);
     let html = '';
     for (let i = 0; i < 5; i++) html += i < shown ? ICONS.heart : ICONS.heartEmpty;
     this.heartsEl.innerHTML = `${html}${level > 0 ? `<b>+${level * 5}</b>` : ''}`;
     this.heartsEl.title = `Dostluk: ${n}`;
+  }
+
+  /** Dostluk kalbi arttı: göstergeyi günceller ve zıplatır. */
+  bumpFriend(who: string, hearts: number): void {
+    if (!this.isOpen || this.friend?.who !== who) return;
+    this.friend.hearts = hearts;
+    this.setHearts(0);
+    this.heartsEl.classList.remove('bump');
+    void this.heartsEl.offsetWidth;
+    this.heartsEl.classList.add('bump');
   }
 
   /** Dokunma / E / Boşluk: yazı akıyorsa tamamla, değilse sonraki satır. */
@@ -372,7 +423,7 @@ export class Dialog {
     this.portrait.classList.add('pop');
     this.el.classList.toggle('you', you);
     this.name.textContent = sp.name;
-    this.heartsEl.style.display = nine ? '' : 'none';
+    this.heartsEl.style.display = (nine && !this.friend) || (this.friend && line.who === this.friend.who) ? '' : 'none';
     this.choicesEl.innerHTML = '';
     this.more.style.visibility = 'hidden';
     this.full = line.text;

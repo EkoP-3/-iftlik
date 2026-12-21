@@ -111,4 +111,11 @@ export const HATS: Record<string, { name: string }> = {
   sunhat: { name: 'Plaj şapkası' },
   beanie: { name: 'Örgü bere' },
   bobble: { name: 'Ponponlu bere' },
+  // Faz 5: dostların 3. kalp hediyeleri
+  postcap: { name: 'Postacı kasketi' },
+  knitbow: { name: 'Örgü fiyonk' },
+  tophat: { name: 'Gezgin silindiri' },
+  leafcrown: { name: 'Meşe tacı' },
+  mortar: { name: 'Bilgin kepi' },
+  catears: { name: 'Kedi kulakları' },
 };

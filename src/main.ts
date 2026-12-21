@@ -21,12 +21,15 @@ import { ALBUM_ITEM, SET_BY_ID } from './data/collections';
 import { TRADER_LOOK, TRADER_NAME } from './data/daily';
 import { BADGES, masteryPerks } from './data/mastery';
 import * as meta from './game/meta';
+import * as friends from './game/friends';
+import { FRIEND_IDS, FRIENDS, heartRewardText, heartScene, isFriend, tasteOf, type FriendId, type Taste } from './data/friends';
 import * as admin from './game/admin';
 import { giverName } from './data/names';
 import {
   dative, durationWords, isDeliver, itemLabel, rewardWords, STORY_QUESTS, type Line, type QuestDef, type Reward,
 } from './data/quests';
 import type { Mood } from './data/quests';
+import { HATS } from './data/seasons';
 import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_LEVELS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason, type GiverId } from './game/game';
 import {
@@ -782,7 +785,10 @@ async function boot(): Promise<void> {
 
   // --- Konuşmalar ve görevler (Nane Nine + misafirler) ---
   let talking: GiverId | null = null;
-  const dlgOpts = (g: GiverId) => ({ hearts: g === 'nine' ? game.state.hearts : 0 });
+  const dlgOpts = (g: GiverId) => ({
+    hearts: g === 'nine' ? game.state.hearts : 0,
+    friend: isFriend(g) ? { who: g as string, hearts: friends.friendHearts(game.state, g) } : undefined,
+  });
 
   dialog.onLine = (line: Line) => {
     if (line.who === 'you') return;
@@ -953,7 +959,105 @@ async function boot(): Promise<void> {
     }
   };
 
-  const talk = async (g: GiverId) => {
+  // --- Faz 5: dostluk ---
+  type HeartUp = { friend: FriendId; hearts: number; gems: number; hat: string | null };
+  const heartQueue: HeartUp[] = [];
+  game.events.on('friendHeart', (e) => {
+    if (isFriend(e.friend)) heartQueue.push({ ...e, friend: e.friend });
+  });
+  game.events.on('friendPts', (e) => {
+    dialog.bumpFriend(e.friend, friends.friendHearts(game.state, e.friend));
+    hud.toast(`${ICONS.heart} ${nameOf(e.friend)} <b>+${e.pts}</b> dostluk`);
+  });
+  const youHeart = [
+    'Ben de seninle tanıştığıma çok sevindim!',
+    'Çok teşekkür ederim, her gün uğrayacağım!',
+    'Çok güzelmiş, hemen takıyorum!',
+    'Harikasın, çok işime yarayacak!',
+    'Sen de benim can dostumsun!',
+  ];
+  /** Bekleyen kalp sahnelerini oynatır: kutlama, sahne, ödül. */
+  const playHearts = async () => {
+    while (heartQueue.length) {
+      const h = heartQueue.shift()!;
+      const g = h.friend;
+      sfx.levelUp();
+      feedback('large');
+      npcOf(g)?.emote('love');
+      player.celebrate();
+      const head = npcHead(g);
+      for (let k = 0; k < 3; k++) fx().burst(head, { color: [0xff6b8a, 0xffb3c7, 0xffffff][k], count: 10, speed: 2.2, up: 4, size: 0.11, gravity: 3, life: 1.4 });
+      hud.toast(`${ICONS.heart} <b>${nameOf(g)} ile ${h.hearts}. kalp!</b> ${heartRewardText(g, h.hearts)}`, true);
+      const lines = [...heartScene(g, h.hearts)];
+      const opts = { hearts: 0, friend: { who: g as string, hearts: h.hearts } };
+      if (h.hat) {
+        const pick = await dialog.play(lines, { ...opts, choices: [
+          { label: 'Hemen tak', say: youHeart[2], icon: ICONS.heart, style: 'gold' },
+          { label: 'Sonra', say: 'Çok teşekkür ederim, sonra takacağım!', style: 'ghost' },
+        ] });
+        if (pick === 0) meta.wearHat(game, h.hat);
+        hud.toast(`${ICONS.gift} Yeni şapka: <b>${HATS[h.hat]?.name ?? h.hat}</b> · Defter > Albüm'den değiştirebilirsin`, true);
+      } else {
+        await dialog.play([...lines, { who: 'you', mood: 'love', text: youHeart[h.hearts - 1] ?? youHeart[0], auto: true }], opts);
+      }
+      if (h.gems) {
+        const sc = toScreen(head);
+        hud.flyToPill('gems', sc.x, sc.y, h.gems);
+      }
+    }
+  };
+  /** Günün ilk sohbeti: dostluk puanı ve (2. kalpten) küçük hediye. */
+  const dailyChat = async (g: FriendId) => {
+    friends.checkHearts(game, g);
+    const d = friends.talkDaily(game, g);
+    if (d?.gift) {
+      await dialog.play([{ who: g, mood: 'happy', text: `Seni görmek ne güzel! Al, bugünkü ${FRIENDS[g].dailyText}.` }], dlgOpts(g));
+      rewardFx(g, d.gift, false);
+    }
+    await playHearts();
+  };
+  const tasteMood: Record<Taste, Mood> = { loved: 'love', liked: 'happy', neutral: 'neutral', disliked: 'sad' };
+  const tasteTag: Record<Taste, string> = { loved: ' · bayılır', liked: ' · sever', neutral: '', disliked: ' · sevmez' };
+  /** Hediye seçimi: sepetten bir ürün (bildiği sevdikleri önde). */
+  const giftPick = async (g: FriendId) => {
+    const s = game.state;
+    if (friends.giftedToday(s, g)) {
+      await dialog.play([{ who: g, mood: 'wink', text: 'Bugün zaten hediye verdin, çok tatlısın! Yarın yine gel.' }], dlgOpts(g));
+      return;
+    }
+    const known = s.friends[g]?.known ?? [];
+    const order: Taste[] = ['loved', 'liked', 'neutral', 'disliked'];
+    const rank = (id: string) => (known.includes(id) ? order.indexOf(tasteOf(g, id)) : 1.5);
+    const items = friends.giftable(s).sort((a, b) => rank(a) - rank(b) || (s.basket[b] ?? 0) - (s.basket[a] ?? 0)).slice(0, 7);
+    if (!items.length) {
+      await dialog.play([{ who: 'you', mood: 'sad', text: 'Sepetimde verecek bir şey kalmamış. Tarladan bir şeyler getireyim!', auto: true }], dlgOpts(g));
+      return;
+    }
+    const cap = (t: string) => t.charAt(0).toLocaleUpperCase('tr-TR') + t.slice(1);
+    const choices: Choice[] = [
+      ...items.map((id) => ({
+        label: `${cap(itemLabel(id))}${known.includes(id) ? tasteTag[tasteOf(g, id)] : ''}`,
+        say: null, icon: cropIcon(id), style: (known.includes(id) && tasteOf(g, id) === 'loved' ? 'gold' : 'green') as Choice['style'],
+      })),
+      { label: 'Vazgeç', say: null, style: 'ghost' },
+    ];
+    const pick = await dialog.play([{ who: 'you', mood: 'happy', text: 'Sana küçük bir hediyem var! Hangisini istersin?' }], { ...dlgOpts(g), choices });
+    const item = items[pick];
+    if (!item) return;
+    const r = friends.giveGift(game, g, item);
+    if (!r.ok) return;
+    flyItems(basketWorld(), () => npcHead(g), [cropFruitColor(item)]);
+    refreshBasket();
+    if (r.taste === 'loved') { sfx.heart(); npcOf(g)?.emote('love'); } else sfx.tap();
+    await dialog.play([
+      { who: 'you', mood: 'happy', text: `Buyur, sana ${itemLabel(item)}!`, auto: true },
+      { who: g, mood: tasteMood[r.taste], text: FRIENDS[g].react[r.taste] },
+    ], dlgOpts(g));
+    if (r.first) hud.toast(`${ICONS.book} Not düştün: ${nameOf(g)} ${itemLabel(item)}${r.taste === 'loved' ? ' için bayılır' : r.taste === 'liked' ? ' sever' : r.taste === 'disliked' ? ' sevmez' : ' için fark etmez der'}`, true);
+    await playHearts();
+  };
+
+  const talk = async (g: GiverId, mode: 'talk' | 'gift' = 'talk') => {
     const npc = npcOf(g);
     if (!npc || dialog.isOpen || switching || talkWalk) return;
     talkWalk = true;
@@ -971,6 +1075,11 @@ async function boot(): Promise<void> {
       if (!game.hasMet(g)) {
         await dialog.play([...GUEST_BY_ID[g].hello, { who: 'you', mood: 'happy', text: 'Hoş geldin! Ben de buranın çiftçisiyim, tanıştığımıza çok sevindim.' }], dlgOpts(g));
         game.meet(g);
+      }
+      if (isFriend(g)) await dailyChat(g);
+      if (mode === 'gift' && isFriend(g)) {
+        await giftPick(g);
+        return;
       }
       // İyilik görevleri: başkasının gönderdiği hediye bu kişiye verilir.
       const senders = game.visitsTo(g);
@@ -1034,6 +1143,7 @@ async function boot(): Promise<void> {
       } else {
         await offer(g);
       }
+      await playHearts();
     } finally {
       npc.setTalking(false);
       talking = null;
@@ -1371,7 +1481,13 @@ async function boot(): Promise<void> {
 
   const talkAction = (g: GiverId): { title: string; actions: Action[] } => {
     const gift = game.giverStatus(g) === 'ready' || game.deliverable(g) || game.doneEarly(g) || game.awaitsVisit(g);
-    return { title: nameOf(g), actions: [{ id: 'talk', icon: gift ? ICONS.gift : ICONS.talk, label: 'Konuş', style: 'gold', run: () => void talk(g) }] };
+    const actions: Action[] = [{ id: 'talk', icon: gift ? ICONS.gift : ICONS.talk, label: 'Konuş', style: 'gold', run: () => void talk(g) }];
+    if (isFriend(g) && game.hasMet(g)) {
+      const given = friends.giftedToday(game.state, g);
+      actions.push({ id: 'gift', icon: ICONS.heart, label: 'Hediye', sub: given ? 'yarın' : undefined, style: 'green', disabled: given, run: () => void talk(g, 'gift') });
+    }
+    const h = isFriend(g) ? friends.friendHearts(game.state, g) : 0;
+    return { title: isFriend(g) && game.hasMet(g) ? `${nameOf(g)} · ${'♥'.repeat(h)}${'♡'.repeat(5 - h)}` : nameOf(g), actions };
   };
 
   const actionsFor = (t: Target, plotPh: PlotPhase | null, treePh: TreePhase | null, coopPh: CoopPhase, cowPh: CowPhase | null): { title: string; actions: Action[] } => {
@@ -1778,6 +1894,10 @@ async function boot(): Promise<void> {
       toggleFps: () => setFps(!debugEl),
       lowGfx: () => isLowGraphics(),
       toggleGfx: () => { lockQuality(); setLowGraphics(!isLowGraphics()); },
+      friendList: () => FRIEND_IDS.filter((id) => game.hasMet(id))
+        .map((id) => ({ id, name: nameOf(id).split(' ').pop()!, hearts: friends.friendHearts(game.state, id) })),
+      friendHeart: (id) => { friends.adminHeart(game, id); save(); hud.toast(`${ICONS.heart} ${nameOf(id)} ile yeni kalp! Sahnesi bir sonraki sohbette`, true); },
+      giftReset: () => { friends.adminResetGifts(game); save(); hud.toast(`${ICONS.gift} Bugünkü sohbet ve hediye hakları yenilendi`); },
       clockText: () => (getOffset() < 60_000 ? 'gerçek saat' : `+${formatDuration(getOffset() / 1000)} ileri`),
       switchSlot: () => { save(); noSave = true; reloadTo(''); },
       resetSlot: () => { noSave = true; clearSave(); reloadTo(`slot=${getSlot()}`); },

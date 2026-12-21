@@ -31,6 +31,9 @@ export interface AdminHandlers {
   qready(): void; qskip(): void; daily(): void; guests(): void;
   fps(): boolean; toggleFps(): void;
   lowGfx(): boolean; toggleGfx(): void;
+  /** Faz 5: tanışılan dostlar (kimlik, kısa ad, kalp) ve admin işlemleri. */
+  friendList(): { id: string; name: string; hearts: number }[];
+  friendHeart(id: string): void; giftReset(): void;
   clockText(): string;
   switchSlot(): void; resetSlot(): void;
   luck(): void; mastery(): void; weekDone(): void; newWeek(): void; trader(): void; login(): void;
@@ -606,6 +609,9 @@ export class Hud {
           <div class="adm-row">${btn('season', 'Mevsim değiştir')}${btn('fest', 'Festival aç/kapa')}${btn('festDone', `Festival görevleri + 20 ${ICONS.token}`)}</div>
           <div class="adm-row">${btn('luck', s.luck ? 'Nadir eşya: her işte' : 'Nadir eşya: normal', s.luck ? 'on' : 'cant')}${btn('mastery', 'Ustalık +1 yıldız')}${btn('trader', 'Tüccarı çağır')}</div>
           <div class="adm-row">${btn('weekDone', 'Şenlik görevlerini bitir')}${btn('newWeek', 'Yeni hafta')}${btn('login', 'Giriş ödülünü yenile')}${btn('wear', 'Hediye giydir')}</div></div>
+        <div class="adm-sec"><div class="adm-h">Dostluk ${ICONS.heart}</div>
+          <div class="adm-row">${h.friendList().map((f) => btn(`fr-${f.id}`, `${f.name} ${f.hearts}/5 +1`, f.hearts >= 5 ? 'cant' : '')).join('') || '<small>Henüz misafir yok</small>'}</div>
+          <div class="adm-row">${btn('giftReset', 'Hediye hakkını yenile')}</div></div>
         <div class="adm-sec"><div class="adm-row">${btn('fps', h.fps() ? 'FPS gizle' : 'FPS göster', 'cant')}${btn('gfx', h.lowGfx() ? 'Grafik: düşük' : 'Grafik: yüksek', h.lowGfx() ? 'cant' : 'on')}</div></div>
       </div></div>`;
       const m = this.el.modal;
@@ -624,6 +630,7 @@ export class Hud {
         else if (a === 't60' || a === 't600' || a === 't3600') h.skip(Number(a.slice(1)));
         else if (a === 'fps') h.toggleFps();
         else if (a === 'gfx') h.toggleGfx();
+        else if (a.startsWith('fr-')) h.friendHeart(a.slice(3));
         else (h as unknown as Record<string, () => void>)[a]?.();
         this.live?.render();
       }));

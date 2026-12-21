@@ -20,12 +20,15 @@ import {
   traderVisit, week, WEEK_LEVEL, weekPoints,
 } from '../game/meta';
 import { itemName, masteryStars, seasonOf, xpToNext } from '../game/rules';
+import { FRIEND_IDS, heartRewardText, MAX_HEARTS, PTS, tasteOf, type Taste } from '../data/friends';
+import { GUEST_BY_ID } from '../data/guests';
+import { giftedToday, heartProgress, talkedToday } from '../game/friends';
 import { critterPortrait } from './dialog';
 import { albumIcon, cropIcon, ICONS, type IconName } from './icons';
 
-export type BookTab = 'road' | 'fest' | 'album' | 'mastery' | 'badges';
+export type BookTab = 'road' | 'friends' | 'fest' | 'album' | 'mastery' | 'badges';
 export const BOOK_TABS: [BookTab, string, IconName][] = [
-  ['road', 'Yol', 'pointer'], ['fest', 'Şenlik', 'chest'], ['album', 'Albüm', 'book'], ['mastery', 'Ustalık', 'star'], ['badges', 'Rozetler', 'medal'],
+  ['road', 'Yol', 'pointer'], ['friends', 'Dostlar', 'heart'], ['fest', 'Şenlik', 'chest'], ['album', 'Albüm', 'book'], ['mastery', 'Ustalık', 'star'], ['badges', 'Rozetler', 'medal'],
 ];
 
 const fmt = (n: number) => n.toLocaleString('tr-TR');
@@ -46,6 +49,7 @@ export function bookBody(game: Game, tab: BookTab): string {
     case 'mastery': return masteryTab(game);
     case 'badges': return badgesTab(game);
     case 'road': return roadTab(game);
+    case 'friends': return friendsTab(game);
   }
 }
 
@@ -180,6 +184,38 @@ function masteryTab(game: Game): string {
         ${next ? `${bar(n, next)}<small>${fmt(n)}/${fmt(next)} · Sonraki: ${perks[st]}</small>` : `<small class="ms-max">Usta! ${perks.join(' · ')}</small>`}</div></div>`;
   }).join('');
   return `<div class="bk-note">Bir ürünü topladıkça ustalaşırsın. Her yıldız kalıcı bonus ve elmas verir (${ICONS.gem}1 / 3 / 5).</div><div class="bk-card">${rows}</div>`;
+}
+
+/** Dostlar: her misafirin kalpleri, öğrenilen hediyeler ve sıradaki ödül. */
+function friendsTab(game: Game): string {
+  const s = game.state;
+  const met = FRIEND_IDS.filter((id) => game.hasMet(id));
+  if (!met.length) {
+    return `<div class="bk-note">Seviye ${GUEST_BY_ID.diken.level}'da ilk misafir gelir. Onunla her gün sohbet et, ricalarını yap, sevdiği hediyeleri ver: dostluğunuz kalp kalp büyür.</div>`;
+  }
+  const tasteCls: Record<Taste, string> = { loved: 'lv', liked: 'lk', neutral: 'nt', disliked: 'dl' };
+  const tasteName: Record<Taste, string> = { loved: 'Bayılır', liked: 'Sever', neutral: 'Fark etmez', disliked: 'Sevmez' };
+  const cards = met.map((id) => {
+    const f = s.friends[id];
+    const p = heartProgress(s, id);
+    const hearts = [0, 1, 2, 3, 4].map((i) => `<span class="fr-h ${i < p.hearts ? 'on' : ''}">${i < p.hearts ? ICONS.heart : ICONS.heartEmpty}</span>`).join('');
+    const known = (f?.known ?? []).map((it) => ({ it, t: tasteOf(id, it) }))
+      .sort((a, b) => ['loved', 'liked', 'neutral', 'disliked'].indexOf(a.t) - ['loved', 'liked', 'neutral', 'disliked'].indexOf(b.t));
+    const chips = known.length
+      ? known.map(({ it, t }) => `<span class="fr-chip ${tasteCls[t]}" title="${tasteName[t]}">${cropIcon(it)}${itemName(it)}</span>`).join('')
+      : '<small>Henüz hediye vermedin. Ne sevdiğini hediye vererek öğrenirsin.</small>';
+    const next = p.hearts < MAX_HEARTS
+      ? `${bar(p.cur, p.need)}<small>${p.hearts + 1}. kalp: ${heartRewardText(id, p.hearts + 1)}</small>`
+      : `<small class="ms-max">Can dostu! ${ICONS.heart}</small>`;
+    const perks = [2, 3, 4].filter((h) => (f?.seen ?? 0) >= h).map((h) => `<li>${heartRewardText(id, h)}</li>`).join('');
+    const today = [talkedToday(s, id) ? '' : 'sohbet', giftedToday(s, id) ? '' : 'hediye'].filter(Boolean);
+    return `<div class="bk-card fr-card"><div class="fr-top"><div class="fr-pic">${critterPortrait(GUEST_BY_ID[id].look, p.hearts >= 3 ? 'love' : 'happy', s.worn[id] ?? [])}</div>
+      <div class="ms-mid"><div class="ms-name">${GUEST_BY_ID[id].name}</div><div class="fr-hearts">${hearts}</div>${next}</div></div>
+      ${perks ? `<ul class="fr-perks">${perks}</ul>` : ''}
+      <div class="fr-chips">${chips}</div>
+      ${today.length ? `<div class="fr-today">${ICONS.talk}Bugün: ${today.join(' ve ')} hakkın var</div>` : ''}</div>`;
+  }).join('');
+  return `<div class="bk-note">Her gün sohbet et (+${PTS.talk}), ricalarını bitir (+${PTS.quest}), günde bir hediye ver (sevdiği +${PTS.loved}). Her kalp bir sahne ve ödül getirir.</div>${cards}`;
 }
 
 function badgesTab(game: Game): string {

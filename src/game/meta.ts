@@ -13,6 +13,7 @@ import {
 } from '../data/daily';
 import { BADGES, MASTERY_GEMS, MASTERY_ITEMS, type BadgeDef, type BadgeStats } from '../data/mastery';
 import { festivalKey, SEASONS } from '../data/seasons';
+import { hasPerk, PERK_ALBUM, PERK_TRADER } from '../data/friends';
 import type { Game } from './game';
 import { basketCapacity, basketCount, dayKey, festivalOn, itemPrice, masteryStars, seasonOf } from './rules';
 import type { FestState, GameState, WeekState } from './state';
@@ -69,7 +70,7 @@ export function giveAlbumItem(g: Game, id: string): { first: boolean; setDone: A
 /** Bir iş yapılınca nadir eşya şansı. */
 export function tryDrop(g: Game, source: Exclude<DropSource, 'festival'>): string | null {
   const s = g.state;
-  if (!s.luck && random() >= DROP_CHANCE[source]) return null;
+  if (!s.luck && random() >= DROP_CHANCE[source] * (hasPerk(s, 'album') ? PERK_ALBUM : 1)) return null;
   const id = pickAlbumItem(s, NORMAL_SETS.filter((x) => x.sources.includes(source)));
   if (id) giveAlbumItem(g, id);
   return id;
@@ -92,6 +93,8 @@ export function badgeStats(s: GameState): BadgeStats {
     sets: s.album.done.length,
     stars: MASTERY_ITEMS.reduce((a, id) => a + masteryStars(s, id), 0),
     logins: s.login.total, weeks: s.week.full, festivals: s.fest.joined, level: s.level,
+    friends: Object.values(s.friends ?? {}).filter((f) => f.seen >= 5).length,
+    hearts: Object.values(s.friends ?? {}).reduce((a, f) => a + f.seen, 0),
   };
 }
 
@@ -193,6 +196,7 @@ export function traderOffers(g: Game, visit: string): TraderOffer[] {
   const count = CROP_BY_ID[item] ? 6 : 3;
   out.push({ kind: 'goods', item, count, coins: Math.max(1, Math.round(count * itemPrice(item) * 0.6)) });
   out.push(r() < 0.5 ? { kind: 'wood', count: 12, coins: 80 } : { kind: 'gems', count: 2, coins: 350 + s.level * 10 });
+  if (hasPerk(s, 'trader')) for (const o of out) o.coins = Math.max(1, Math.round(o.coins * PERK_TRADER));
   return out;
 }
 

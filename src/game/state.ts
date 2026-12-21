@@ -8,7 +8,7 @@ import type { SeasonId } from '../data/seasons';
 import type { UpgradeId } from '../data/upgrades';
 import { PLOT_UNLOCK_COSTS, VALLEY_PLOT_COUNT } from '../data/upgrades';
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 export const TREE_COUNT = 9;
 
 export interface PlotState {
@@ -189,6 +189,20 @@ export interface CalendarState {
   seen: string;
 }
 
+/** Faz 5: bir misafirle dostluk. */
+export interface FriendState {
+  pts: number;
+  /** Ödülü ve sahnesi verilen kalp sayısı. */
+  seen: number;
+  /** Son günlük sohbet ve hediye günleri (dayKey). */
+  talk: string;
+  gift: string;
+  /** Tepkisi öğrenilen hediyeler. */
+  known: string[];
+}
+
+export const newFriend = (): FriendState => ({ pts: 0, seen: 0, talk: '', gift: '', known: [] });
+
 export const newMeta = () => ({
   mastery: {} as Record<string, number>,
   badges: [] as string[],
@@ -202,6 +216,8 @@ export const newMeta = () => ({
   hat: 'straw',
   /** Hediye olarak giyilen örgüler (kişi → eşyalar). */
   worn: {} as Record<string, Wearable[]>,
+  /** Misafirlerle dostluk (Faz 5). */
+  friends: {} as Record<string, FriendState>,
 });
 
 export interface GameState {
@@ -258,6 +274,7 @@ export interface GameState {
   hats: string[];
   hat: string;
   worn: Record<string, Wearable[]>;
+  friends: Record<string, FriendState>;
   /** Admin: nadir eşya her işte düşsün (test için). */
   luck?: boolean;
 }
