@@ -92,6 +92,7 @@ export interface GameEvents extends Record<string, unknown> {
   friendPts: { friend: string; pts: number; total: number };
   friendHeart: { friend: string; hearts: number; gems: number; hat: string | null };
   gifted: { friend: string; item: string; taste: string };
+  friendHelped: { friend: string };
   wearableOn: { who: string; item: Wearable };
 }
 

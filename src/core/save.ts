@@ -311,6 +311,7 @@ function migrate(data: Partial<GameState>, fresh: GameState): GameState {
         seen: Math.min(heartsFor(pts), Math.max(0, Math.floor(+(v.seen as number) || 0))),
         talk: typeof v.talk === 'string' ? v.talk : '',
         gift: typeof v.gift === 'string' ? v.gift : '',
+        ...(typeof v.help === 'string' ? { help: v.help } : {}),
         known: [...new Set(strs(v.known))],
       };
     }

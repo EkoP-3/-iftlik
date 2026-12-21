@@ -20,9 +20,9 @@ import {
   traderVisit, week, WEEK_LEVEL, weekPoints,
 } from '../game/meta';
 import { itemName, masteryStars, seasonOf, xpToNext } from '../game/rules';
-import { FRIEND_IDS, heartRewardText, MAX_HEARTS, PTS, tasteOf, type Taste } from '../data/friends';
+import { FRIEND_IDS, HELP, heartRewardText, MAX_HEARTS, PTS, tasteOf, type Taste } from '../data/friends';
 import { GUEST_BY_ID } from '../data/guests';
-import { giftedToday, heartProgress, talkedToday } from '../game/friends';
+import { canHelp, giftedToday, heartProgress, talkedToday } from '../game/friends';
 import { critterPortrait } from './dialog';
 import { albumIcon, cropIcon, ICONS, type IconName } from './icons';
 
@@ -207,7 +207,8 @@ function friendsTab(game: Game): string {
     const next = p.hearts < MAX_HEARTS
       ? `${bar(p.cur, p.need)}<small>${p.hearts + 1}. kalp: ${heartRewardText(id, p.hearts + 1)}</small>`
       : `<small class="ms-max">Can dostu! ${ICONS.heart}</small>`;
-    const perks = [2, 3, 4].filter((h) => (f?.seen ?? 0) >= h).map((h) => `<li>${heartRewardText(id, h)}</li>`).join('');
+    const perks = [2, 3, 4].filter((h) => (f?.seen ?? 0) >= h).map((h) => `<li>${heartRewardText(id, h)}</li>`).join('')
+      + ((f?.seen ?? 0) >= MAX_HEARTS ? `<li><b>${HELP[id].text}</b> · ${canHelp(s, id) ? 'bugün iş bekliyor' : 'bugün yardım etti'}</li>` : '');
     const today = [talkedToday(s, id) ? '' : 'sohbet', giftedToday(s, id) ? '' : 'hediye'].filter(Boolean);
     return `<div class="bk-card fr-card"><div class="fr-top"><div class="fr-pic">${critterPortrait(GUEST_BY_ID[id].look, p.hearts >= 3 ? 'love' : 'happy', s.worn[id] ?? [])}</div>
       <div class="ms-mid"><div class="ms-name">${GUEST_BY_ID[id].name}</div><div class="fr-hearts">${hearts}</div>${next}</div></div>

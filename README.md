@@ -182,12 +182,13 @@ Altı misafirle (Diken, Pamuk, Vırak, Fındık, Bilge, Mırnav) 0–5 kalplik d
 
 - **Puan:** günün ilk sohbeti +10, biten rica +20, günde bir hediye (bayıldığı +40, sevdiği +20, fark etmeyen +10, sevmediği +2). Kalp eşikleri 100, 250, 450, 700 ve 1000 puan; her gün uğrayan biri için 2–3 hafta.
 - **Hediye:** misafirin yanında "Hediye" düğmesi sepetteki ürünleri gösterir. Tepkiden ne sevdiği öğrenilir ve Defter'e not düşülür; bilinen sevdikleri listede önde ve sarı çıkar.
-- **Kalp ödülleri:** 1. kalp 2 elmas; 2. kalp her gün sohbette küçük hediye (altın, odun ya da XP); 3. kalp misafire özel şapka (postacı kasketi, örgü fiyonk, gezgin silindiri, meşe tacı, bilgin kepi, kedi kulakları); 4. kalp kalıcı kolaylık; 5. kalp "can dostu": 5 elmas ve günlük hediye iki katı.
+- **Kalp ödülleri:** 1. kalp 2 elmas; 2. kalp her gün sohbette küçük hediye (altın, odun ya da XP); 3. kalp misafire özel şapka (postacı kasketi, örgü fiyonk, gezgin silindiri, meşe tacı, bilgin kepi, kedi kulakları); 4. kalp kalıcı kolaylık; 5. kalp "can dostu": 5 elmas, günlük hediye iki katı ve her gün gerçek yardım.
+- **Can dostunun yardımı:** her can dostu günde bir kez, yapacak iş çıkınca kendiliğinden işe koyulur. Diken, Pamuk, Vırak ve Bilge olgun tarlaları (en çok 4) hasat edip sepete koyar ve aynı tohumu yeniden eker; Fındık 2 ağaç keser; Mırnav kümesteki yumurtaları ve ahırdaki sütü toplar. İş yoksa ya da sepet doluysa hak harcanmaz, sonra yeniden dener. Yardım bildirimle ve tarlada efektle görünür; Defter'deki kartta "bugün yardım etti" yazar.
 - **4. kalp kolaylıkları:** Diken pano %25 hızlı yenilenir, Pamuk atölyeler %10 hızlı, Vırak tüccar %15 indirimli, Fındık ağaç başına +1 odun, Bilge ricalardan %20 fazla XP, Mırnav nadir eşya 1,5 kat sık.
 - **Sahneler:** her yeni kalpte misafir kısa bir şey anlatır, oyuncu cevap verir; 3. kalpte şapka hemen takılabilir.
 - **Arayüz:** konuşma panelinde misafirin adının yanında 5 kalp görünür ve kalp artınca zıplar. Defter'in **Dostlar** sekmesinde portreler, kalpler, sıradaki ödül, açılan kolaylıklar, öğrenilen hediyeler ve o günkü haklar yer alır.
 - **Rozetler:** Sıcak Selam (toplam 5 kalp), Can Dostu (bir can dostu), Adanın Gönlü (altı can dostu).
-- **Admin:** "Dostluk" bölümünde her misafir için "+1 kalp" (sahne bir sonraki sohbette oynar) ve "Hediye hakkını yenile".
+- **Admin:** "Dostluk" bölümünde her misafir için "+1 kalp" (sahne bir sonraki sohbette oynar) ve "Hediye hakkını yenile" (sohbet, hediye ve can dostu yardımı hakları yenilenir).
 
 Veri `src/data/friends.ts`, mantık `src/game/friends.ts` içinde. Kayıt sürümü 12: eski kayıtlarda bitirilen misafir ricaları başlangıç dostluğu sayılır (rica başına 20 puan, en fazla 2. kalbin hemen altı); kazanılan kalbin sahnesi bir sonraki sohbette oynar.
 

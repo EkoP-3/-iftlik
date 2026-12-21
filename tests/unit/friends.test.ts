@@ -4,7 +4,7 @@ import { now, setOffset, skipTime } from '../../src/core/time';
 import { FRIEND_IDS, FRIENDS, HEART_PTS, PERK_TRADER, PTS, tasteOf } from '../../src/data/friends';
 import { Game } from '../../src/game/game';
 import {
-  adminHeart, adminResetGifts, checkHearts, friendHearts, giftable, giveGift, hasPerk, heartProgress, talkDaily,
+  adminHeart, adminResetGifts, canHelp, checkHearts, runHelpers, tryHelp, friendHearts, giftable, giveGift, hasPerk, heartProgress, talkDaily,
 } from '../../src/game/friends';
 import { traderOffers } from '../../src/game/meta';
 import { craftMultiplier, secondsToNextDay, woodPerTree } from '../../src/game/rules';
@@ -137,5 +137,46 @@ describe('dostluk', () => {
     expect(s.friends.diken.seen).toBe(1);
     saveState(s, storage);
     expect(loadState(now(), storage).friends.diken).toEqual(s.friends.diken);
+  });
+
+  it('can dostu her gün bir kez olgun tarlaları hasat edip yeniden eker', () => {
+    const g = fresh();
+    const s = g.state;
+    s.coins = 1000;
+    expect(g.plant(0, 'wheat').ok).toBe(true);
+    expect(g.plant(1, 'wheat').ok).toBe(true);
+    expect(tryHelp(g, 'diken')).toBeNull(); // henüz can dostu değil
+    for (let i = 0; i < 5; i++) adminHeart(g, 'diken');
+    expect(canHelp(s, 'diken')).toBe(true);
+    expect(tryHelp(g, 'diken')).toBeNull(); // olgun tarla yok: hak harcanmaz
+    expect(canHelp(s, 'diken')).toBe(true);
+    skipTime(60);
+    const r = tryHelp(g, 'diken')!;
+    expect(r.plots).toEqual([0, 1]);
+    expect(r.items.wheat).toBeGreaterThanOrEqual(6);
+    expect(s.basket.wheat).toBe(r.items.wheat);
+    expect(r.replanted).toBe(2);
+    expect(s.plots[0].cropId).toBe('wheat');
+    expect(canHelp(s, 'diken')).toBe(false);
+    skipTime(60);
+    expect(tryHelp(g, 'diken')).toBeNull(); // günde bir
+    skipTime(secondsToNextDay(now()) + 2);
+    expect(tryHelp(g, 'diken')).not.toBeNull();
+  });
+
+  it('Fındık ağaç keser, Mırnav hayvan ürünlerini toplar', () => {
+    const g = fresh();
+    const s = g.state;
+    for (let i = 0; i < 5; i++) { adminHeart(g, 'findik'); adminHeart(g, 'mirnav'); }
+    const wood = s.wood;
+    const r = runHelpers(g);
+    const f = r.find((x) => x.friend === 'findik')!;
+    expect(f.trees.length).toBe(2);
+    expect(s.wood).toBe(wood + f.wood);
+    expect(r.find((x) => x.friend === 'mirnav')).toBeUndefined(); // kümes / inek yok
+    s.coop.level = 1;
+    s.coop.waiting = 3;
+    const m = tryHelp(g, 'mirnav')!;
+    expect(m.items.egg).toBe(3);
   });
 });

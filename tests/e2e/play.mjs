@@ -715,6 +715,15 @@ async function run(name, viewport, isMobile) {
     if (!(await page.locator('.fr-chip.lv', { hasText: 'Çilek' }).count())) throw new Error('öğrenilen hediye Defter\'de yok');
     await shot('40-book-friends');
     await closeModal();
+    // Can dostu (5. kalp): olgun tarlayı kendiliğinden hasat edip yeniden eker.
+    for (let i = 0; i < 2; i++) { await admin('fr-diken'); await page.waitForTimeout(150); await closeModal(); }
+    await f(() => { const g = window.__farm.game; const p = g.state.plots[0]; g.state.basket = {}; g.state.coins += 500;
+      p.unlocked = true; p.cropId = 'wheat'; p.plantedAt = 1; delete p.taken; g.touch(); });
+    await page.waitForFunction(() => (window.__farm.game.state.basket.wheat ?? 0) > 0, null, { timeout: 20000 });
+    await page.waitForTimeout(300);
+    await shot('41-best-friend-help');
+    s = await state();
+    if (!s.friends.diken.help || s.plots[0].cropId !== 'wheat') throw new Error(`can dostu yardım etmedi: ${JSON.stringify(s.friends.diken)}`);
   }
   // Asıl kayıt ("Oyunum") test kaydından etkilenmemeli.
   if (await f(() => localStorage.getItem('ciftlik.save'))) throw new Error('test oynanırken asıl kayıt yazıldı');

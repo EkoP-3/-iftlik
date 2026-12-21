@@ -3,14 +3,14 @@
  */
 import { now } from '../core/time';
 import {
-  FRIENDS, HEART_GEMS, HEART_PTS, heartsFor, isFriend, MAX_HEARTS, PTS, tasteOf,
-  type FriendId, type Taste,
+  FRIEND_IDS, FRIENDS, HELP, HELP_PLOTS, HELP_TREES, HEART_GEMS, HEART_PTS, heartsFor, isFriend, MAX_HEARTS, PTS, tasteOf,
+  type FriendId, type HelpKind, type Taste,
 } from '../data/friends';
 import { CROP_BY_ID } from '../data/crops';
 import { PRODUCTS } from '../data/animals';
 import type { Reward } from '../data/quests';
 import type { Game } from './game';
-import { dayKey } from './rules';
+import { dayKey, plotPhase, treePhase } from './rules';
 import { newFriend, type FriendState, type GameState } from './state';
 
 export function friendState(s: GameState, id: string): FriendState {
@@ -127,6 +127,77 @@ export function giveGift(g: Game, id: string, item: string): { ok: true; taste: 
   return { ok: true, taste, pts, first };
 }
 
+export interface HelpResult {
+  friend: FriendId;
+  kind: HelpKind;
+  /** Sepete giren ürünler. */
+  items: Record<string, number>;
+  wood: number;
+  /** Hasat edilen tarlalar / kesilen ağaçlar (efekt için). */
+  plots: number[];
+  trees: number[];
+  replanted: number;
+}
+
+/** Bugün yardım edebilir mi (can dostu ve bugün etmedi)? */
+export const canHelp = (s: GameState, id: FriendId): boolean => (s.friends[id]?.seen ?? 0) >= MAX_HEARTS && s.friends[id]?.help !== dayKey(now());
+
+/**
+ * Can dostu işe yardım eder: olgun tarlaları hasat edip yeniden eker, ağaç keser ya da hayvan ürünlerini toplar.
+ * Yapacak iş yoksa (ya da sepet doluysa) hak harcanmaz, sonra yeniden denenir.
+ */
+export function tryHelp(g: Game, id: FriendId): HelpResult | null {
+  const s = g.state;
+  if (!canHelp(s, id)) return null;
+  const t = now();
+  const kind = HELP[id].kind;
+  const r: HelpResult = { friend: id, kind, items: {}, wood: 0, plots: [], trees: [], replanted: 0 };
+  const got = (item: string, n: number) => { if (n > 0) r.items[item] = (r.items[item] ?? 0) + n; };
+  if (kind === 'harvest') {
+    for (let i = 0; i < s.plots.length && r.plots.length < HELP_PLOTS; i++) {
+      const ph = plotPhase(s, s.plots[i], t);
+      if (ph.kind !== 'ripe') continue;
+      const h = g.harvest(i);
+      if (!h.ok) break; // sepet dolu
+      got(h.cropId, h.amount);
+      r.plots.push(i);
+      // Boşalan tarlaya aynı tohumu eker (parası yetiyorsa).
+      if (h.left === 0 && g.plant(i, h.cropId).ok) r.replanted += 1;
+    }
+  } else if (kind === 'chop') {
+    for (let i = 0; i < s.trees.length && r.trees.length < HELP_TREES; i++) {
+      if (treePhase(s, s.trees[i], t).kind !== 'standing') continue;
+      for (let k = 0; k < 10; k++) {
+        const c = g.chopHit(i);
+        if (!c.ok) break;
+        if (c.felled) { r.wood += c.wood; r.trees.push(i); break; }
+      }
+    }
+  } else {
+    const e = g.collectEggs();
+    if (e.ok) got('egg', e.amount);
+    s.dairy.cows.forEach((_, i) => {
+      const m = g.collectMilk(i);
+      if (m.ok) got('milk', m.amount);
+    });
+  }
+  if (!Object.keys(r.items).length && !r.wood) return null;
+  friendState(s, id).help = dayKey(t);
+  g.events.emit('friendHelped', { friend: id });
+  g.touch();
+  return r;
+}
+
+/** Bütün can dostlarının bugünkü yardımları (yapacak iş olanlar). */
+export function runHelpers(g: Game): HelpResult[] {
+  const out: HelpResult[] = [];
+  for (const id of FRIEND_IDS) {
+    const r = tryHelp(g, id);
+    if (r) out.push(r);
+  }
+  return out;
+}
+
 /** Admin: bir sonraki kalbe atla. */
 export function adminHeart(g: Game, id: string): void {
   if (!isFriend(id)) return;
@@ -142,6 +213,7 @@ export function adminResetGifts(g: Game): void {
   for (const f of Object.values(g.state.friends)) {
     f.talk = '';
     f.gift = '';
+    delete f.help;
   }
   g.touch();
 }

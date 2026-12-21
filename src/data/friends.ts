@@ -18,6 +18,20 @@ export const PTS = { talk: 10, quest: 20, loved: 40, liked: 20, neutral: 10, dis
 
 export type Taste = 'loved' | 'liked' | 'neutral' | 'disliked';
 
+/** Can dostunun (5. kalp) her gün kendiliğinden yaptığı iş. */
+export type HelpKind = 'harvest' | 'chop' | 'animals';
+export const HELP: Record<FriendId, { kind: HelpKind; text: string; done: string }> = {
+  diken: { kind: 'harvest', text: 'Her gün olgun tarlalarını hasat edip yeniden eker', done: 'postadan dönerken tarlanı hasat etti' },
+  pamuk: { kind: 'harvest', text: 'Her gün olgun tarlalarını hasat edip yeniden eker', done: 'örgüsünü bırakıp tarlanı hasat etti' },
+  virak: { kind: 'harvest', text: 'Her gün olgun tarlalarını hasat edip yeniden eker', done: 'zıplaya zıplaya tarlanı hasat etti' },
+  bilge: { kind: 'harvest', text: 'Her gün olgun tarlalarını hasat edip yeniden eker', done: 'gece nöbetinde tarlanı hasat etti' },
+  findik: { kind: 'chop', text: 'Her gün korudan senin için ağaç keser', done: 'korudan senin için ağaç kesti' },
+  mirnav: { kind: 'animals', text: 'Her gün kümesten yumurta, ahırdan süt toplar', done: 'kümesten ve ahırdan topladı' },
+};
+/** Bir yardımda en fazla kaç tarla / ağaç. */
+export const HELP_PLOTS = 4;
+export const HELP_TREES = 2;
+
 /** 4. kalbin kalıcı kolaylığı. */
 export type FriendPerk = 'board' | 'craft' | 'trader' | 'wood' | 'questXp' | 'album';
 
@@ -207,7 +221,7 @@ export function heartRewardText(id: FriendId, heart: number): string {
     case 2: return `Her gün sohbette ${f.dailyText}`;
     case 3: return 'Özel şapka';
     case 4: return f.perkText;
-    default: return 'Can dostu: 5 elmas, günlük hediye iki katı';
+    default: return `Can dostu: 5 elmas, günlük hediye iki katı. ${HELP[id].text}`;
   }
 }
 

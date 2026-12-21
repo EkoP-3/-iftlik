@@ -197,6 +197,8 @@ export interface FriendState {
   /** Son günlük sohbet ve hediye günleri (dayKey). */
   talk: string;
   gift: string;
+  /** Can dostunun son yardım günü (dayKey). */
+  help?: string;
   /** Tepkisi öğrenilen hediyeler. */
   known: string[];
 }

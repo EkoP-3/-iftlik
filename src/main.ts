@@ -22,7 +22,7 @@ import { TRADER_LOOK, TRADER_NAME } from './data/daily';
 import { BADGES, masteryPerks } from './data/mastery';
 import * as meta from './game/meta';
 import * as friends from './game/friends';
-import { FRIEND_IDS, FRIENDS, heartRewardText, heartScene, isFriend, tasteOf, type FriendId, type Taste } from './data/friends';
+import { FRIEND_IDS, FRIENDS, HELP, heartRewardText, heartScene, isFriend, tasteOf, type FriendId, type Taste } from './data/friends';
 import * as admin from './game/admin';
 import { giverName } from './data/names';
 import {
@@ -974,7 +974,7 @@ async function boot(): Promise<void> {
     'Çok teşekkür ederim, her gün uğrayacağım!',
     'Çok güzelmiş, hemen takıyorum!',
     'Harikasın, çok işime yarayacak!',
-    'Sen de benim can dostumsun!',
+    'Sen de benim can dostumsun! Her gün birbirimize yardım ederiz.',
   ];
   /** Bekleyen kalp sahnelerini oynatır: kutlama, sahne, ödül. */
   const playHearts = async () => {
@@ -1016,6 +1016,28 @@ async function boot(): Promise<void> {
     }
     await playHearts();
   };
+  /** Can dostları her gün bir kez işe yardım eder (yapacak iş çıkınca). */
+  const helpTick = () => {
+    if (dialog.isOpen || switching || talkWalk) return;
+    for (const r of friends.runHelpers(game)) {
+      const parts = Object.entries(r.items).map(([id, n]) => `+${n} ${cropIcon(id)}`);
+      if (r.wood) parts.push(`+${r.wood} ${ICONS.wood}`);
+      const extra = r.replanted ? ` · ${r.replanted} tarlayı yeniden ekti` : '';
+      hud.toast(`${ICONS.heart} <b>${nameOf(r.friend)}</b> ${HELP[r.friend].done}! ${parts.join(' ')}${extra}`, true);
+      sfx.reward();
+      if (where === 'out') {
+        for (const i of r.plots) particlesOut.burst(PLOT_POSITIONS[i].clone().setY(0.8), { color: [0xff8fb8, 0xffd45c][i % 2], count: 12, speed: 2, up: 4, size: 0.1 });
+        for (const i of r.trees) {
+          const t = TREE_SPOTS[i];
+          if (t) particlesOut.burst(t.clone().setY(1.2), { color: 0xd9a066, count: 12, speed: 2.2, up: 3.5, size: 0.1 });
+        }
+      }
+      refreshBasket();
+    }
+  };
+  setInterval(helpTick, 12000);
+  setTimeout(helpTick, 4000);
+
   const tasteMood: Record<Taste, Mood> = { loved: 'love', liked: 'happy', neutral: 'neutral', disliked: 'sad' };
   const tasteTag: Record<Taste, string> = { loved: ' · bayılır', liked: ' · sever', neutral: '', disliked: ' · sevmez' };
   /** Hediye seçimi: sepetten bir ürün (bildiği sevdikleri önde). */
