@@ -689,7 +689,7 @@ async function run(name, viewport, isMobile) {
       if (await ch.count()) await ch.click(); else await f(() => window.__farm.advance());
     }
     s = await state();
-    if (!s.friends.diken?.known.includes('strawberry') || s.basket.strawberry !== 2) throw new Error(`hediye verilmedi: ${JSON.stringify(s.friends.diken)}`);
+    if (JSON.stringify(s.friends.diken?.known) !== '["strawberry"]' || s.basket.strawberry !== 2) throw new Error(`hediye verilmedi: ${JSON.stringify(s.friends.diken)}`);
     if (s.friends.diken.pts < pts0 + 40) throw new Error(`sevdiği hediye puanı eklenmedi: ${pts0} → ${s.friends.diken.pts}`);
     for (let i = 0; i < 3; i++) { await admin('fr-diken'); await page.waitForTimeout(150); await closeModal(); }
     if ((await state()).friends.diken.pts < 450) throw new Error('admin kalp eklemedi');

@@ -1484,7 +1484,8 @@ async function boot(): Promise<void> {
     const actions: Action[] = [{ id: 'talk', icon: gift ? ICONS.gift : ICONS.talk, label: 'Konuş', style: 'gold', run: () => void talk(g) }];
     if (isFriend(g) && game.hasMet(g)) {
       const given = friends.giftedToday(game.state, g);
-      actions.push({ id: 'gift', icon: ICONS.heart, label: 'Hediye', sub: given ? 'yarın' : undefined, style: 'green', disabled: given, run: () => void talk(g, 'gift') });
+      // Ana eylem (E / Boşluk) sondaki olduğu için Konuş sonda kalır.
+      actions.unshift({ id: 'gift', icon: ICONS.heart, label: 'Hediye', sub: given ? 'yarın' : undefined, style: 'green', disabled: given, run: () => void talk(g, 'gift') });
     }
     const h = isFriend(g) ? friends.friendHearts(game.state, g) : 0;
     return { title: isFriend(g) && game.hasMet(g) ? `${nameOf(g)} · ${'♥'.repeat(h)}${'♡'.repeat(5 - h)}` : nameOf(g), actions };
