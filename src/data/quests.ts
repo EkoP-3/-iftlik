@@ -27,8 +27,10 @@ export type Goal =
   | { type: 'plant'; count: number; crop?: string }
   | { type: 'earn'; count: number }
   | { type: 'chop'; count: number }
-  | { type: 'unlock'; count: number }
-  | { type: 'upgrade'; count: number }
+  /** total: toplam açık tarla bu sayıya ulaştıysa da tamam (önceden açılmış tarla da sayılır). */
+  | { type: 'unlock'; count: number; total?: number }
+  /** total: toplam alınmış kademe bu sayıya ulaştıysa da tamam (önceden alınan güçlendirme de sayılır). */
+  | { type: 'upgrade'; count: number; total?: number }
   /**
    * Sepetten ürün teslim et (ekin, yumurta, süt). Konuşunca alınır.
    * alt: seçmeli görev; ya count tane crop ya da alt.count tane alt.crop.
@@ -223,7 +225,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'u1', title: 'Dükkândan bir güçlendirme al', goal: { type: 'upgrade', count: 1 },
+    id: 'u1', title: 'Dükkândan bir güçlendirme al', goal: { type: 'upgrade', count: 1, total: 1 },
     reward: { coins: 35, xp: 9, gems: 1 },
     intro: [
       { who: 'nine', mood: 'neutral', text: 'Pazarın karşısında mavi tenteli bir dükkân var. Orada işini kolaylaştıran aletler satılır.' },
@@ -255,7 +257,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'q6', title: 'Yeni bir tarla aç', goal: { type: 'unlock', count: 1 }, minLevel: 2,
+    id: 'q6', title: 'Yeni bir tarla aç', goal: { type: 'unlock', count: 1, total: 4 }, minLevel: 2,
     reward: { coins: 50, xp: 10, gems: 1 },
     intro: [
       { who: 'nine', mood: 'surprised', text: 'Tabelalı otlu alanları gördün mü? Eskiden oralar da tarlaydı!' },
@@ -333,7 +335,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'q9', title: '1 güçlendirme daha al', goal: { type: 'upgrade', count: 1 }, minLevel: 5,
+    id: 'q9', title: '1 güçlendirme daha al', goal: { type: 'upgrade', count: 1, total: 2 }, minLevel: 5,
     reward: { coins: 80, xp: 13 },
     intro: [
       { who: 'nine', mood: 'neutral', text: 'İşler büyüdü, aletlerin de büyüsün. Dükkâna bir uğra.' },

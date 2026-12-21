@@ -269,3 +269,40 @@ describe('çanta ile satış', () => {
     expect(s.basket).toEqual({});
   });
 });
+
+describe('önceden yapılan güçlendirme / tarla', () => {
+  it('görevden önce güçlendirme alındıysa "güçlendirme al" görevi takılmaz', async () => {
+    const { Game } = await import('../../src/game/game');
+    const { STORY_QUESTS } = await import('../../src/data/quests');
+    const { createNewState } = await import('../../src/game/state');
+    const { now } = await import('../../src/core/time');
+    const s = createNewState(now());
+    s.coins = 1000;
+    const g = new Game(s);
+    // Seviye 1'de alınabilen her şeyi önceden al.
+    expect(g.buyUpgrade('speed').ok).toBe(true);
+    expect(g.buyUpgrade('basket').ok).toBe(true);
+    s.quest.index = STORY_QUESTS.findIndex((q) => q.id === 'u1');
+    s.quest.base = { ...s.counters };
+    expect(g.quest('nine').id).toBe('u1');
+    expect(g.doneEarly('nine')).toBe(true);
+    // Görev kabul edilmiş ve aktifse de kendiliğinden hazır olur.
+    s.quest.status = 'active';
+    g.touch();
+    expect(s.quest.status).toBe('ready');
+  });
+
+  it('önceden açılan tarla "yeni tarla aç" görevini tamamlar', async () => {
+    const { Game } = await import('../../src/game/game');
+    const { STORY_QUESTS } = await import('../../src/data/quests');
+    const { createNewState } = await import('../../src/game/state');
+    const { now } = await import('../../src/core/time');
+    const s = createNewState(now());
+    s.level = 2;
+    s.plots[3].unlocked = true;
+    const g = new Game(s);
+    s.quest.index = STORY_QUESTS.findIndex((q) => q.id === 'q6');
+    s.quest.base = { ...s.counters };
+    expect(g.doneEarly('nine')).toBe(true);
+  });
+});

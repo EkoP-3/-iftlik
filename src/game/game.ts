@@ -837,6 +837,9 @@ export class Game {
       default: {
         const k = goalKey(goal)!;
         v = (s.counters[k] ?? 0) - (st.base[k] ?? 0);
+        // Hikâye görevleri: görevden önce alınan güçlendirme / açılan tarla da sayılır (yoksa takılı kalınabiliyordu).
+        if (goal.type === 'upgrade' && goal.total && Object.values(s.upgrades).reduce((a, n) => a + n, 0) >= goal.total) v = goal.count;
+        if (goal.type === 'unlock' && goal.total && s.plots.filter((p) => p.unlocked).length >= goal.total) v = goal.count;
       }
     }
     return Math.max(0, Math.min(goal.count, v));
