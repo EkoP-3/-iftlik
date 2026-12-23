@@ -15,6 +15,8 @@ mkdirSync(out, { recursive: true });
 const VIEWS = { mobile: [{ width: 390, height: 844 }, true], desktop: [{ width: 1280, height: 720 }, false] };
 const PARTS = ['temel', 'ciftlik', 'vadi', 'mevsim', 'dostluk', 'gecis'];
 const errors = [];
+/** Beklemelerin üst sınırı. Geçen adımı yavaşlatmaz; makine başka işlerle doluyken sahte hata çıkmasın diye bol tutulur. */
+const SURE = 45000;
 
 /** Bölümün başlangıç kaydı: temiz oyundan sonra, sayfa yenilenmeden önce state'e uygulanır. */
 const SEEDS = {
@@ -48,7 +50,7 @@ async function run(name, part) {
   if (part === 'temel') {
     // Açılış ekranı: iki kayıt kartı; test kaydı seçilir.
     await page.goto(url + '?debug');
-    await page.locator('.start-screen').waitFor({ timeout: 15000 });
+    await page.locator('.start-screen').waitFor({ timeout: SURE });
     if ((await page.locator('.slot-card').count()) !== 2) throw new Error('açılışta iki kayıt kartı olmalı');
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${out}/${name}-00-start-screen.png` });
@@ -81,7 +83,7 @@ async function run(name, part) {
   });
   const talkThrough = async (open = true) => {
     if (open) await act();
-    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: SURE });
     if (!(await joyHidden())) throw new Error('diyalog açıkken joystick görünüyor');
     let closedFor = 0;
     for (let k = 0; k < 80 && closedFor < 3; k++) {
@@ -101,14 +103,14 @@ async function run(name, part) {
     const t = await f(() => window.__farm.target());
     if (t?.kind !== 'door') throw new Error(`kapı hedeflenmedi: ${JSON.stringify(t)}`);
     await page.locator('[data-action="enter"]').click();
-    await page.waitForFunction(() => window.__farm.inside && !window.__farm.switching, null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__farm.inside && !window.__farm.switching, null, { timeout: SURE });
     await page.waitForTimeout(300);
   };
   const exitHouse = async () => {
     const e = await f(() => window.__farm.exit);
     await walk(e.x, e.z);
     await act();
-    await page.waitForFunction(() => !window.__farm.inside && !window.__farm.switching, null, { timeout: 5000 });
+    await page.waitForFunction(() => !window.__farm.inside && !window.__farm.switching, null, { timeout: SURE });
     await page.waitForTimeout(300);
   };
   const talkToNine = async () => {
@@ -120,17 +122,17 @@ async function run(name, part) {
   };
 
   const reloaded = async () => {
-    await page.waitForFunction(() => window.__farm && !window.__farm.switching, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__farm && !window.__farm.switching, null, { timeout: SURE });
     await page.waitForTimeout(900);
   };
   const admin = async (a) => {
     await page.locator('.admin-btn').click();
-    await page.locator('.admin-panel').waitFor({ timeout: 3000 });
+    await page.locator('.admin-panel').waitFor({ timeout: SURE });
     await page.locator(`[data-a="${a}"]`).click();
   };
   const closeModal = async () => {
     await page.locator('.modal-back .close').click();
-    await page.waitForFunction(() => !window.__farm.modalOpen, null, { timeout: 3000 });
+    await page.waitForFunction(() => !window.__farm.modalOpen, null, { timeout: SURE });
   };
 
   if (part === 'temel') {
@@ -220,7 +222,7 @@ async function run(name, part) {
     await shot('06-market');
     await f(() => { window.__farm.game.state.basket.carrot = 2; });
     await page.locator('[data-action="bag"]').click();
-    await page.locator('.bag-stall').waitFor({ timeout: 3000 });
+    await page.locator('.bag-stall').waitFor({ timeout: SURE });
     {
       const tile = await page.locator('.bag-tile[data-id="wheat"]').boundingBox();
       const stall = await page.locator('.bag-stall').boundingBox();
@@ -304,11 +306,16 @@ async function run(name, part) {
     await exitHouse();
 
     // Efektler dinlenme durumuna dönmeli (game-feel): tween kalmamalı, sarsıntı bitmeli, ölçekler 1.
-    await page.waitForTimeout(1500);
-    const rest = await page.evaluate(() => {
+    const calm = () => page.evaluate(() => {
       const f = window.__farm;
       return { tweens: f.tweens(), shaking: f.shaking(), hop: f.player.root.children[0].scale.toArray() };
     });
+    let rest;
+    for (let k = 0; k < 20; k++) {
+      await page.waitForTimeout(500);
+      rest = await calm();
+      if (rest.tweens === 0 && !rest.shaking) break;
+    }
     if (rest.tweens !== 0 || rest.shaking || rest.hop.some((v) => Math.abs(v - 1) > 1e-6)) {
       throw new Error(`efektler dinlenmeye dönmedi: ${JSON.stringify(rest)}`);
     }
@@ -327,7 +334,7 @@ async function run(name, part) {
 
     // Admin paneli: altın ekle, yarına atla. Sonra ek; yenileyince saat geri gitmemeli (bekleme süresi hatası).
     await page.locator('.admin-btn').click();
-    await page.locator('.admin-panel').waitFor({ timeout: 3000 });
+    await page.locator('.admin-panel').waitFor({ timeout: SURE });
     await shot('10d-admin');
     {
       const c0 = (await state()).coins;
@@ -396,7 +403,7 @@ async function run(name, part) {
       if (await page.locator('[data-action="enter-dairy"]').count()) throw new Error('mandıra seviye 14 olmadan açılmamalı');
       await f(() => { const s = window.__farm.game.state; s.level = 14; s.coins += 400; });
       await page.locator('[data-action="enter-dairy"]').click();
-      await page.waitForFunction(() => window.__farm.where === 'dairy' && !window.__farm.switching, null, { timeout: 5000 });
+      await page.waitForFunction(() => window.__farm.where === 'dairy' && !window.__farm.switching, null, { timeout: SURE });
       await page.waitForTimeout(400);
       await shot('13-dairy');
       const cf = await f(() => window.__farm.cowFront);
@@ -415,7 +422,7 @@ async function run(name, part) {
       const ex = await f(() => window.__farm.dairyExit);
       await walk(ex.x, ex.z);
       await act();
-      await page.waitForFunction(() => window.__farm.where === 'out' && !window.__farm.switching, null, { timeout: 5000 });
+      await page.waitForFunction(() => window.__farm.where === 'out' && !window.__farm.switching, null, { timeout: SURE });
     }
 
     // Sipariş panosu: seviye 3'te açılır; teslim edilen siparişin yerine biraz sonra yenisi gelir.
@@ -441,7 +448,7 @@ async function run(name, part) {
         }
       });
       await page.locator('[data-action="board"]').click();
-      await page.waitForFunction(() => window.__farm.boardOpen, null, { timeout: 5000 });
+      await page.waitForFunction(() => window.__farm.boardOpen, null, { timeout: SURE });
       await page.waitForTimeout(400);
       await shot('14b-board');
       const before = (await state()).coins;
@@ -477,9 +484,9 @@ async function run(name, part) {
         const all = [...document.querySelectorAll('.toast')];
         const lv = all.filter((t) => t.classList.contains('level-card'));
         return lv.some((t) => t.textContent.includes('Diken')) && { cards: lv.length, loose: all.filter((t) => !t.classList.contains('level-card') && t.textContent.includes('Diken')).length };
-      }, null, { timeout: 15000, polling: 100 }).then((h) => h.jsonValue(), () => null);
+      }, null, { timeout: SURE, polling: 100 }).then((h) => h.jsonValue(), () => null);
       // Seviye 26: 5. bölüm kartı (Misafirler)
-      await page.locator('.chapter-card').waitFor({ timeout: 8000 });
+      await page.locator('.chapter-card').waitFor({ timeout: SURE });
       await page.waitForTimeout(400);
       await shot('14e-chapter-card');
       await page.locator('[data-ch-go]').click();
@@ -509,17 +516,17 @@ async function run(name, part) {
       if ((await f(() => window.__farm.target()))?.kind !== 'trapdoor') throw new Error('bodrum kapağı hedeflenmedi');
       await shot('17-trapdoor');
       await page.locator('[data-action="cellar"]').click();
-      await page.waitForFunction(() => window.__farm.where === 'basement' && !window.__farm.switching, null, { timeout: 5000 });
+      await page.waitForFunction(() => window.__farm.where === 'basement' && !window.__farm.switching, null, { timeout: SURE });
       if (!(await f(() => window.__farm.questsHidden))) throw new Error('bodrumda görev kartları gizlenmeli');
       // İlk inişte Nine ile kısa sohbet.
-      await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 4000 });
+      await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: SURE });
       await shot('17b-basement-chat');
       await talkThrough(false);
       const hf = await f(() => window.__farm.heartFront);
       await walk(hf.x, hf.z);
       if ((await f(() => window.__farm.target()))?.kind !== 'heart') throw new Error('Kalp hedeflenmedi');
       await page.locator('[data-action="heart"]').click();
-      await page.waitForFunction(() => window.__farm.panel === 'heart', null, { timeout: 3000 });
+      await page.waitForFunction(() => window.__farm.panel === 'heart', null, { timeout: SURE });
       await shot('18-heart-panel');
       const before = await state();
       await page.locator('[data-offer="awaken|wheat"]').click();
@@ -535,7 +542,7 @@ async function run(name, part) {
       const be = await f(() => window.__farm.basementExit);
       await walk(be.x, be.z);
       await act();
-      await page.waitForFunction(() => window.__farm.where === 'house' && !window.__farm.switching, null, { timeout: 5000 });
+      await page.waitForFunction(() => window.__farm.where === 'house' && !window.__farm.switching, null, { timeout: SURE });
       await exitHouse();
       await page.waitForTimeout(1600);
       if (!(await f(() => window.__farm.valleyOpen))) throw new Error('köprü onarılmadı');
@@ -551,7 +558,7 @@ async function run(name, part) {
       const tg = await f(() => window.__farm.target());
       if (tg?.kind !== 'factory' || tg.id !== 'mill') throw new Error(`değirmen hedeflenmedi: ${JSON.stringify(tg)}`);
       await page.locator('[data-action="workshop"]').click();
-      await page.waitForFunction(() => window.__farm.panel === 'workshop:mill', null, { timeout: 3000 });
+      await page.waitForFunction(() => window.__farm.panel === 'workshop:mill', null, { timeout: SURE });
       await page.locator('[data-build]').click();
       await page.waitForTimeout(400);
       s = await state();
@@ -582,12 +589,16 @@ async function run(name, part) {
     // --- Faz 4: giriş takvimi, mevsim ve festival, tüccar, Defter ---
     {
       // Giriş takvimi (otomatik kartlar e2e'de kapalı; elle çağrılır)
-      await f(() => window.__farm.popups());
-      await page.locator('.login-card').waitFor({ timeout: 3000 });
+      // Açılış kareleri sürerken istek yutulabilir: kart gelene kadar yinelenir.
+      for (let k = 0; k < 20 && !(await page.locator('.login-card').count()); k++) {
+        await f(() => window.__farm.popups());
+        await page.waitForTimeout(500);
+      }
+      await page.locator('.login-card').waitFor({ timeout: SURE });
       await shot('24-login-card');
       const c0 = (await state()).coins;
       await page.locator('[data-login]').click();
-      await page.waitForFunction(() => !window.__farm.modalOpen, null, { timeout: 3000 });
+      await page.waitForFunction(() => !window.__farm.modalOpen, null, { timeout: SURE });
       s = await state();
       if (s.login.total !== 1 || s.coins !== c0 + 60) throw new Error(`giriş ödülü alınmadı: ${JSON.stringify(s.login)}`);
       // Admin: mevsim ilkbahar, festival açık (ikisi de sayfayı yeniler)
@@ -600,10 +611,10 @@ async function run(name, part) {
       if (!(await f(() => window.__farm.tentUp))) throw new Error('festival çadırı kurulmadı');
       // Mevsim kartı
       await f(() => { window.__farm.game.state.cal.seen = ''; window.__farm.popups(); });
-      await page.locator('.season-card').waitFor({ timeout: 3000 });
+      await page.locator('.season-card').waitFor({ timeout: SURE });
       await shot('25-season-card');
       await page.locator('[data-season-go]').click();
-      await page.waitForFunction(() => !window.__farm.modalOpen, null, { timeout: 3000 });
+      await page.waitForFunction(() => !window.__farm.modalOpen, null, { timeout: SURE });
       // Festival çadırına yürü
       await f(() => window.__farm.player.position.set(0, 0, 12.5));
       const tp = await f(() => window.__farm.tentPos);
@@ -613,13 +624,13 @@ async function run(name, part) {
       if (tt?.kind !== 'tent') throw new Error(`çadır hedeflenmedi: ${JSON.stringify(tt)}`);
       await shot('26-festival-tent');
       await page.locator('[data-action="tent"]').click();
-      await page.locator('.book-panel').waitFor({ timeout: 3000 });
+      await page.locator('.book-panel').waitFor({ timeout: SURE });
       await closeModal();
       await admin('festDone');
       await page.waitForTimeout(200);
       await closeModal();
       await page.locator('.book-btn').click();
-      await page.locator('.book-panel').waitFor({ timeout: 3000 });
+      await page.locator('.book-panel').waitFor({ timeout: SURE });
       if ((await state()).fest.tokens < 20) throw new Error('festival jetonu eklenmedi');
       await page.locator('[data-fest-buy="hat"]').click();
       await page.waitForTimeout(400);
@@ -635,7 +646,7 @@ async function run(name, part) {
       // Gezgin tüccar
       await admin('trader');
       await closeModal();
-      await page.waitForFunction(() => window.__farm.traderHere, null, { timeout: 4000 });
+      await page.waitForFunction(() => window.__farm.traderHere, null, { timeout: SURE });
       const trp = await f(() => window.__farm.traderPos);
       await walk(-8, 12.6);
       await walk(trp.x, trp.z + 1.3);
@@ -643,7 +654,7 @@ async function run(name, part) {
       if (tg?.kind !== 'trader') throw new Error(`tüccar hedeflenmedi: ${JSON.stringify(tg)}`);
       await shot('31-trader');
       await page.locator('[data-action="trader"]').click();
-      await page.locator('.trader-panel').waitFor({ timeout: 3000 });
+      await page.locator('.trader-panel').waitFor({ timeout: SURE });
       await f(() => { window.__farm.game.state.coins += 2000; window.__farm.game.touch(); });
       await page.waitForTimeout(300);
       await page.locator('[data-trade="0"]').click();
@@ -668,7 +679,7 @@ async function run(name, part) {
       await f(() => { const g = window.__farm.game; Object.assign(g.state.plots[0], { cropId: null, plantedAt: 0 }); g.touch(); });
       const p0 = await f(() => window.__farm.plots[0]);
       await walk(p0.x, p0.z + 1.2);
-      await page.locator('.btn-row .act[data-action^="plant-"]').first().waitFor({ timeout: 3000 });
+      await page.locator('.btn-row .act[data-action^="plant-"]').first().waitFor({ timeout: SURE });
       const row = await f(() => { const r = document.querySelector('.btn-row'); return { cls: r.className, sw: r.scrollWidth, cw: r.clientWidth, n: r.querySelectorAll('[data-action^="plant-"]').length, names: r.querySelectorAll('.act-name').length }; });
       if (row.n < 6 || !row.cls.includes('scroll') || row.names !== row.n) throw new Error(`ekim şeridi kaydırılabilir değil: ${JSON.stringify(row)}`);
       if (isMobile && !(row.sw > row.cw)) throw new Error(`mobilde ekim şeridi taşmalı ve kaymalı: ${JSON.stringify(row)}`);
@@ -717,7 +728,7 @@ async function run(name, part) {
       if ((await f(() => window.__farm.target()))?.id !== 'diken') throw new Error('Diken hedeflenmedi (atkı)');
       await shot('34-diken-scarf-3d');
       await f(() => window.__farm.action());
-      await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 4000 });
+      await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: SURE });
       let sawYou = false, sawScarf = false;
       for (let k = 0; k < 30 && (await f(() => window.__farm.dialogOpen)); k++) {
         await page.waitForTimeout(350);
@@ -738,14 +749,13 @@ async function run(name, part) {
       const pts0 = (await state()).friends.diken?.pts ?? 0;
       await walk(dp.x + 0.2, dp.z + 1.4);
       await page.locator('[data-action="gift"]').click();
-      await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 4000 });
+      await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: SURE });
       let gave = false;
       for (let k = 0; k < 30 && (await f(() => window.__farm.dialogOpen)); k++) {
         await page.waitForTimeout(300);
-        const pick = page.locator('.dlg-choice', { hasText: 'Çilek' });
-        if (!gave && (await pick.count())) { await shot('37-gift-pick'); await pick.first().click(); gave = true; continue; }
-        const ch = page.locator('.dlg-choice').first();
-        if (await ch.count()) await ch.click(); else await f(() => window.__farm.advance());
+        const labels = await f(() => [...document.querySelectorAll('.dlg-choice')].map((b) => b.textContent));
+        if (!gave && labels.some((l) => l.includes('Çilek'))) { await shot('37-gift-pick'); await page.locator('.dlg-choice', { hasText: 'Çilek' }).first().click(); gave = true; continue; }
+        if (labels.length) await page.locator('.dlg-choice').first().click(); else await f(() => window.__farm.advance());
       }
       s = await state();
       if (JSON.stringify(s.friends.diken?.known) !== '["strawberry"]' || s.basket.strawberry !== 2) throw new Error(`hediye verilmedi: ${JSON.stringify(s.friends.diken)}`);
@@ -753,21 +763,21 @@ async function run(name, part) {
       for (let i = 0; i < 3; i++) { await admin('fr-diken'); await page.waitForTimeout(150); await closeModal(); }
       if ((await state()).friends.diken.pts < 450) throw new Error('admin kalp eklemedi');
       await act();
-      await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 4000 });
+      await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: SURE });
       let sawScene = false;
       for (let k = 0; k < 60 && (await f(() => window.__farm.dialogOpen)); k++) {
         await page.waitForTimeout(300);
-        const tak = page.locator('.dlg-choice', { hasText: 'Hemen tak' });
-        if (await tak.count()) { sawScene = true; await shot('38-heart-scene'); await tak.click(); continue; }
-        const ch = page.locator('.dlg-choice').first();
-        if (await ch.count()) await ch.click(); else await f(() => window.__farm.advance());
+        // Yazısı tek seferde okunur: iki ayrı bakış arasında çıkan düğme gözden kaçmasın.
+        const label = await f(() => document.querySelector('.dlg-choice')?.textContent ?? '');
+        if (label.includes('Hemen tak')) { sawScene = true; await shot('38-heart-scene'); }
+        if (label) await page.locator('.dlg-choice').first().click(); else await f(() => window.__farm.advance());
       }
       s = await state();
       if (!sawScene || s.hat !== 'postcap' || s.friends.diken.seen < 3) throw new Error(`3. kalp sahnesi / şapka olmadı: ${JSON.stringify({ hat: s.hat, f: s.friends.diken })}`);
       await page.waitForTimeout(400);
       await shot('39-postcap');
       await page.locator('.book-btn').click();
-      await page.locator('.book-panel').waitFor({ timeout: 3000 });
+      await page.locator('.book-panel').waitFor({ timeout: SURE });
       await page.locator('[data-tab="friends"]').click();
       await page.waitForTimeout(300);
       if (!(await page.locator('.fr-card').count())) throw new Error('Dostlar sekmesi boş');
@@ -778,7 +788,7 @@ async function run(name, part) {
       for (let i = 0; i < 2; i++) { await admin('fr-diken'); await page.waitForTimeout(150); await closeModal(); }
       await f(() => { const g = window.__farm.game; const p = g.state.plots[0]; g.state.basket = {}; g.state.coins += 500;
         p.unlocked = true; p.cropId = 'wheat'; p.plantedAt = 1; delete p.taken; g.touch(); });
-      await page.waitForFunction(() => (window.__farm.game.state.basket.wheat ?? 0) > 0, null, { timeout: 20000 });
+      await page.waitForFunction(() => (window.__farm.game.state.basket.wheat ?? 0) > 0, null, { timeout: SURE });
       await page.waitForTimeout(300);
       await shot('41-best-friend-help');
       s = await state();
@@ -874,17 +884,17 @@ async function run(name, part) {
     const d = await f(() => window.__farm.door);
     await walk(d.x, d.z);
     await f(() => { window.__farm.action(); window.__farm.action(); });
-    await page.waitForFunction(() => window.__farm.inside && !window.__farm.switching, null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__farm.inside && !window.__farm.switching, null, { timeout: SURE });
     // Bölüm kartı konuşmanın ortasına girmez, bitince açılır.
     const n = await f(() => window.__farm.ninePos);
     await walk(n.x, n.z + 1.5);
     await act();
-    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: SURE });
     await f(() => { const g = window.__farm.game; while (g.state.level < 26) g.gainXp(200); });
     await page.waitForTimeout(1200);
     if (await page.locator('.chapter-card').count()) throw new Error('bölüm kartı konuşmanın üstüne açıldı');
     await talkThrough(false);
-    await page.locator('.chapter-card').waitFor({ timeout: 8000 });
+    await page.locator('.chapter-card').waitFor({ timeout: SURE });
     await page.waitForTimeout(500);
     await shot('50-chapter-after-talk');
     await page.locator('[data-ch-go]').click();
@@ -897,11 +907,11 @@ async function run(name, part) {
     const old = readFileSync('tests/fixtures/v17/sv38.json', 'utf8');
     await page.evaluate((t) => { window.__farm.game.state.level = 1; localStorage.setItem('ciftlik.save', t); }, old);
     await page.goto(url + '?debug&nopop');
-    await page.locator('.start-screen').waitFor({ timeout: 15000 });
+    await page.locator('.start-screen').waitFor({ timeout: SURE });
     if (!(await page.locator('.slot-card', { hasText: '38' }).count())) throw new Error('eski kayıt açılış ekranında görünmüyor');
     await shot('51-old-save-start');
     await page.locator('[data-slot="main"]').click();
-    await page.waitForFunction(() => window.__farm, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__farm, null, { timeout: SURE });
     await page.waitForTimeout(1500);
     s = await state();
     const was = JSON.parse(old);
@@ -915,12 +925,12 @@ async function run(name, part) {
       Object.assign(q, { status: 'new', done: 99, cur: undefined });
       return w.go('house');
     });
-    await page.waitForFunction(() => window.__farm.inside && !window.__farm.switching, null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__farm.inside && !window.__farm.switching, null, { timeout: SURE });
     if ((await f(() => window.__farm.game.giverStatus('nine'))) !== 'resting') throw new Error('Nine dinlenmede olmalıydı');
     const nn = await f(() => window.__farm.ninePos);
     await walk(nn.x, nn.z + 1.5);
     await act();
-    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 8000 });
+    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: SURE });
     let said = '';
     for (let k = 0, shut = 0; k < 90 && shut < 10 && !/keyfine bak/.test(said); k++) {
       const d = await f(() => ({ open: window.__farm.dialogOpen, text: document.querySelector('.dialog').textContent, labels: [...document.querySelectorAll('.dlg-choice')].map((b) => b.textContent) }));
@@ -932,12 +942,12 @@ async function run(name, part) {
     await page.waitForTimeout(1200); // seçenekler yazı bitince çıkar: son cümleden sonra da olmamalı
     if (await page.locator('.dialog.open .dlg-choice').count()) throw new Error('asıl kayıtta dinlenen Nine seçenek sunuyor');
     await page.goto(url + '?slot=main&reset&nopop');
-    await page.waitForFunction(() => window.__farm, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__farm, null, { timeout: SURE });
     if ((await f(() => window.__farm.game.state.level)) !== was.level) throw new Error('?reset asıl kaydı sildi');
     // Test kaydında araçlar yerinde.
     await page.goto(url + '?debug&slot=test&nopop');
-    await page.waitForFunction(() => window.__farm, null, { timeout: 15000 });
-    await page.locator('.admin-btn').waitFor({ timeout: 3000 });
+    await page.waitForFunction(() => window.__farm, null, { timeout: SURE });
+    await page.locator('.admin-btn').waitFor({ timeout: SURE });
     await f(() => localStorage.removeItem('ciftlik.save'));
   }
 

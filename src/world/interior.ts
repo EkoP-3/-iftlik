@@ -122,8 +122,9 @@ export function buildInterior(): Interior {
   scene.add(sun, sun.target);
   const [stx, stz] = onWall(0.86 * Math.PI, 1.05);
   const inward = new THREE.Vector3(-stx, 0, -stz).normalize();
-  const stoveLight = new THREE.PointLight(0xffa04a, 4, 5, 2);
-  stoveLight.position.set(stx + inward.x * 1.1, 1.0, stz + inward.z * 1.1);
+  // Alçakta ve ocağın ağzında: yandaki koltuğun sırtını parlatmaz, sıcaklığı yere düşer.
+  const stoveLight = new THREE.PointLight(0xffa04a, 2.6, 5, 1.6);
+  stoveLight.position.set(stx + inward.x * 1.0, 0.55, stz + inward.z * 1.0);
   const lampLight = new THREE.PointLight(0xffd59a, 3, 6, 2);
   lampLight.position.set(3.0, 0.55, -3.1);
   scene.add(stoveLight, lampLight);
@@ -140,7 +141,7 @@ export function buildInterior(): Interior {
     obstacles: footprints(),
     sun,
     update(time: number, dt: number) {
-      stoveLight.intensity = 4 + Math.sin(time * 9) * 0.5 + Math.sin(time * 23) * 0.3;
+      stoveLight.intensity = 2.6 + Math.sin(time * 9) * 0.32 + Math.sin(time * 23) * 0.2;
       steam.update(true, dt);
       nine.update(dt, time);
     },

@@ -14,7 +14,7 @@ npm test           # oyun mantığı testleri (Vitest)
 Oynanış testi (bot oyunu oynar, `build/screens/` altına ekran görüntüsü kaydeder):
 
 ```bash
-npx vite preview --port 4173 &
+npm run build
 npm run e2e        # oynanış testi; ONLY=mobile|desktop PART=temel,ciftlik,vadi,mevsim,dostluk,gecis
 npm run ekran      # ekran denetimi: her panel dört ekran boyunda (build/ekran)
 npm run sim        # ilerleme benzetimi: seviye 1–40, dört oyuncu tipi (build/sim)
@@ -94,7 +94,7 @@ Tarlalar da seviyeyle açılır (4. tarla sv 2, sonra 4, 6, 9, 12, 17). Güçlen
   | 34 | Bilge Baykuş | mantar evde, koltukta | ekim, güçlendirme, bilmece |
   | 36 | Mırnav (kedi) | kümesle mandıra arası | süt / yumurta, ekim, seçmeli |
 
-  Tanımlar `src/data/guests.ts` içinde; 3B figürler ve portreler aynı görünüş tanımından kodla çizilir.
+  Tanımlar `src/data/guests.ts` içinde; 3B modelleri `tools/blender/guests.py`, hareketleri `src/world/figure.ts`, yüz ifadeleri `src/world/face.ts` içindedir. Portreler oyunda aynı modelden çekilir (`src/render/portrait.ts`), giydikleri hediyelerle birlikte.
 - **Ağaç kesme ve odun:** batıdaki koruda ağacın yanına gidince balta butonu çıkar; 3 vuruşta ağaç devrilir, 3 odun verir. Kütükten 60 saniyede yeni ağaç biter. Odun sağ üstte birikir; Nine'nin odun görevlerinde (eldeki odun da sayılır, teslimde düşer), yeni tarlaların çitinde ve kümesin kurulup geliştirilmesinde harcanır.
 - **Tavuk kümesi:** tarlanın kuzeyinde. Oyuncu seviye 8 olunca açılır; altın + odunla kurulur. Tavuklar kümesin önündeki bahçede gezer (yaklaşınca telaşla kaçarlar), düzenli aralıklarla yumurtlar. Yumurtalar yuvada belirince "Topla" ile sepete alınır, pazarda satılır; sepete sığmayan yumurtalar yuvada bekler. Kümes 5 seviyedir:
 
