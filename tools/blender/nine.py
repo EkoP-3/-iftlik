@@ -10,7 +10,7 @@ Kafa ortası 1.20 (eklemden +.34), şapkalı tepe 1.80. El: kolda (0,-.31,.01), 
 from canli import *
 
 SKIN, DRESS, DRESS_K, DRESS_A, APRON, SHAWL, SHAWL_K, SHAWL_A, HAIR, HAIR_K, HAT, GOLD = (
-    0xffd9bd, 0xa98be0, 0x8a6bc9, 0xc6adf2, 0xfff3e0, 0x7cc97a, 0x5dae68, 0xd6f2b4, 0xf4f1f6, 0xcdc2e0, 0xff5d5d, 0xd9a066)
+    0xffd9bd, 0xa98be0, 0x8a6bc9, 0xc6adf2, 0xfff3e0, 0x86d283, 0x66b86d, 0xdcf6bb, 0xf4f1f6, 0xcdc2e0, 0xff5d5d, 0xd9a066)
 NANE, NANE_A = 0x4db57c, 0x86dba6
 
 KAFA, KOL = (0, .86, .01), (.32, .655, .03)
@@ -91,7 +91,7 @@ def body():
         r = .165 + (.265 + .03 * yan) * math.sin(min(1, w * 1.02) * math.pi / 2) + .024 * kiv * w ** 1.4
         if v > .999: r -= .022
         return (r * math.sin(a), y, r * math.cos(a) * .92 + .01)
-    parts.append(izgara(0, sal, 40, 7, True, lambda u, v: [SHAWL_K, SHAWL, SHAWL, SHAWL_K, SHAWL, SHAWL_A, SHAWL_A, SHAWL_K][round(v * 7)]))
+    parts.append(izgara(0, sal, 40, 7, True, lambda u, v: [SHAWL, SHAWL, SHAWL, SHAWL_K, SHAWL, SHAWL_A, SHAWL_A, SHAWL][round(v * 7)]))
     for s in (-1, 1): parts.append(serit(SHAWL if s > 0 else 0x74c273, (s * .015, .70, .405), (s * .45, -1, .20), .19, .085, (0, .2, 1), .034, 1.35, SHAWL_A))
     parts.append(ball(0x6dbd70, (0, .705, .415), (.06, .052, .045)))
     parts.append(ball(SKIN, (0, .86, .01), (.16, .10, .15)))   # boyun dolgusu: kafa dönünce boşluk açılmaz
@@ -188,7 +188,7 @@ def hat():
         parts.append(eksen(s, h - n * .004, n, 0, (r, r * .92, .026)))
     h = join(parts, 'n_hat')
     degrade(h, .94, 1.05)
-    place(h, (0, .225, -.065), (-.24, 0, .06))
+    place(h, (0, .225, -.085), (-.33, 0, .06))
     return _kafaya(h)
 
 
@@ -205,7 +205,7 @@ def arm():
 def build():
     B_, H, S, A = body(), head(), hat(), arm()
     place(B_, (0, -KAFA[1], -KAFA[2]))   # gölge hesabı için kafayla aynı uzayda
-    ao([H], .32, .42, ground=False, blockers=[S, B_]); ao([S], .4, .5, ground=False, blockers=[H]); ao([B_], .45, .45, ground=False, blockers=[H])
+    ao([H], .32, .42, ground=False, blockers=[S, B_]); ao([S], .4, .5, ground=False, blockers=[H]); ao([B_], .4, .32, ground=False, blockers=[H])
     place(B_, KAFA); ao([B_], .3, .3)
     ao([A], .22, .4, ground=False)
     return [B_, H, S, A]
