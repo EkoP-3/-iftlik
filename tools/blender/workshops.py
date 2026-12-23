@@ -46,7 +46,7 @@ def lot():
 def barrow():
     """El arabası: içi toprak dolu."""
     t = box(0x6fb7a5, (0, .42, 0), (.56, .28, .72), bevel=.04, seg=1); deform(t, lambda g: np.stack([g[:, 0] * (1 + .5 * (g[:, 1] - .42)), g[:, 1], g[:, 2] * (1 + .4 * (g[:, 1] - .42))], 1)); ps = [t]
-    ps.append(lathe(0x9c6640, [(.33, .52), (.24, .64), (.0, .70)], seg=10, scale=(.82, 1, 1.05)))
+    m = lathe(0x9c6640, [(.30, .52), (.26, .58), (.16, .66), (.0, .69)], seg=16); deform(m, lambda g: np.stack([np.sign(g[:, 0]) * np.abs(g[:, 0] / .30) ** .6 * .27, g[:, 1] + .015 * np.sin(g[:, 0] * 30 + g[:, 2] * 23), np.sign(g[:, 2]) * np.abs(g[:, 2] / .30) ** .6 * .355], 1)); shade(m, lambda g: .92 + .8 * (g[:, 1] - .52)); ps.append(m)
     ps += [ring(0x6b4a3a, (0, .17, .50), .13, .042, (0, 0, math.pi / 2), seg=12, tube=5), cyl(BRASS, (0, .17, .50), .05, .10, (0, 0, math.pi / 2), bevel=.01, seg=7)]
     for s in (-1, 1): ps += [stem(OAK_D, [(s * .09, .17, .52), (s * .22, .30, .0), (s * .27, .50, -.75)], .032, 5, True), stem(OAK_D, [(s * .22, .30, -.18), (s * .24, .0, -.26)], .03, 5)]
     return ps
@@ -88,7 +88,7 @@ def mill():
     for th in (-1.02, 1.02): ps += on_cyl(window_('round', .34, frame=OAK), MR, th, 1.0, .06)
     # Külah: kalın saçaklı mürdüm kiremit
     C = [(.03, 1.98), (.30, 1.58), (.62, 1.08), (.98, .60), (1.34, .24), (1.66, .0)]; F = coneF(C, 0, 0, 3.18, (.10, -.06), .03, 4)
-    ps += shingles(F, 7, lambda j: (6, 9, 12, 15, 18, 20, 21)[j], PLUM, PLUM_D, 5, closed=True, arc=(-.02 % 1 if False else 0, 1), lift=.035, thick=.055)
+    ps += shingles(F, 7, lambda j: (6, 9, 12, 15, 18, 20, 21)[j], PLUM, PLUM_D, 5, closed=True, lift=.035, thick=.055)
     ps += [lathe(PLUM_D, [(0, 5.0), (.28, 4.68), (.60, 4.18), (.96, 3.72), (1.32, 3.36), (1.60, 3.14)], seg=24), lathe(OAK_L, [(1.64, 3.14), (1.60, 3.05), (.9, 3.14)], seg=32)]
     # Tepe: altın başak
     top = F(0, 0) + Vector((-.03, 0, 0)); ps.append(lathe(PLASTER_L, [(.14, -.12), (.12, .02), (.05, .08), (.08, .14), (0, .19)], top, seg=9)); ps.append(stem(0xe0a83e, [top + Vector((0, .1, 0)), top + Vector((.01, .55, 0))], .022, 4))
@@ -103,7 +103,7 @@ def mill():
     # Kümeler: sağda un çuvalları, solda değirmen taşı ve başak demeti
     ps += at(sack(0xfff0d8, 0xf2c14e, seed=1, tie=PLUM_D), (1.42, 0, 1.18), (0, .5, 0), 1.10); ps += at(sack(0xf6e4c6, 0xf2c14e, seed=2, tie=PLUM_D), (1.80, 0, .66), (0, 1.0, 0), .98); ps += at(sack(0xfff6e6, 0xf2c14e, seed=3, tie=PLUM_D), (1.86, 0, 1.24), (0, .2, .1), .72)
     ms = [lathe(0xd8cbb8, [(.09, -.09), (.40, -.09), (.45, -.05), (.45, .05), (.40, .09), (.09, .09), (.09, -.09)], seg=20)] + [brick(0xa89a86, pol(k * TAU / 6, .25, .092), (.26, .012, .035), (0, -k * TAU / 6, 0)) for k in range(6)]
-    ps += at(ms, (-1.42, .42, 1.28), (math.pi / 2 - .28, 0, 0)) if False else at(at(ms, rot=(math.pi / 2 - .30, 0, 0)), (-1.42, .43, 1.28), (0, -.62, 0))
+    ps += at(at(ms, rot=(math.pi / 2 - .30, 0, 0)), (-1.42, .43, 1.28), (0, -.62, 0))
     ps += at(wheat_sheaf(.95, 8), (-1.86, 0, .84), (0, .3, .12)); ps += posy((-1.02, 0, 1.72), (0xc9a7ff, 0xfff6e6), 5, .19, .07, 3); ps += posy((1.02, 0, 1.66), (0xffd45c, 0xfff6e6), 4, .17, .07, 6)
     o = join(ps, 'ws_mill'); footing(o, .4, DIRT, .35, .1); o['aci'] = 55; ao([o], 1.2, .62, rays=20); return cull(o, small=.02)
 
@@ -115,9 +115,9 @@ def sails():
         a = [beam(OAK_D, [(.05, 0, 0), (1.1, 0, .0), (2.24, 0, -.02)], .13, .15, (0, 1, 0))]
         X = np.linspace(.50, 2.14, 6)
         rows = [[(x, .06 + .60 * v, -.035 + .05 * math.sin(math.pi * v) * (.6 + .4 * math.sin(i * 1.9))) for i, x in enumerate(X)] for v in (0, .34, .67, 1)]
-        cc = [[_rgb(PLUM if i >= 4 else 0xfff6e6) * (.93 + .07 * math.sin(i * 1.7 + j)) for i in range(6)] for j in range(4)]
+        cc = [[_rgb(0xfff0cf) * (.93 + .07 * math.sin(i * 1.7 + j)) for i in range(6)] for j in range(4)]
         # Renk sınırı keskin olsun: iki ayrı parça
-        a.append(patch([q[:5] for q in rows], [[_rgb(0xfff6e6) * (.93 + .07 * math.sin(i * 1.7 + j)) for i in range(5)] for j in range(4)], (0, 0, 1), both=True)); a.append(patch([q[4:] for q in rows], [[_rgb(PLUM) * (.96 + .06 * j / 3)] * 2 for j in range(4)], (0, 0, 1), both=True))
+        a.append(patch([q[:5] for q in rows], [[_rgb(0xfff0cf) * (1.0 + .04 * math.sin(i * 1.7 + j)) for i in range(5)] for j in range(4)], (0, 0, 1), both=True)); a.append(patch([q[4:] for q in rows], [[_rgb(0xc48ae6) * (.96 + .06 * j / 3)] * 2 for j in range(4)], (0, 0, 1), both=True))
         for i, x in enumerate(X): a.append(beam(OAK, [(x, -.05, .035), (x, .70, .035)], .075, .05, (1, 0, 0)))
         for y in (.36, .66): a.append(beam(OAK_L, [(.44, y, .075), (1.3, y + .012, .08), (2.20, y, .075)], .07, .045, (0, 1, 0)))
         ps += at(a, rot=(0, 0, k * math.pi / 2))
@@ -131,39 +131,39 @@ CRUST, CRUST_D, BRICK, BRICK_D = 0xe9b06a, 0xc9854f, 0xf0a070, 0xd98656
 
 
 def bread_roof():
-    """İmza: kocaman kızarmış somun; dört kertik, un serpintisi ve susam."""
-    nx, nv = 46, 17; X, Dp, H, Y = 2.16, 1.80, 1.46, 2.42
-    def at_(i, j):
-        u = -1 + 2 * i / (nx - 1); v = math.pi * (j / (nv - 1)); u = math.sin(u * math.pi / 2) * .55 + u * .45
-        e = max(0, 1 - abs(u) ** 3.2) ** .42; k = .86 + .14 * math.cos(u * 2.4)
-        cz, sy = math.cos(v), math.sin(v); z = Dp * e * math.copysign(abs(cz) ** .82, cz); y = H * (.25 + .75 * e) * k * sy ** .80 * (e > 0) + (.05 * math.sin(u * 5 + 1) * sy)
-        return u, v, Vector((X * u, y, z))
-    bm = bmesh.new(); vs = []; cs = []
+    """İmza: kocaman kızarmış somun; dört kertik, un serpintisi ve susam. Köşe sütunları kertik kenarlarına oturur (testere dişi olmaz)."""
+    X, Dp, H, Y, nv = 2.16, 1.80, 1.46, 2.42, 21; CUT = (-1.26, -.43, .40, 1.23); Q = (-1.6, -1.08, -.92, -.5, 0, .5, .92, 1.08, 1.6)
+    cols = [(None, u) for u in (-1, -.985, -.94, -.86, -.76)]
+    for i, c in enumerate(CUT):
+        cols += [(c, q) for q in Q]
+        if i < 3: cols.append((None, (c + CUT[i + 1]) / 2 / X))
+    cols += [(None, u) for u in (.76, .86, .94, .985, 1)]; bm = bmesh.new(); vs = []; cs = []
     for j in range(nv):
-        row = []
-        for i in range(nx):
-            u, v, p = at_(i, j); s = math.sin(v); g = 0; lip = 0
-            for c in (-1.32, -.46, .42, 1.28):  # kertikler: hafif eğik
-                d = (p.x - c - .28 * (p.z / Dp)) ; w = .19 * max(0, 1 - (p.z / 1.42) ** 2) ** .5
-                if w > .02: q = d / w; g = max(g, max(0, 1 - q * q)); lip = max(lip, math.exp(-((abs(q) - 1.25) / .35) ** 2) * (w / .19))
-            n = Vector((p.x * .12, p.y + .3, p.z * .5)).normalized(); p = p + n * (.075 * lip - .055 * g)
-            c = mix(CRUST, CRUST_D, min(1, max(0, .15 + .95 * s ** 1.6 + .12 * math.sin(p.x * 4 + p.z * 3)))) * (.86 + .16 * s); c = c * (1 - min(1, g * 1.7)) + mix(0xffedc4, 0xf6d192, .5 - .5 * g) * min(1, g * 1.7); c = c * (1 + .10 * lip)
-            row.append(bm.verts.new(P(p + Vector((0, Y, 0))))); cs.append(c)
+        v = math.pi * j / (nv - 1); row = []; cz = math.copysign(abs(math.cos(v)) ** .82, math.cos(v)); s = math.sin(v)
+        for c, q in cols:
+            lens = max(0, 1 - (cz * 1.24) ** 2) ** .6; g = lip = 0
+            if c is None: x = q * X; x += .26 * cz * max(0, 1 - (x / X) ** 4)
+            else:
+                x = c + q * (.045 + .155 * lens) + .26 * cz * (1 - (c / X) ** 4); aq = abs(q)
+                if lens > 0: g = max(0, 1 - aq ** 2.4) * min(1, lens * 1.8); lip = {1.08: 1, .92: .55, 1.6: .30}.get(aq, 0) * min(1, lens * 1.8)
+            u = max(-1, min(1, x / X)); e = max(0, 1 - abs(u) ** 3.2) ** .42; k = .86 + .14 * math.cos(u * 2.4)
+            p = Vector((u * X, H * (.25 + .75 * e) * k * s ** .80 * (e > 0) + .05 * math.sin(u * 5 + 1) * s, Dp * e * cz)); n = Vector((p.x * .12, p.y + .3, p.z * .5)).normalized(); p += n * (.085 * lip - .075 * g)
+            crust = mix(CRUST, CRUST_D, min(1, max(0, .12 + .95 * s ** 1.6 + .12 * math.sin(p.x * 4 + p.z * 3)))) * (.88 + .15 * s); w = 1. if g > .05 else 0.
+            row.append(bm.verts.new(P(p + Vector((0, Y, 0))))); cs.append(crust * (1 - w) * (1 + .12 * lip) + mix(0xffefca, 0xf9d798, abs(q) if w else 0) * w)
         vs.append(row)
     for a, b in zip(vs, vs[1:]):
-        for i in range(nx - 1): bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
-    bmesh.ops.remove_doubles(bm, verts=[], dist=0); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update()
+        for i in range(len(cols) - 1): bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update()
     if sum(f.normal.z for f in bm.faces) < 0:
         for f in bm.faces: f.normal_flip()
     from lib import _obj
-    o = _obj(bm, np.array(cs)); o['aci'] = 180; ps = [o]; r = random.Random(8)
+    o = _obj(bm, np.array(cs)); ps = [o]; r = random.Random(8)
     tree = BVHTree.FromPolygons([v.co for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons])
-    for i in range(46):
-        x, z = r.uniform(-1.9, 1.9), r.uniform(-1.2, 1.5)
-        if any(abs(x - c - .28 * z / Dp) < .24 for c in (-1.32, -.46, .42, 1.28)): continue
-        h = tree.ray_cast(P((x, 6, z)), Vector((0, 0, -1)))
-        if h[0] is None or h[1].z < .45: continue
-        q = Vector((h[0].x, h[0].z, -h[0].y)); a = r.random() * TAU; d = Vector((CO(a), 0, SI(a))) * .055; ps.append(spindle(0xfff0c8, q - d + Vector((0, .022, 0)), q + d + Vector((0, .022, 0)), .028, 4, .4))
+    soften(o, lambda g: np.stack([g[:, 0] * .35, g[:, 1] - Y + .35, g[:, 2] * .75], 1), .45)
+    for i in range(60):
+        x, z = r.uniform(-1.9, 1.9), r.uniform(-1.2, 1.62); h = tree.ray_cast(P((x, 6, z)), Vector((0, 0, -1)))
+        if h[0] is None or h[1].z < .35 or min(abs(x - c - .26 * z / Dp) for c in CUT) < .27: continue
+        q = Vector((h[0].x, h[0].z, -h[0].y)); m = Vector((h[1].x, h[1].z, -h[1].y)); a = r.random() * TAU; d = Vector((CO(a), 0, SI(a))); d = (d - m * d.dot(m)).normalized() * .055; ps.append(spindle(0xfff0c8, q - d + m * .02, q + d + m * .02, .028, 4, .4))
     return ps
 
 
@@ -197,7 +197,7 @@ def bakery():
         for k in range(7): ps.append(stone_((s * (w - .05), .17 + k * .33, d - .06), (.17 if k % 2 else .21, .165, .17 if k % 2 else .20), k * 1.9 + s, None, 8, 3, ry=.01))
     ps += stones_line([(-w, 0, -1.2), (-w, 0, d + .02), (dx - .62, 0, d + .06)], 11, (.20, .17, .15), 3); ps += stones_line([(dx + .62, 0, d + .06), (w, 0, d + .02), (w, 0, -1.2)], 15, (.20, .17, .15), 5)
     # Saçak kirişi ve somun çatı
-    ps.append(box(0xfff0d8, (0, 2.42, 0), (2 * w + .36, .20, 2 * d + .40), bevel=.07, seg=1))
+    sl = lathe(0xfff0d8, [(0, 2.31), (1.72, 2.31), (1.80, 2.36), (1.80, 2.48), (1.72, 2.53), (0, 2.53)], seg=48); deform(sl, lambda g: np.stack([np.sign(g[:, 0]) * np.abs(g[:, 0] / 1.8) ** .42 * 2.0, g[:, 1], np.sign(g[:, 2]) * np.abs(g[:, 2] / 1.8) ** .42 * 1.68], 1)); ps.append(sl)
     for i in range(9): ps.append(plank(OAK_D, (-1.72 + i * .43, 2.28, d + .06), (.12, .13, .26), seed=i, bevel=.025))
     ps += bread_roof(); ps += board_(2.30, 1.90, 1.52, .56, 0xffe2b8, OAK_D)
     for s in (-1, 1): ps.append(plank(OAK_D, (s * .55, 2.34, 1.72), (.08, .10, .22), seed=s, bevel=.015))
@@ -234,7 +234,7 @@ def creamery():
     ps.append(box(MILKW, (0, 1.05, 0), (2 * w, 1.80, 2.36), bevel=.12, seg=2))
     # Ön cephe: sıva alınlık, mavi süpürgelik
     xs = np.linspace(-w + .04, w - .04, 13); G = [[(x, y0 + (top(x) - y0) * t, zf + .012 * math.sin(x * 5 + t * 6)) for x in xs] for y0, t in ((.24, 0), (.24, .3), (.24, .65), (.24, 1))]
-    ps.append(patch(G, [[_rgb(MILKW) * q] * 13 for q in (.93, .98, 1.0, 1.0)], (0, 0, 1)))
+    ps.append(lit(patch(G, [[_rgb(0xfff6e2) * q] * 13 for q in (.95, 1, 1.02, 1.02)], (0, 0, 1)), .9, .85))
     ps += pillows(lambda a, b, q: Vector((a, b, zf + .01 + q)), courses(-w + .06, w - .06, .22, .74, .30, .175, 2, .15, lambda a, b: abs(a + .60) < .50), (0xbfe0f8, 0xa9d4f2, 0xcfe8fa), 3, .035, .22)
     ps += pillows(lambda a, b, q: Vector((a, b, zf + .012 + q)), [(a, a + .22, b, b + .11) for a, b in ((.40, 2.62), (.52, 2.75), (-1.02, 1.62), (-.92, 1.75))], (0xe3d6c2, 0xd8cbb8), 5, .03, .2)
     for s in (-1, 1): ps.append(post(BLUE_D, s * (w - .03), zf - .01, .18, 1.94, .085, seg=9))
@@ -245,8 +245,9 @@ def creamery():
         for i in range(6): p = F(1, (i + .6) / 6.2); ps.append(ball(PLASTER_L, p + Vector((0, -.17, .05)), (.105, .10 + .035 * (i % 2), .05), detail=1))
     ps += ridge([fR(u, 0) + Vector((0, .04, 0)) for u in np.linspace(-.01, 1.01, 8)], PLASTER_L, .115)
     # İmza 1: alınlıkta dilimi alınmış koca peynir; imza 2: baca yerine dev süt güğümü
-    ps += at(at(cheese(.47, .17, wedge=.85, seg=22, holes=7, seed=3), rot=(math.pi / 2, 0, 0)), (0, 2.56, zf + .02), (0, 0, 0)) if False else at(at(cheese(.47, .17, wedge=.85, seg=22, holes=7, seed=3), rot=(0, 2.35, 0)), (0, 2.58, zf + .0), (math.pi / 2, 0, 0))
-    ps += at(milk_can(1.62, 0xe9eff5, BLUE), (.72, 2.30, -.55), (0, .5, -.05))
+    ps.append(lathe(BLUE_D, [(0, .0), (.55, .0), (.57, .03), (.54, .06), (0, .06)], (0, 2.58, zf - .01), (math.pi / 2, 0, 0), seg=26))
+    ps += at(at(cheese(.47, .17, wedge=.85, seg=22, holes=7, seed=3), rot=(0, 2.35, 0)), (0, 2.58, zf + .04), (math.pi / 2, 0, 0))
+    ps += at(milk_can(1.62, 0xf2f6fa, BLUE, 22), (.72, 2.30, -.55), (0, .5, -.05))
     # Kapı ve yuvarlak pencere
     ps += at(door_(.76, 1.24, (BLUE_D, 0x5b9fdf, 0x478acb), 4, PLASTER_L, peep=True), (-.60, .22, zf + .03)); ps.append(stone_((-.60, .04, zf + .52), (.50, .11, .28), .3, 0xe3d6c2, 12))
     ps += at(window_('round', .54, frame=PLASTER_L), (.62, 1.16, zf + .03)); ps += at(flower_box(.72, (0xffffff, 0xffd45c, 0xbfe0f8), 3, BLUE_D, 5), (.62, .84, zf + .04))
@@ -287,19 +288,21 @@ def jam_dome():
     warp = lambda g: np.stack([g[:, 0] * (1 + .02 * np.sin(np.arctan2(g[:, 2], g[:, 0]) * 3)), g[:, 1] + .05 * np.sin(np.arctan2(g[:, 2], g[:, 0]) * 3 + 1) * np.clip(np.hypot(g[:, 0], g[:, 2]) / 1.8, 0, 1) ** 3, g[:, 2] * .84 - .08], 1)
     dome = lathe(STRAW, prof, seg=40); shade(dome, lambda g: .80 + .20 * np.clip(g[:, 1] / 1.6, 0, 1.1)); blend(dome, 0xff6f73, lambda g: .45 * np.clip((g[:, 1] - .8) / .9, 0, 1)); blend(dome, 0xffd3c8, lambda g: ((g[:, 1] < .0) & (np.hypot(g[:, 0], g[:, 2]) < 1.70)) * 1.)
     ps = []
-    # Çekirdekler: çukurda, damla biçimli, sıra sıra kayık
-    for j, (rr, n) in enumerate([(.86, 9), (1.22, 13), (1.52, 15), (1.72, 17), (1.835, 18)]):
-        i = min(range(14), key=lambda k: abs(prof[k + 4][0] - rr)) + 4; y = prof[i][1]; tx, ty = prof[i + 1][0] - prof[i - 1][0], prof[i + 1][1] - prof[i - 1][1]; nn = Vector((-ty, tx, 0)).normalized(); nn = -nn if nn.x < 0 and nn.y < 0 else nn; nn = Vector((abs(nn.x), nn.y if nn.y > 0 or j == 4 else -nn.y, 0)); T = Vector((tx, ty, 0)).normalized()
-        for k in range(n):
-            a = TAU * (k + .5 * (j % 2)) / n; R3 = lambda v: Vector((v.x * CO(a), v.y, v.x * SI(a))); p = R3(Vector((prof[i][0], y, 0))); U, V = R3(nn), R3(T); W = U.cross(V)
-            o = [p + V * (.085 * CO(t)) + W * (.052 * SI(t) * (1 + .25 * CO(t))) for t in np.linspace(0, TAU, 7, endpoint=False)]
-            ps.append(fan(p + U * .035, o, 0xffe79a, 0xf6c04a, U)); hal = [p + V * (.125 * CO(t)) + W * (.090 * SI(t)) + U * .004 for t in np.linspace(0, TAU, 8, endpoint=False)]; ps.append(fan(p + U * .012, hal, 0xb5263c, 0xcf3047, U))
+    # Çekirdekler: çukurda, damla biçimli; altın açıyla sarmal (gerçek çilekteki gibi)
+    A = [0.]; m0 = next(i for i, p in enumerate(prof) if p[0] > .78); m1 = next(i for i, p in enumerate(prof) if i > m0 and p[1] < .02)
+    for i in range(m0, m1): A.append(A[-1] + (prof[i][0] + prof[i + 1][0]) / 2 * math.dist(prof[i], prof[i + 1]))
+    N = 76
+    for k in range(N):
+        d = A[-1] * (k + .5) / N; i = max(j for j in range(len(A)) if A[j] <= d); f = (d - A[i]) / (A[i + 1] - A[i]); p0, p1 = prof[m0 + i], prof[m0 + i + 1]; tx, ty = p1[0] - p0[0], p1[1] - p0[1]; nn = Vector((-ty, tx, 0)).normalized(); T = Vector((tx, ty, 0)).normalized()
+        a = k * 2.39996; R3 = lambda v: Vector((v.x * CO(a), v.y, v.x * SI(a))); p = R3(Vector((p0[0] + tx * f, p0[1] + ty * f, 0))); U, V = R3(nn), R3(T); W = U.cross(V)
+        o = [p + V * (.088 * CO(t)) + W * (.054 * SI(t) * (1 + .25 * CO(t))) for t in np.linspace(0, TAU, 7, endpoint=False)]
+        ps.append(fan(p + U * .038, o, 0xffe79a, 0xf6c04a, U)); hal = [p + V * (.125 * CO(t)) + W * (.090 * SI(t)) + U * .004 for t in np.linspace(0, TAU, 8, endpoint=False)]; ps.append(fan(p + U * .012, hal, 0xc02a40, 0xd6354b, U))
     # Yaka: iki kat kıvrık yaprak ve sap
     for l, (n, L, w0, up, c0, c1) in enumerate([(8, 1.02, .30, .16, 0x3f9f3e, 0x7acb52), (6, .66, .24, .30, 0x4fae48, 0x9adb66)]):
         for k in range(n):
             a = TAU * (k + .5 * l) / n + .2; z = 1.70 + .05 * l
-            pp = [pol(a, .08, z), pol(a, L * .45, z + .13 + .04 * l), pol(a, L * .82, z - .02 + up * .4), pol(a, L * 1.08, z - .06 + up)]
-            ps.append(pad(c0, c1, pp, [.10, w0, w0 * .62, 0], .30, vein=0xc4ee92))
+            pp = [pol(a, .08, z), pol(a, L * .28, z + .10 + .03 * l), pol(a, L * .52, z + .12 + .04 * l), pol(a, L * .74, z + .03 + up * .25), pol(a, L * .93, z - .03 + up * .6), pol(a, L * 1.10, z - .04 + up)]
+            ps.append(pad(c0, c1, pp, [.10, w0 * .86, w0, w0 * .80, w0 * .44, 0], .26, vein=0xa9e07c, soft=.35))
     ps.append(tube(0x5cb452, [(0, 1.62, 0), (.02, 1.95, 0), (.14, 2.22, .02), (.32, 2.36, .06)], [.13, .095, .085, .10], 8))
     return [place(deform(o, warp), (0, JY, 0)) for o in [dome] + ps]
 
@@ -318,7 +321,7 @@ def jam():
     ps += at(window_('arch', .56, .66, frame=PLASTER_L, sill=None), (.62, .72, fz)); ps += at(flower_box(.80, (0xffffff, 0xffb3c4, 0xffd45c), 6, OAK_D, 5), (.62, .70, fz + .01))
     for s in (-1, 1): ps.append(plank(STRAW_D, (.62 + s * .42, 1.03, fz + .03), (.18, .58, .05), (0, -s * .15, 0), s, .025, tip=0)); ps.append(place(fan((0, .01, .035), [(x * .42, y * .42, 0) for x, y in h], CREAM, CREAM, (0, 0, 1)), (.62 + s * .42, 1.06, fz + .062), (0, -s * .15, 0)))
     ps += board_(1.98, 1.66, 1.48, .52, PLASTER_L, 0x9a4a3a)
-    for s in (-1, 1): ps.append(plank(PLASTER_L, (s * .55, 1.95, 1.50), (.08, .10, .24), seed=s, bevel=.015))
+    for s in (-1, 1): ps.append(plank(PLASTER_L, (s * .55, 1.95, 1.40), (.08, .10, .26), seed=s, bevel=.015))
     # Sol tezgâh: kareli örtü, kavanozlar
     ps.append(plank(OAK_L, (-1.92, .60, .70), (.78, .08, 1.10), seed=3, bevel=.025, seg=1))
     for x, z in ((-2.22, .26), (-2.22, 1.14), (-1.62, 1.14), (-1.62, .26)): ps.append(post(OAK_D, x, z, 0, .57, .05, seg=6))
@@ -352,7 +355,7 @@ def jam_lid():
     o = join(ps, 'ws_jam_lid'); o['aci'] = 60; ao([o], .15, .35, rays=14, ground=False); return o
 
 
-LIM = dict(ws_lot=3000, ws_mill_sails=2000, ws_creamery_dasher=500, ws_jam_lid=500)
+LIM = dict(ws_lot=3200, ws_mill_sails=2000, ws_creamery_dasher=500, ws_jam_lid=500)
 
 
 def build():

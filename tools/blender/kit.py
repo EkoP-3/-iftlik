@@ -562,11 +562,11 @@ def profF(prof, w, side=1, axis='z', x0=0., z0=0., sway=.1, wav=.012, n=6):
     return F
 
 
-def milk_can(h=.62, c=0xdfe6ee, band=0x6fb7e8):
+def milk_can(h=.62, c=0xdfe6ee, band=0x6fb7e8, seg=12):
     """Süt güğümü, taban y=0."""
     r = h * .34
-    b = lathe(c, [(r * .92, 0), (r, .03), (r, h * .58), (r * .9, h * .68), (r * .56, h * .80), (r * .54, h * .90), (r * .70, h * .93), (r * .70, h * .97), (0, h * 1.0)], seg=12); shade(b, lambda g: .86 + .26 * g[:, 1] / h)
-    ps = [b, lathe(band, [(r * 1.01, h * .30), (r * 1.06, h * .32), (r * 1.06, h * .42), (r * 1.01, h * .44)], seg=12), ball(band, (0, h * 1.02, 0), r * .22, detail=1)]
+    b = lathe(c, [(r * .92, 0), (r, .03), (r, h * .58), (r * .9, h * .68), (r * .56, h * .80), (r * .54, h * .90), (r * .70, h * .93), (r * .70, h * .97), (0, h * 1.0)], seg=seg); shade(b, lambda g: .86 + .26 * g[:, 1] / h)
+    ps = [b, lathe(band, [(r * 1.01, h * .30), (r * 1.06, h * .32), (r * 1.06, h * .42), (r * 1.01, h * .44)], seg=seg), ball(band, (0, h * 1.02, 0), r * .22, detail=1 + (seg > 14))]
     for s in (-1, 1): ps.append(stem(0xaab6c4, [(s * r * .55, h * .84, 0), (s * r * 1.02, h * .80, 0), (s * r * .98, h * .62, 0)], .018, 4))
     return ps
 
@@ -656,3 +656,8 @@ def cheese(r=.32, h=.19, c=0xffd968, rind=0xf0b232, wedge=0., seg=20, holes=5, s
     for i in range(holes):
         a = wedge / 2 + (TAU - wedge) * ((i + .5) / holes); q = r * (.35 + .4 * rr.random()); ps.append(disc_(f(a, q, h * 1.015), (0, 1, 0), r * rr.uniform(.08, .16), 0xe0a22c, 0xf0bd48, 7, -.6, .004))
     return ps
+
+
+def lit(o, up=.7, k=.75):
+    """Saçak altındaki ön duvar gri düşmesin: normali yukarı-öne yatırır (güneş ve göğü daha çok alır)."""
+    return soften(o, lambda g: np.tile((0, up, 1), (len(g), 1)), k)
