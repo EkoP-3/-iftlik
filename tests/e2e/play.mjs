@@ -723,7 +723,7 @@ async function run(name, part) {
         await page.waitForTimeout(350);
         const d = await f(() => ({ you: document.querySelector('.dialog')?.classList.contains('you'), html: document.querySelector('.dlg-portrait')?.innerHTML ?? '' }));
         if (d.you && !sawYou) { sawYou = true; await shot('35-player-line'); }
-        if (!d.you && d.html.includes('ff6b6b') && !sawScarf) { sawScarf = true; await shot('36-diken-scarf-portrait'); }
+        if (!d.you && /<img [^>]*data-face="diken\|[^|"]*scarf/.test(d.html) && !sawScarf) { sawScarf = true; await shot('36-diken-scarf-portrait'); }
         const ch = page.locator('.dlg-choice').first();
         if (await ch.count()) await ch.click(); else await f(() => window.__farm.advance());
       }

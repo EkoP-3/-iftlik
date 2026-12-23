@@ -33,12 +33,13 @@ const FRAME: Record<Who, [y: number, half: number, yaw: number]> = {
 const done = new Map<string, string>();
 const queue = new Map<string, Shot>();
 /** Aynı kişinin (giydikleriyle) hazır bir ifadesi: istenen gelene kadar bu gösterilir. */
-const last = new Map<string, string>();
+const last = new Map<string, [src: string, face: string]>();
 let dead = false;
 let wait = 0;
 
 const personKey = (who: Who, worn: readonly Wearable[], hat: string) => `${who}|${[...worn].sort().join('.')}|${hat}`;
-const img = (src: string) => `<img class="portrait-img" alt="" draggable="false" style="display:block;width:100%;height:100%;object-fit:cover" src="${src}">`;
+/** data-face: resmin kimden, hangi giysi ve ifadeyle çekildiği. */
+const img = (src: string, face: string) => `<img class="portrait-img" data-face="${face}" alt="" draggable="false" style="display:block;width:100%;height:100%;object-fit:cover" src="${src}">`;
 
 function ask(s: Omit<Shot, 'key' | 'tries'>): string {
   const key = `${personKey(s.who, s.worn, s.hat)}|${s.mood}`;
@@ -58,9 +59,9 @@ export function portraitHtml(who: Who, mood: Mood, o: { worn?: readonly Wearable
   const worn = o.worn ?? [], hat = o.hat ?? '';
   const key = ask({ who, mood, worn, hat, bg: o.bg, urgent: !soft });
   const url = done.get(key);
-  if (url) return img(url);
+  if (url) return img(url, key);
   const near = last.get(personKey(who, worn, hat));
-  return `<span data-portrait="${key}" style="display:block;width:100%;height:100%">${near ? img(near) : draw()}</span>`;
+  return `<span data-portrait="${key}" style="display:block;width:100%;height:100%">${near ? img(...near) : draw()}</span>`;
 }
 
 let soft = false;
@@ -207,10 +208,10 @@ function encode(s: Shot, end: () => void): void {
 /** Hazır resmi saklar ve sayfadaki bekleyen yerlere koyar. */
 function publish(s: Shot, src: string): void {
   done.set(s.key, src);
-  last.set(s.key.slice(0, s.key.lastIndexOf('|')), src);
+  last.set(s.key.slice(0, s.key.lastIndexOf('|')), [src, s.key]);
   // Eski giysi ve şapkalar birikmesin.
   if (done.size > 90) done.delete(done.keys().next().value!);
-  for (const e of document.querySelectorAll<HTMLElement>('[data-portrait]')) if (e.dataset.portrait === s.key) e.outerHTML = img(src);
+  for (const e of document.querySelectorAll<HTMLElement>('[data-portrait]')) if (e.dataset.portrait === s.key) e.outerHTML = img(src, s.key);
 }
 
 /**
