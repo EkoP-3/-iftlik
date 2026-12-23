@@ -24,22 +24,22 @@ const tiers = (levels: number[], costs: number[]): UpgradeTier[] => levels.map((
  */
 const DEFS: Omit<UpgradeDef, 'maxLevel'>[] = [
   {
-    id: 'speed', name: 'Hızlı Çizmeler', icon: '👢', desc: 'Yürüme hızı +12%',
+    id: 'speed', name: 'Hızlı Çizmeler', icon: '👢', desc: 'Yürüme hızı %12 artar',
     tiers: tiers([1, 4, 10, 18, 26, 34], [25, 70, 180, 400, 800, 1400]),
   },
   {
-    id: 'basket', name: 'Büyük Sepet', icon: '🧺', desc: 'Sepet kapasitesi +6',
+    id: 'basket', name: 'Büyük Sepet', icon: '🧺', desc: 'Sepete 6 ürün daha sığar',
     tiers: tiers(
       [1, 2, 5, 8, 11, 13, 16, 19, 23, 27, 32, 38],
       [20, 45, 90, 160, 260, 400, 580, 820, 1100, 1450, 1900, 2500],
     ),
   },
   {
-    id: 'growth', name: 'Sihirli Gübre', icon: '✨', desc: 'Büyüme süresi -8%',
+    id: 'growth', name: 'Sihirli Gübre', icon: '✨', desc: 'Ekinler %8 daha çabuk büyür',
     tiers: tiers([5, 7, 12, 17, 24, 30, 39], [50, 110, 250, 480, 850, 1400, 2200]),
   },
   {
-    id: 'yield', name: 'Bereketli Toprak', icon: '🌱', desc: 'Hasatta +1 ürün',
+    id: 'yield', name: 'Bereketli Toprak', icon: '🌱', desc: 'Her hasatta 1 ürün fazla',
     tiers: tiers([10, 18, 28, 40], [150, 450, 1100, 2400]),
   },
 ];

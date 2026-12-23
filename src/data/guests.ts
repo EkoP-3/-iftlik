@@ -69,7 +69,7 @@ export const GUESTS: GuestDef[] = [
         make: (count, item = 'wheat') => ({
           title: `Diken'e ${count} ${itemLabel(item)} ver`, goal: { type: 'deliver', count, crop: item },
           reward: { coins: 30 + count * 8, xp: 8 + count },
-          intro: [{ who: 'diken', mood: 'wink', text: `Değirmenci teyzeye ${count} ${itemLabel(item)} götürmem lazım. Var mı sende?` }],
+          intro: [{ who: 'diken', mood: 'wink', text: `Değirmenci Kemal'e ${count} ${itemLabel(item)} götürmem lazım. Var mı sende?` }],
           outro: [{ who: 'diken', mood: 'happy', text: 'Harika! Kargo yola çıktı. Dikenlerime takılmadı bile!' }],
         }),
       },
@@ -79,10 +79,6 @@ export const GUESTS: GuestDef[] = [
         intro: (to, gift) => [
           { who: 'diken', mood: 'sad', text: 'Bugün çantam ağzına kadar dolu, ayacıklarım şişti...' },
           { who: 'diken', mood: 'happy', text: `Şu ${gift} ${GIVER_NAMES.nine === to ? 'Nine\'nin' : `${to} için`}. Benim yerime götürür müsün?` },
-        ],
-        handover: (to, gift) => [
-          { who: to, mood: 'surprised', text: `Bana ${gift} mı var? Kimden acaba...` },
-          { who: to, mood: 'love', text: 'Aa, eski bir dosttan! Diken\'e teşekkürlerimi ilet.' },
         ],
         outro: [{ who: 'diken', mood: 'happy', text: 'Sen olmasan ne yapardım! Al bakalım, postacı bahşişi.' }],
         reward: { coins: 50, xp: 12, gems: 1 },
@@ -94,7 +90,7 @@ export const GUESTS: GuestDef[] = [
           title: `Acele! Diken'e ${count} yumurta ver`, goal: { type: 'deliver', count, crop: 'egg' },
           reward: { coins: 30 + count * 10, xp: 8 + count },
           bonus: { seconds: 300 + count * 15, reward: { coins: 25, gems: 1 } },
-          intro: [{ who: 'diken', mood: 'surprised', text: `Eyvah! Akşam teknesi kalkmadan ${count} yumurta göndermem lazım. Çabuk getirirsen bahşişi ikiye katlarım!` }],
+          intro: [{ who: 'diken', mood: 'surprised', text: `Eyvah! Akşam teknesi kalkmadan ${count} yumurta göndermem lazım. Yetiştirirsen benden ek bahşiş var!` }],
           outro: [{ who: 'diken', mood: 'happy', text: 'Tekne düdüğünü çaldı, yumurtalar yolda! Teşekkürler!' }],
         }),
       },
@@ -131,21 +127,17 @@ export const GUESTS: GuestDef[] = [
       visitTemplate('pamuk', {
         gifts: ['örgü atkı', 'yün bere', 'minik eldiven'],
         title: (to, gift) => `${dative(to)} ${gift} götür`,
-        intro: (to, gift) => [
+        intro: (to, gift, indoor) => [
           { who: 'pamuk', mood: 'happy', text: `Bütün gece ördüm canım! Bu ${gift} ${to} için.` },
-          { who: 'pamuk', mood: 'wink', text: 'Dizlerim yolu çekmez, sen götürür müsün?' },
+          { who: 'pamuk', mood: 'wink', text: indoor ? 'Ben versem utanır, "zahmet etmişsin" der. Sen verir misin?' : 'Dizlerim yolu çekmez, sen götürür müsün?' },
         ],
-        handover: (to, gift) => [
-          { who: to, mood: 'surprised', text: `Bu ${gift} benim mi? Pamuk Teyze mi ördü?` },
-          { who: to, mood: 'happy', text: 'Pamuk Teyze\'ye benim için kocaman teşekkür et, olur mu?' },
-        ],
-        outro: [{ who: 'pamuk', mood: 'love', text: 'Beğendi mi? Oh, içim ısındı. Al canım, bu da senin zahmetin.' }],
+        outro: [{ who: 'pamuk', mood: 'love', text: 'Beğendi mi? Oh, içim ısındı. Al canım, bu da zahmetinin karşılığı.' }],
         reward: { coins: 55, xp: 12, gems: 1 },
       }),
       choiceTemplate({
         pool: (c) => c.crops.filter((x) => x !== 'wheat'),
-        intro: (a, b) => [{ who: 'pamuk', mood: 'happy', text: `Torunlarıma reçel yapacağım ama hangisinden? ${a} ya da ${b}, hangisi varsa!` }],
-        outro: [{ who: 'pamuk', mood: 'love', text: 'Kavanozlar doldu! Bir tanesini sana ayırdım.' }],
+        intro: (a, b) => [{ who: 'pamuk', mood: 'happy', text: `Torunlarıma sofra kuruyorum canım. ${a} ya da ${b}, hangisi varsa onu getir!` }],
+        outro: [{ who: 'pamuk', mood: 'love', text: 'Sofra tamam! Bir tabağını sana ayırdım canım.' }],
       }),
     ],
   },
@@ -153,7 +145,7 @@ export const GUESTS: GuestDef[] = [
     id: 'virak', name: GIVER_NAMES.virak, level: 30, where: 'out', pos: [10.2, 10.0],
     look: { body: 0x7bd96a, belly: 0xe8ffd0, ear: 'none', snout: 'wide', tail: 'none', acc: 'tophat', accColor: 0x6b4fa0, scale: 0.9, bg: '#eaffdf' },
     hello: [
-      { who: 'virak', mood: 'happy', text: 'Vırak! Ben gezgin tüccar Vırak. Bütün adaları dolaştım, en güzel pazar burada!' },
+      { who: 'virak', mood: 'happy', text: 'Vırak! Bana Gezgin Vırak derler. Bütün adaları dolaştım, en güzel pazar burada!' },
       { who: 'virak', mood: 'wink', text: 'Tezgâhın yanında kamp kurdum. İyi alışveriş yaparsan sana kâr payı veririm!' },
     ],
     templates: [
@@ -193,7 +185,7 @@ export const GUESTS: GuestDef[] = [
           reward: { coins: Math.round(count * 0.3), xp: 12 + Math.round(count / 25) },
           bonus: { seconds: 480, reward: { gems: 2 } },
           intro: [
-            { who: 'virak', mood: 'surprised', text: `Pazar kapanmadan ${count} altınlık satış yapabilir misin? Tam bir tüccar sınavı!` },
+            { who: 'virak', mood: 'surprised', text: `Tüccar sınavı! Pazarda ${count} altınlık satış yapabilir misin? Vaktin dar!` },
             { who: 'virak', mood: 'wink', text: 'Sekiz dakikada yaparsan iki parlak taş benden. Vırak!' },
           ],
           outro: [{ who: 'virak', mood: 'happy', text: 'Vıraaak! Senden iyi tüccar olur.' }],
@@ -225,8 +217,8 @@ export const GUESTS: GuestDef[] = [
         make: (count) => ({
           title: `Fındık'a ${count} odun ver`, goal: { type: 'deliverWood', count },
           reward: { coins: 40 + count * 5, xp: 10 + count, gems: 1 },
-          intro: [{ who: 'findik', mood: 'happy', text: `Kış için kulübeme ${count} odun istiflemeliyim. Yardım eder misin?` }],
-          outro: [{ who: 'findik', mood: 'love', text: 'Kulübem sıcacık olacak! Kışın sana bal getiririm.' }],
+          intro: [{ who: 'findik', mood: 'happy', text: `Kulübemin odunluğu bomboş kaldı. ${count} odun getirir misin dostum?` }],
+          outro: [{ who: 'findik', mood: 'love', text: 'Kulübem sıcacık olacak! Arılar izin verirse sana bal ayırırım.' }],
         }),
       },
       {
@@ -269,7 +261,7 @@ export const GUESTS: GuestDef[] = [
         make: (count) => ({
           title: 'Dükkândan 1 güçlendirme al', goal: { type: 'upgrade', count },
           reward: { coins: 80, xp: 16, gems: 2 },
-          intro: [{ who: 'bilge', mood: 'wink', text: 'İyi alet, yarım iştir. Dükkândan bir güçlendirme al, huu.' }],
+          intro: [{ who: 'bilge', mood: 'wink', text: 'İyi alet işin yarısıdır. Dükkândan bir güçlendirme al, huu.' }],
           outro: [{ who: 'bilge', mood: 'happy', text: 'Bilge bir seçim. Al bakalım, bunlar da yolda lazım olur.' }],
         }),
       },
@@ -303,7 +295,7 @@ export const GUESTS: GuestDef[] = [
         make: (count) => ({
           title: `${count} kez ekim yap`, goal: { type: 'plant', count },
           reward: { coins: 40 + count * 8, xp: 10 + count },
-          intro: [{ who: 'mirnav', mood: 'wink', text: 'Tarlanın kenarında kelebek kovalamak istiyorum. Biraz çiçeklensin diye ekim yapar mısın?' }],
+          intro: [{ who: 'mirnav', mood: 'wink', text: `Tarlalar yeşerince kelebekler geliyor, ben de kovalıyorum. ${count} tohum eker misin? Mırr?` }],
           outro: [{ who: 'mirnav', mood: 'happy', text: 'Kelebekler geldi! Mırr, en güzel gün.' }],
         }),
       },

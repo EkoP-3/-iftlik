@@ -162,7 +162,7 @@ Aylarca oynanan çiftlik oyunlarından (FarmVille, Hay Day, Stardew Valley, Anim
 - **Rozetler:** 40 uzun vadeli başarı (seviye 10, 20, 30 ve 40 rozetleri dahil) (hasat, kazanç, kesim, sipariş, albüm, giriş, festival...). Hepsi elmas verir.
 - **Koleksiyon albümü:** işler yapılırken nadir eşyalar düşer. 5 iş seti var: hasat, kesim, kümes ve ahır, sipariş, atölye. 4 festival seti de var. Eksik eşyaların çıkma olasılığı daha yüksektir. Set tamamlanınca elmas ve kalıcı %5 bonus gelir (büyüme, odun, sürü, fiyat, atölye). Veri `src/data/collections.ts` içinde.
 - **Günlük giriş takvimi** (seviye 2+): 7 günlük ödül şeridi. Bir gün kaçırılırsa sıfırlanmaz, kaldığın yerden devam eder.
-- **Gezgin tüccar Çıngıl** (seviye 5+): günde iki kez, ikişer saatliğine dükkânla pano arasına gelir. 3 teklif getirir (nadir albüm eşyası, indirimli ürün, odun, elmas), her biri ziyaret başına bir kez alınır.
+- **Tüccar Çıngıl** (seviye 5+): günde iki kez, ikişer saatliğine dükkânla pano arasına gelir. 3 teklif getirir (nadir albüm eşyası, indirimli ürün, odun, elmas), her biri ziyaret başına bir kez alınır.
 - **Uzun süreli ekinler:** ay çiçeği (4 saat, seviye 11) ve lavanta (8 saat, seviye 16). Sabah ekip akşam toplamak için.
 - **Hasat Şenliği (haftalık, seviye 10+):** her pazartesi 8 görevlik yeni bir liste gelir. Görevler puan doldurur; 30, 50 ve 80 puanda birer sandık açılır.
 - **Mevsimler:** gerçek takvimin ayına göre adanın çimi, yaprakları, çiçekleri, gökyüzü ve sisi değişir. Kışın kar, ilkbaharda pembe yaprak, sonbaharda turuncu yaprak yağar. Her mevsimin yalnızca o mevsim ekilebilen bir ekini var (lale, karpuz, balkabağı, kış lahanası; seviye 6+). Mevsim değişince "Yeni mevsim" kartı çıkar.

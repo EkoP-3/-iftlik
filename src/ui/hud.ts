@@ -102,6 +102,9 @@ export class Hud {
   /** Eylem düğmelerinin son yeri (aynı hedefte düğmeler yer değiştirip durmasın). */
   private spot = 0;
   private actRect: Box | null = null;
+  /** Ses kapalı mı (Defter başlığındaki hoparlör düğmesi). */
+  muted = false;
+  onMute: ((m: boolean) => void) | null = null;
   /** Oyuncu pazar tezgâhının yanında mı (çanta panelinde satış açılır). */
   private nearMarket = false;
   /** Ekranda en fazla 3 bildirim; fazlası sırada bekler. */
@@ -613,10 +616,10 @@ export class Hud {
       const list = best ? [best, ...UPGRADES.filter((u) => u !== best)] : UPGRADES;
       const delta = (id: string, l: number): string => {
         switch (id) {
-          case 'speed': return `Hız +%${12 * l} → <b>+%${12 * (l + 1)}</b>`;
+          case 'speed': return `Yürüme hızı ${l ? `+%${12 * l} → ` : ''}<b>+%${12 * (l + 1)}</b>`;
           case 'basket': return `Sepet ${BASKET_BASE + BASKET_PER_TIER * l} → <b>${BASKET_BASE + BASKET_PER_TIER * (l + 1)}</b>`;
-          case 'growth': return `Büyüme -%${Math.round(GROWTH_PER_TIER * 100 * l)} → <b>-%${Math.round(GROWTH_PER_TIER * 100 * (l + 1))}</b>`;
-          default: return `Hasat +${l} → <b>+${l + 1}</b> ürün`;
+          case 'growth': return `Büyüme süresi ${l ? `-%${Math.round(GROWTH_PER_TIER * 100 * l)} → ` : ''}<b>-%${Math.round(GROWTH_PER_TIER * 100 * (l + 1))}</b>`;
+          default: return `Her hasatta ${l ? `+${l} → ` : ''}<b>+${l + 1}</b> ürün`;
         }
       };
       const rows = list.map((u) => {
@@ -637,7 +640,7 @@ export class Hud {
         </div>`;
       }).join('');
       this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive">
-        <div class="panel-head"><span class="ph-gap"></span><h2>Dükkan</h2><button class="close">✕</button></div>
+        <div class="panel-head"><span class="ph-gap"></span><h2>Dükkân</h2><button class="close">✕</button></div>
         ${rows}
       </div></div>`;
       this.el.modal.querySelector('.close')!.addEventListener('click', () => this.closeShop());
@@ -753,7 +756,7 @@ export class Hud {
       if (old) scroll = old.scrollTop;
       const tabs = BOOK_TABS.map(([id, label, ic]) => `<button class="bk-tab ${tab === id ? 'on' : ''}" data-tab="${id}">${ICONS[ic]}<span>${label}</span></button>`).join('');
       this.el.modal.innerHTML = `<div class="modal-back"><div class="panel interactive book-panel">
-        <div class="panel-head"><span class="ph-gap"></span><h2>Defter</h2><button class="close">✕</button></div>
+        <div class="panel-head"><button class="snd-btn" aria-label="${this.muted ? 'Sesi aç' : 'Sesi kapat'}">${this.muted ? ICONS.mute : ICONS.sound}</button><h2>Defter</h2><button class="close">✕</button></div>
         <div class="bk-tabs">${tabs}</div>
         <div class="bk-body">${bookBody(game, tab)}</div>
       </div></div>`;
@@ -762,6 +765,7 @@ export class Hud {
       body.scrollTop = scroll;
       m.querySelector('.close')!.addEventListener('click', () => this.closeShop());
       m.querySelector('.modal-back')!.addEventListener('click', (e) => { if (e.target === e.currentTarget) this.closeShop(); });
+      m.querySelector('.snd-btn')!.addEventListener('click', () => { this.muted = !this.muted; this.onMute?.(this.muted); this.live?.render(); });
       m.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab as BookTab; scroll = 0; body.scrollTop = 0; this.live?.render(); m.querySelector<HTMLElement>('.bk-body')!.scrollTop = 0; }));
       m.querySelectorAll<HTMLElement>('[data-chest]').forEach((b) => b.addEventListener('click', () => h.chest(Number(b.dataset.chest))));
       m.querySelectorAll<HTMLElement>('[data-fest-task]').forEach((b) => b.addEventListener('click', () => h.festTask(Number(b.dataset.festTask))));

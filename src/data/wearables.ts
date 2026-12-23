@@ -22,12 +22,5 @@ export const WEAR_COLORS: Record<Wearable, [number, number]> = {
   booties: [0xb58cff, 0xffffff],
 };
 
-/** Hediye takılınca alan kişinin söylediği satır. */
-export const WEAR_LINES: Record<Wearable, string> = {
-  scarf: 'Taktım bile! Boynum sıcacık oldu. Nasıl, yakıştı mı?',
-  beanie: 'Taktım bile! Kulaklarım artık üşümez. Nasıl olmuş?',
-  mittens: 'Taktım bile! Patilerim sıcacık. Bak, tam oldu!',
-  booties: 'Giydim bile! Ayaklarım bulutta yürüyor gibi. Yakıştı mı?',
-};
-
+/** Hediye takılınca söylenenler karakterlerin sesinde: src/data/voices.ts. */
 export const wearableOf = (gift: string | undefined): Wearable | null => (gift ? WEARABLES[gift] ?? null : null);

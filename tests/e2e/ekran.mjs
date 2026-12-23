@@ -5,7 +5,7 @@
 // Çıktı: build/ekran/<ekran>/<sahne>.png ve build/ekran/rapor.txt. Bulgu varsa çıkış kodu 1.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { serve } from './server.mjs';
 
 /** safe: çentik ve ev çubuğu payı (üst, sağ, alt, sol). */
@@ -32,6 +32,11 @@ function measure([st, sr, sb, sl]) {
   const dialog = ui.querySelector('.dialog.open');
   const scope = modal ?? ui;
   const scroller = (e) => { for (let p = e.parentElement; p && p !== ui; p = p.parentElement) { const c = getComputedStyle(p); if (/(auto|scroll)/.test(c.overflowX + c.overflowY)) return p; } return null; };
+  /** Öğenin görünen dikdörtgeni: yana kaydırılan şeridin dışında kalan kısmı sayılmaz. */
+  const clip = (e) => {
+    const r = e.getBoundingClientRect(), p = scroller(e)?.getBoundingClientRect();
+    return p ? { left: Math.max(r.left, p.left), right: Math.min(r.right, p.right), top: Math.max(r.top, p.top), bottom: Math.min(r.bottom, p.bottom) } : r;
+  };
   const inDialog = (e) => !dialog || modal || dialog.contains(e);
   // 1. Ekrandan taşma (kaydırılan kutunun içi sayılmaz) ve güvenli alan
   for (const e of scope.querySelectorAll('*')) {
@@ -73,7 +78,7 @@ function measure([st, sr, sb, sl]) {
       seviye: '.level', gorev: '.quest-list:not(.hidden) .quest-card', gosterge: '.pill,.bag-btn,.book-btn', bildirim: '.toast', eylem: '.actions .act,.actions .ctx-title', ipucu: '.hint:not(:empty)', konusma: '.dialog.open .dlg-sheet,.dialog.open .dlg-portrait',
       balon: '.wlabel .bubble',
     };
-    const rects = Object.entries(groups).flatMap(([g, sel]) => [...ui.querySelectorAll(sel)].filter(vis).filter((e) => { for (let p = e; p && p !== ui; p = p.parentElement) if (+getComputedStyle(p).opacity < 0.3) return false; return true; }).map((e) => ({ g, e, r: e.getBoundingClientRect() })));
+    const rects = Object.entries(groups).flatMap(([g, sel]) => [...ui.querySelectorAll(sel)].filter(vis).filter((e) => { for (let p = e; p && p !== ui; p = p.parentElement) if (+getComputedStyle(p).opacity < 0.3) return false; return true; }).map((e) => ({ g, e, r: clip(e) })));
     for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
       const A = rects[i], B = rects[j];
       if (A.g === B.g) continue;
@@ -96,6 +101,7 @@ function measure([st, sr, sb, sl]) {
 
 async function run(view) {
   const v = VIEWS[view];
+  if (!wantS) rmSync(`${OUT}/${view}`, { recursive: true, force: true }); // eski sahneler yenilerle karışmasın
   mkdirSync(`${OUT}/${view}`, { recursive: true });
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await browser.newContext({ viewport: { width: v.width, height: v.height }, hasTouch: v.touch, isMobile: v.touch, deviceScaleFactor: 1 });
@@ -228,14 +234,17 @@ async function run(view) {
   });
   // Misafir konuşmaları
   for (const id of ['diken', 'pamuk', 'virak', 'findik', 'bilge', 'mirnav']) await step(id, async () => {
+    const indoor = id === 'pamuk' || id === 'bilge';
+    if (indoor) await go('house');
     const p = await f((id) => { const p = window.__farm.guestPos(id); return { x: p.x, z: p.z, here: window.__farm.guests.includes(id) }; }, id);
-    if (!p.here) return;
+    if (!p.here) { if (indoor) await go('out'); return report.push(`${view} ${id}: misafir ortada yok`); }
     await put(p.x + 0.3, p.z + 1.4); await shot(`${id}-yani`, 500);
     await f(() => window.__farm.action());
     await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 5000 });
     for (let k = 0; k < 12 && (await f(() => window.__farm.dialogOpen)) && !(await f(() => window.__farm.hasChoices)); k++) { await f(() => window.__farm.advance()); await page.waitForTimeout(150); }
     await shot(`${id}-konusma`, 700);
     await talk();
+    if (indoor) await go('out');
   });
   await step('hediye', async () => {
     await f(() => { const g = window.__farm.game; g.state.basket = { strawberry: 3, cabbage: 1, wheat: 5, carrot: 5, corn: 5, egg: 4, milk: 4, flour: 2, bread: 1, cheese: 1 }; g.touch(); });

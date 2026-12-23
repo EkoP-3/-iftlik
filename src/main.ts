@@ -5,7 +5,7 @@ import { setOutlineResolution } from './render/outline';
 import { lockQuality, watchQuality } from './render/quality';
 import { BUILD_ID, RESET_ON_UPDATE } from './config';
 import { clearSave, clockOffsetFor, getSlot, loadState, resetIfNewBuild, saveState, setSlot, type Slot } from './core/save';
-import { sfx, unlockAudio } from './core/sfx';
+import { harvestStep, isMuted, resumeAudio, setMuted, sfx, unlockAudio } from './core/sfx';
 import { formatDuration, getOffset, now, setOffset, skipTime } from './core/time';
 import { numLoc } from './core/tr';
 import { activeTweenCount, ease, tween, updateTweens } from './core/tween';
@@ -33,14 +33,15 @@ import { HATS } from './data/seasons';
 import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_LEVELS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason, type GiverId } from './game/game';
 import {
-  basketCapacity, basketCount, cheapestUpgrade, CHOP_HITS, coopPhase, cowPhase, factorySlots, factoryStatus, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, seedCost, sellPrice, treePhase, upgradeLevelNeed,
+  basketCapacity, basketCount, cheapestUpgrade, CHOP_HITS, coopPhase, cowPhase, dayKey, factorySlots, factoryStatus, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, seedCost, sellPrice, treePhase, upgradeLevelNeed,
   type CoopPhase, type CowPhase, type PlotPhase, type TreePhase,
 } from './game/rules';
 import { G, vcMesh } from './render/build';
 import { Particles } from './render/particles';
 import { toon } from './render/toon';
 import { Dialog, portraitState, type Choice } from './ui/dialog';
-import { WEAR_LINES, wearableOf, type Wearable } from './data/wearables';
+import { capFirst, dayPart, voiceOf } from './data/voices';
+import { wearableOf, type Wearable } from './data/wearables';
 import { Hud, type Action } from './ui/hud';
 import { chooseSlot } from './ui/start';
 import { itemIcon, type BookTab } from './ui/book';
@@ -99,15 +100,15 @@ const NO_GUIDE: Guide = { text: '', dest: null, marker: false, y: 0 };
 const FAIL_TEXT: Record<FailReason, string> = {
   no_coins: 'Yeterli altının yok',
   no_gems: 'Yeterli elmasın yok',
-  basket_full: 'Sepetin dolu! Pazarda sat',
+  basket_full: 'Sepetin dolu! Önce pazarda sat',
   locked: 'Bu henüz kilitli',
   not_ready: 'Henüz hazır değil',
-  busy: 'Burası dolu',
+  busy: 'Burada yer yok, biraz bekle',
   max_level: 'En yüksek seviyede',
-  empty: 'Satacak ürün yok',
-  not_enough: 'Yeterince yok',
+  empty: 'Burada bir şey kalmamış',
+  not_enough: 'Gerekenler sepetinde yok',
   no_wood: 'Yeterli odunun yok, ağaç kes',
-  need_level: 'Seviyen henüz yetmiyor',
+  need_level: 'Biraz daha seviye atlaman gerek',
 };
 
 const coinChip = (n: number) => `${ICONS.coin}${n}`;
@@ -216,11 +217,17 @@ async function boot(): Promise<void> {
   bendNear(toon(0xffffff, { vertexColors: true, sway: 0.1 })); // ekinler (plots.ts ile aynı malzeme)
   bendNear(toon(0xffffff, { vertexColors: true, rim: 0, sway: 0.9 }), 0.5, 0.75, 0.3); // çimen öbekleri
   bendNear(toon(0xffffff, { vertexColors: true, rim: 0 }), 0.3, 0.7, 0.25); // çiçekler
+  /** Yerel saat (0–24); ?saat= ile denenebilir. */
+  const localHour = () => (params.has('saat') ? Number(params.get('saat')) : new Date(now()).getHours());
   const ambient = buildAmbient({
     flowers: env.group.children.find((o): o is THREE.InstancedMesh => (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).count === 140) ?? null,
     obstacles: outsideObstacles,
     treeUp: (i) => treePhase(game.state, game.state.trees[i], now()).kind === 'standing',
-    hour: params.has('saat') ? () => Number(params.get('saat')) : undefined,
+    hour: params.has('saat') ? localHour : undefined,
+    onSound: (kind, at) => {
+      const near = 1 - Math.hypot(at.x - player.position.x, at.z - player.position.z) / 16;
+      if (near > 0) sfx[kind](near);
+    },
   });
   scene.add(ambient.group);
 
@@ -358,7 +365,7 @@ async function boot(): Promise<void> {
       refreshBasket();
       player.bounceBasket();
     });
-    sfx.harvest();
+    sfx.harvest(harvestStep(performance.now())); // art arda tarlalarda perde yükselir
     feedback('medium');
     const s = toScreen(PLOT_POSITIONS[i].clone().setY(1.4));
     hud.floater(s.x, s.y, `+${r.amount} ${cropIcon(r.cropId)}`);
@@ -808,6 +815,8 @@ async function boot(): Promise<void> {
   let talking: GiverId | null = null;
   /** Konuşma kutusu karakterleri örtmesin diye kameranın aşağı kayması (dünya birimi). */
   let talkShift = 0;
+  /** Sıradaki cırcır böceğine kalan saniye. */
+  let cricketIn = 4;
   const dlgOpts = (g: GiverId) => ({
     hearts: g === 'nine' ? game.state.hearts : 0,
     friend: isFriend(g) ? { who: g as string, hearts: friends.friendHearts(game.state, g) } : undefined,
@@ -831,20 +840,20 @@ async function boot(): Promise<void> {
     r.wood ? `+${r.wood} ${ICONS.wood}` : '', r.xp ? `+${r.xp} XP` : '', heart ? `+1 ${ICONS.heart}` : '',
   ].filter(Boolean).join(' ');
 
-  const rewardFx = (g: GiverId, rw: Reward, early: boolean, bonus = false) => {
+  const rewardFx = (g: GiverId, rw: Reward, early: boolean, bonus = false, head = early ? 'Erken bitti!' : bonus ? 'Tam zamanında!' : 'Görev tamam!') => {
     sfx.reward();
     feedback('medium');
     npcOf(g)?.emote('love');
     player.celebrate();
-    const head = npcHead(g);
+    const at = npcHead(g);
     for (let k = 0; k < 3; k++) {
-      fx().burst(head, { color: [0xff6b8a, 0xffc93c, 0xffb3c7][k], count: 8, speed: 2, up: 4, size: 0.1, gravity: 3, life: 1.3 });
+      fx().burst(at, { color: [0xff6b8a, 0xffc93c, 0xffb3c7][k], count: 8, speed: 2, up: 4, size: 0.1, gravity: 3, life: 1.3 });
     }
-    const s = toScreen(head);
+    const s = toScreen(at);
     if (rw.coins) hud.flyToPill('coins', s.x, s.y, Math.min(6, Math.ceil(rw.coins / 20)));
     if (rw.gems) hud.flyToPill('gems', s.x, s.y, rw.gems);
     if (rw.wood) hud.flyToPill('wood', s.x, s.y, Math.min(5, rw.wood));
-    hud.toast(`<b>${early ? 'Erken bitti!' : bonus ? 'Tam zamanında!' : 'Görev tamam!'}</b> ${rewardText(rw, g === 'nine')}`, true);
+    hud.toast(`<b>${head}</b> ${rewardText(rw, g === 'nine')}`, true);
   };
 
   const claimReward = (g: GiverId) => {
@@ -857,7 +866,7 @@ async function boot(): Promise<void> {
     const goal = q.goal;
     if (q.riddle) return `Bilmecemi hatırla: ${q.riddle.text} İpucu: ${q.riddle.hint}`;
     switch (goal.type) {
-      case 'visit': return `${goal.gift} ${dative(giverName(goal.who))} gidecek. Onu bul, konuş; sonra bana dön.`;
+      case 'visit': return `${capFirst(goal.gift)} ${dative(giverName(goal.who))} gidecek. Onu bul, konuş; sonra bana dön.`;
       case 'orders': return 'Pazarın yanındaki panoya bak. İstenenleri topla, "Teslim et"e dokun.';
       case 'plant': return 'Tarlanın üstündeki butona dokunup ekebilirsin.';
       case 'earn': return 'Sepetini doldur, pazara götür, sat!';
@@ -891,8 +900,7 @@ async function boot(): Promise<void> {
   /** Görev verilmeden önce zaten yapılmış günlük rica için tek, kısa cümle (ödül doğrudan verilir). */
   const earlyLine = (g: GiverId, q: QuestDef): Line => {
     const goal = q.goal;
-    const nineTalk = g === 'nine';
-    const take = nineTalk ? 'Alıyorum evladım, ödülün benden!' : 'Alıyorum, ödülün benden!';
+    const { take, bravo } = voiceOf(g);
     let text: string;
     if (goal.type === 'deliver') {
       const pick = game.deliveryPick(g) ?? { crop: goal.crop, count: goal.count };
@@ -902,7 +910,7 @@ async function boot(): Promise<void> {
     } else if (goal.type === 'deliverWood') {
       text = `${goal.count} odunun hazır, tam sobalık! ${take}`;
     } else {
-      text = `Senden "${q.title}" isteyecektim ama çoktan yapmışsın! ${nineTalk ? 'Aferin evladım,' : 'Harikasın,'} ödülün hemen geliyor.`;
+      text = `Senden "${q.title}" isteyecektim ama çoktan yapmışsın! ${bravo}`;
     }
     return { who: g, mood: 'surprised', text };
   };
@@ -917,14 +925,14 @@ async function boot(): Promise<void> {
 
   const restLine = async (g: GiverId) => {
     if (g !== 'nine') {
-      await dialog.play([{ who: g, mood: 'wink', text: 'Bugünlük ricam yok, sağ ol! Yarın yine uğra, belki yine bir isteğim olur.' }], dlgOpts(g));
+      await dialog.play([{ who: g, mood: 'wink', text: voiceOf(g).rest }], dlgOpts(g));
       return;
     }
     const busy = game.arrivedGuests().some((id) => game.giverStatus(id) !== 'resting');
     const wait = game.pendingStory();
     const line: Line = {
       who: 'nine', mood: 'happy',
-      text: `Bugünlük ricam bu kadar, ellerine sağlık! ${busy ? 'Misafirlerimize de bir uğra. ' : ''}${wait?.minLevel ? `Seviye ${wait.minLevel} olunca sana anlatacağım bir şey var. ` : 'Yarın yine gel! '}Şimdilik ek, biç, keyfine bak.`,
+      text: `${voiceOf('nine').rest} ${busy ? 'Misafirlerimize de bir uğra. ' : ''}${wait?.minLevel ? `Seviye ${wait.minLevel} olunca sana anlatacağım bir şey var. ` : 'Yarın yine gel! '}Şimdilik ek, biç, keyfine bak.`,
     };
     const choices: Choice[] | undefined = RESET_ON_UPDATE
       ? [{ label: 'Tamam Nine', say: 'Tamam Nine, yarın görüşürüz!', icon: ICONS.heart, style: 'green' }, { label: 'Yarına atla (test)', say: null, icon: ICONS.moon, style: 'ghost' }]
@@ -976,7 +984,7 @@ async function boot(): Promise<void> {
         npcOf(g)?.emote('happy');
         hud.toast(q.bonus ? `${ICONS.clock} Yeni görev: <b>${q.title}</b> · ${durationWords(q.bonus.seconds)}` : `Yeni görev: <b>${q.title}</b>`);
       } else {
-        await dialog.play([{ who: g, mood: 'neutral', text: g === 'nine' ? 'Tamam evladım, acele yok. Hazır olunca gel.' : 'Tamam, acele yok. Hazır olunca gel!' }], dlgOpts(g));
+        await dialog.play([{ who: g, mood: 'neutral', text: voiceOf(g).later }], dlgOpts(g));
       }
       return;
     }
@@ -1034,8 +1042,8 @@ async function boot(): Promise<void> {
     friends.checkHearts(game, g);
     const d = friends.talkDaily(game, g);
     if (d?.gift) {
-      await dialog.play([{ who: g, mood: 'happy', text: `Seni görmek ne güzel! Al, bugünkü ${FRIENDS[g].dailyText}.` }], dlgOpts(g));
-      rewardFx(g, d.gift, false);
+      await dialog.play([{ who: g, mood: 'happy', text: voiceOf(g).daily(Math.floor(now() / 86400000)) }], dlgOpts(g));
+      rewardFx(g, d.gift, false, false, 'Günlük hediye!');
     }
     await playHearts();
   };
@@ -1067,7 +1075,7 @@ async function boot(): Promise<void> {
   const giftPick = async (g: FriendId) => {
     const s = game.state;
     if (friends.giftedToday(s, g)) {
-      await dialog.play([{ who: g, mood: 'wink', text: 'Bugün zaten hediye verdin, çok tatlısın! Yarın yine gel.' }], dlgOpts(g));
+      await dialog.play([{ who: g, mood: 'wink', text: voiceOf(g).gifted }], dlgOpts(g));
       return;
     }
     const known = s.friends[g]?.known ?? [];
@@ -1098,8 +1106,19 @@ async function boot(): Promise<void> {
       { who: 'you', mood: 'happy', text: `Buyur, sana ${itemLabel(item)}!`, auto: true },
       { who: g, mood: tasteMood[r.taste], text: FRIENDS[g].react[r.taste] },
     ], dlgOpts(g));
-    if (r.first) hud.toast(`${ICONS.book} Not düştün: ${nameOf(g)} ${itemLabel(item)}${r.taste === 'loved' ? ' için bayılır' : r.taste === 'liked' ? ' sever' : r.taste === 'disliked' ? ' sevmez' : ' için fark etmez der'}`, true);
+    if (r.first) hud.toast(`${ICONS.book} Deftere yazdın · <b>${capFirst(itemLabel(item))}</b>: ${nameOf(g)} ${{ loved: 'buna bayılır', liked: 'bunu sever', neutral: 'bunu ne sever ne sevmez', disliked: 'bunu sevmez' }[r.taste]}`, true);
     await playHearts();
+  };
+
+  /** Saate göre selam: her karakter sabah, akşam ve gece birer kez selam verir (kendiliğinden geçen satır). */
+  const greeted = new Map<GiverId, string>();
+  const greeting = (g: GiverId): Line | null => {
+    const part = dayPart(localHour());
+    const key = `${dayKey(now())}:${part}`;
+    // İlk iki görevde Nine'nin tanışma konuşması bölünmesin.
+    if (!part || greeted.get(g) === key || (g === 'nine' && game.questState('nine').index < 2)) return null;
+    greeted.set(g, key);
+    return { who: g, mood: 'happy', text: voiceOf(g).greet[part], auto: true };
   };
 
   const talk = async (g: GiverId, mode: 'talk' | 'gift' = 'talk') => {
@@ -1121,6 +1140,10 @@ async function boot(): Promise<void> {
         await dialog.play([...GUEST_BY_ID[g].hello, { who: 'you', mood: 'happy', text: 'Hoş geldin! Ben de buranın çiftçisiyim, tanıştığımıza çok sevindim.' }], dlgOpts(g));
         game.meet(g);
       }
+      else if (mode === 'talk') {
+        const hi = greeting(g);
+        if (hi) await dialog.play([hi], dlgOpts(g));
+      }
       if (isFriend(g)) await dailyChat(g);
       if (mode === 'gift' && isFriend(g)) {
         await giftPick(g);
@@ -1133,6 +1156,7 @@ async function boot(): Promise<void> {
         if (vq.goal.type !== 'visit') continue;
         const hand = vq.handover ?? [];
         const wear = wearableOf(vq.goal.gift);
+        const had = !!wear && !!game.state.worn[g]?.includes(wear);
         // Giyilen hediye: önce şaşırır, sonra takar (portre ve 3B figür değişir), takınca söyler.
         await dialog.play([{ who: 'you', mood: 'happy', text: `${nameOf(from)} sana ${vq.goal.gift} gönderdi!` }, ...(wear ? hand.slice(0, 1) : hand)], dlgOpts(g));
         if (game.completeVisit(from).ok) {
@@ -1141,12 +1165,12 @@ async function boot(): Promise<void> {
           fx().burst(npcHead(g), { color: 0xff8fb8, count: 10, speed: 2, up: 3.5, size: 0.1, life: 1.2 });
           if (wear) {
             await dialog.play([
-              { who: g, mood: 'love', text: WEAR_LINES[wear] },
+              { who: g, mood: 'love', text: had ? voiceOf(g).again : voiceOf(g).wear[wear] ?? voiceOf(g).again },
               ...hand.slice(1),
-              { who: 'you', mood: 'love', text: 'Çok yakıştı!', auto: true },
+              ...(had ? [] : [{ who: 'you', mood: 'love' as const, text: 'Çok yakıştı!', auto: true }]),
             ], dlgOpts(g));
           }
-          hud.toast(`${ICONS.gift} ${vq.goal.gift} teslim edildi! Ödül için ${dative(nameOf(from))} dön`, true);
+          hud.toast(`${ICONS.gift} ${capFirst(vq.goal.gift)} teslim edildi! Ödül için ${dative(nameOf(from))} dön`, true);
         }
       }
       if (senders.length && !game.needsVisit(g)) return;
@@ -1164,7 +1188,7 @@ async function boot(): Promise<void> {
           const what = wood ? `${give.count} odun` : `${give.count} ${itemLabel(give.crop)}`;
           const text = q.riddle
             ? `${what}! Evet, evet, bilmecemin cevabı tam da bu! Verir misin?`
-            : g === 'nine' ? `Aa, ${what} mı getirdin? Ver bakalım evladım!` : `Vay, ${what} getirmişsin! Verir misin?`;
+            : voiceOf(g).deliver(what);
           const pick = await dialog.play([{ who: g, mood: 'surprised', text }], {
             ...dlgOpts(g),
             choices: [
@@ -1282,7 +1306,7 @@ async function boot(): Promise<void> {
   game.events.on('questReady', (e) => {
     if (dialog.isOpen) return;
     sfx.heart();
-    hud.toast(`${ICONS.gift} Görev tamam! ${dative(nameOf(e.giver))} dön`, true);
+    hud.toast(`${ICONS.gift} İş bitti! Ödül için ${dative(nameOf(e.giver))} dön`, true);
   });
   game.events.on('guestArrived', (e) => {
     spawnGuest(e.guest, true);
@@ -1378,6 +1402,8 @@ async function boot(): Promise<void> {
       hat: (id) => { meta.wearHat(game, id); },
     }, tab);
   };
+  hud.muted = isMuted();
+  hud.onMute = (m) => { setMuted(m); if (!m) sfx.tap(); };
   hud.onBook = () => openBook(meta.festival(game) ? 'fest' : 'road');
   const openTrader = () => {
     sfx.tap();
@@ -1517,9 +1543,9 @@ async function boot(): Promise<void> {
     }
     const next = game.nextCow();
     if (i !== next) return { title: next >= 0 ? `Önce ${COWS[next].name} bölmesini doldur` : '', actions: [] };
-    if (s.level < def.minLevel) return { title: `${def.name} · Seviye ${numLoc(def.minLevel)}`, actions: [] };
+    if (s.level < def.minLevel) return { title: `${def.name} · Seviye ${numLoc(def.minLevel)} gelir`, actions: [] };
     return {
-      title: `${def.name} · inek başına ödeme`,
+      title: `Boş bölme · ${def.name} gelsin mi?`,
       actions: [{ id: 'buy-cow', icon: ICONS.cow, label: 'İnek al', sub: coinChip(def.price), style: 'pink', disabled: s.coins < def.price, run: buyCow }],
     };
   };
@@ -1555,7 +1581,7 @@ async function boot(): Promise<void> {
       case 'coop':
         return coopActions(coopPh);
       case 'shop':
-        return { title: 'Güçlendirme Dükkanı', actions: [{ id: 'shop', icon: ICONS.shop, label: 'Dükkanı aç', style: 'blue', run: openShop }] };
+        return { title: 'Güçlendirme Dükkânı', actions: [{ id: 'shop', icon: ICONS.shop, label: 'Dükkânı aç', style: 'blue', run: openShop }] };
       case 'board': {
         if (!game.boardUnlocked()) return { title: `Sipariş Panosu · Seviye ${numLoc(BOARD_UNLOCK_LEVEL)} açılır`, actions: [] };
         const ready = game.readyOrders();
@@ -1896,7 +1922,7 @@ async function boot(): Promise<void> {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(save, 1000);
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else resumeAudio(); });
   window.addEventListener('pagehide', save);
 
   // --- Debug / test kancaları ---
@@ -2322,7 +2348,16 @@ async function boot(): Promise<void> {
       labels.set('tent', FEST_POS.clone().setY(4.3), `<div class="bubble">${ICONS.token}${ready ? `✓${ready}` : game.state.fest.tokens}</div>`, ready ? 'ripe' : 'timer');
     } else labels.remove('tent');
     if (weather && where === 'out') weather.update(dt, p, time);
-    if (where === 'out') ambient.update(time, dt, p);
+    if (where === 'out') {
+      ambient.update(time, dt, p);
+      // Akşam ve gece uzaktan cırcır böceği (kışın susar).
+      cricketIn -= dt;
+      if (cricketIn <= 0) {
+        cricketIn = 3 + Math.random() * 7;
+        const h = localHour();
+        if ((h >= 19 || h < 5) && season.id !== 'winter') sfx.cricket(0.5 + Math.random() * 0.5);
+      }
+    }
 
     // Misafirler: yakındaysa oyuncuya bakar; bir isteği varsa başında balon
     for (const [id, c] of critters) {

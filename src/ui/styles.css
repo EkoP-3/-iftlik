@@ -153,6 +153,7 @@ html, body {
 .panel h2 { margin: 0; font-size: 26px; text-align: center; color: var(--ink); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; }
 .ph-gap { flex: none; width: 44px; }
+.snd-btn { flex: none; width: 44px; height: 44px; padding: 7px; border: 3px solid #fff; border-radius: 50%; background: #fff1d6; box-shadow: 0 3px 0 rgba(90, 59, 40, 0.18); cursor: pointer; }
 .panel-head { margin-bottom: 12px; }
 .close { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; background: var(--red); color: #fff; font-size: 20px; font-weight: 700; font-family: inherit; box-shadow: 0 4px 0 #c94b4b; cursor: pointer; }
 .close:active { transform: scale(0.9); }

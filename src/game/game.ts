@@ -784,6 +784,7 @@ export class Game {
       givers: this.givers(),
       board: this.boardUnlocked(),
       goods: this.availableGoods(),
+      worn: s.worn,
     };
   }
 

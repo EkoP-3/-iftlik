@@ -31,3 +31,24 @@ sipariş ve ikramın o an yapılabildiğini denetler. Kısa hâli her `npm test`
 | B | **Elmasın harcanacak yeri yok:** 40 seviyede 500'den fazla kazanılıyor, 7'si kümese harcanıyor; geri kalanı yalnız "Hızlandır" (1 elmas). | denge | **Öneri:** elmasla alınan süs, şapka, ek sipariş yeri ya da mevsim dışı tohum. |
 | C | İlk altı seviye 1–4 dakikada geçiyor (3. ve 5. seviye ~1 dakika), sonrakiler 10–40 dakika. | denge | **Öneri:** 3. ve 5. seviyeye birer rica daha; şimdilik dokunulmadı. |
 | C | 24. seviyeden sonra darboğaz altın değil **odun**: atölye 25–45 odun ister, sipariş ve ikramlar da odun yer. Altını çok oyuncu odun bekler. | denge | **Öneri:** Fındık'ın yardımı ya da tüccarda altınla odun. |
+
+## 3. Metinler
+
+Bütün konuşma satırları `tests/unit/metin.test.ts` içinde dolaşılır (noktalama, uzunluk, ek, "söylenen ile olan"). Karakter sesleri
+tek yerde: `src/data/voices.ts` (selam, teşekkür, hediye, "sonra", dinlenme, günlük armağan).
+
+| Önem | Bulgu | Durum |
+| --- | --- | --- |
+| A | Un ve fırın hikâyesi kendiyle çelişiyordu: değirmen kurulmadan "değirmenden un" isteniyor, fırın yokken Nine "fırına verdim" diyordu. | Düzeltildi: el değirmeni → bazlama → soba → değirmen ve fırın sırası. |
+| A | "Taktım, yakıştı" denip görüntünün değişmediği üç yer: aynı örgü ikinci kez gidince, 3. kalpte şapka seçilmeden önce, yalnız Nine'de tanımlı giysi satırları. | Düzeltildi: ricalar önce o örgüyü giymeyen kişiyi seçer; hepsi giyiyorsa "bir tane daha, yedeği olur" denir. |
+| B | Mevsim yazıları gerçek takvimle uyuşmuyordu ("kış geliyor" yazın da söyleniyordu). | Düzeltildi: ricalar mevsimden bağımsız, mevsim yazıları yalnız mevsim kartında. |
+| B | Altı karakter aynı cümlelerle konuşuyordu ("Vay, … getirmişsin!", "Tamam, acele yok", "Seni görmek ne güzel"). | Düzeltildi: her birinin kendi satırları var; testi iki karakterin aynı satırı kullanmasını engeller. |
+| B | İki ayrı "gezgin tüccar" vardı: Gezgin Vırak ve Gezgin Çıngıl. | Düzeltildi: "Tüccar Çıngıl". |
+| B | Mantar evde oturan Nine, Pamuk ve Bilge birbirine hediye yollarken "dizlerim yolu çekmez" diyordu; aynı odadalar. | Düzeltildi: aynı evdekiler için "sürpriz olsun, sen ver" satırları. |
+| C | Günlük armağan "Görev tamam!" diye bildiriliyordu; iş bitince ve ödül alınca aynı başlık çıkıyordu. | Düzeltildi: "Günlük hediye!", "İş bitti! Ödül için … dön", "Görev tamam!". |
+| C | Hediye notu "çilek için bayılır" gibi ek hatalıydı. | Düzeltildi: "Çilek: Postacı Diken buna bayılır". |
+| C | Dükkânda ilk kademe "-%0 → -%8" yazıyordu; "Dükkan / Dükkân" karışıktı; uyarılar ("Satacak ürün yok") alakasız yerde çıkıyordu. | Düzeltildi. |
+
+Yeni küçük dokunuşlar: karakterler sabah, akşam ve gece birer kez saate göre selam verir (`?saat=20` ile denenir); art arda hasatta
+ses her tarlada yarım ton yükselir (en çok bir oktav, 4 saniye ara verince başa döner); kuş, kanat, balık ve akşamları cırcır böceği
+kısık duyulur. **Oyunda sesi kapatma düğmesi yoktu**: Defter başlığının soluna hoparlör düğmesi eklendi (tercih cihazda saklanır, kayda karışmaz).
