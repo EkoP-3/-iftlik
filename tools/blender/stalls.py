@@ -2,7 +2,10 @@
 
 Yerler eski kodla aynı (environment.ts `stall`, board.ts):
   stall_market / stall_shop: ortası (0,0,0), önü +z. Tabela tahtası boş ve düzdür: yazı düzlemi (0, 3.55, .75), 2.2 x .69.
-     Çarpışma dairesi r=1.7 yeterli (yanlardaki eşya |x|<=1.95, öndeki z<=1.35).
+     Kamera arkasını görmediği için arka yüzler silinmiştir (`cull`): döndürülmez.
+     Çarpışma: ortadaki r=1.7 kalır. Yandaki eşya dairenin dışına biraz taşar (|x|<=2.1, z<=1.45); şu daireler eklenmeli (tezgâha göre x, z, r):
+       pazar (-1.80, .62, .30) ve (1.33, 1.02, .30); dükkân (1.72, .74, .34) ve (-1.45, .98, .42).
+     Fener camı: pazar (1.45, 2.17, 1.02), dükkân (-1.45, 2.01, 1.02), pano (-1.50, 1.80, .20); gece ışığı istenirse buraya.
   board: ortası (0,0,0); yazı (0, 2.98, .20), ölçek .62. Not iğneleri x=-.74, 0, .74; y=1.62; z=.16.
   board_note: başlangıç noktası iğnedir. Kâğıt beyazdır, oyunda durumuna göre boyanır (yalnız üç kanalı da > .8 köşeler)."""
 from kit import *
