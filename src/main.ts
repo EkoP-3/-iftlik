@@ -252,7 +252,7 @@ async function boot(): Promise<void> {
   player.root.rotation.y = Math.PI;
   scene.add(player.root);
   // Bina ya da ağaç oyuncunun önünü kapatınca noktalı açıklık belirir.
-  watchPeek(scene, player.position);
+  watchPeek(scene, player.position, () => (talking ? npcPos(talking) : null));
 
   const rig = new CameraRig(window.innerWidth / window.innerHeight);
   // Hareket azaltma tercihi olanlarda kamera sarsıntısı kapalı.
