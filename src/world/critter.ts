@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOutlines } from '../render/outline';
+import { addOutlines } from '../render/rig';
 import { ease, squash, tweenOn } from '../core/tween';
 import type { CritterLook } from '../data/guests';
 import { WEAR_COLORS, type Wearable } from '../data/wearables';

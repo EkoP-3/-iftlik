@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ContactShadows } from '../render/contact';
 import { tagWood } from '../render/surfaces';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
@@ -386,6 +387,7 @@ export function buildInterior(): Interior {
   obstacles.push({ x: NINE_POS.x, z: NINE_POS.z, r: 0.5 });
 
   // --- Işıklar: sıcak, akşamüstü havası ---
+  scene.add(new ContactShadows(0x6e5648).mesh); // karakterlerin ayak altı gölgesi
   scene.add(new THREE.HemisphereLight(0xfff1dc, 0x8a6a4a, 1.35));
   const sun = new THREE.DirectionalLight(0xffe6c4, 1.25);
   sun.position.set(3, 10, 7);

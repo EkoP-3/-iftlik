@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { tagWood } from '../render/surfaces';
 import { ease, squash, tweenOn } from '../core/tween';
 import type { FactoryId } from '../data/factories';
-import { G, merge, part, seeded, vcMesh } from '../render/build';
-import { toon } from '../render/toon';
+import { G, merge, part, seeded, worldMesh } from '../render/build';
+import { outdoorContact } from '../render/contact';
+import { hasModel, modelGeo } from '../render/models';
+import { Smoke } from '../render/smoke';
 import { sign, type Obstacle } from './environment';
 import { FACTORY_POS } from './layout';
 
@@ -14,7 +16,8 @@ import { FACTORY_POS } from './layout';
  * Reçelhane'nin bakır kazanının kapağı hoplar ve pembe buhar çıkar.
  * Her atölyenin görünüşü FACTORY_LOOK tablosundadır.
  */
-const vc = () => toon(0xffffff, { vertexColors: true, rim: 0.15 });
+/** Blender modeli varsa o, yoksa koddan kurulan. */
+const built = (name: string, old: () => THREE.BufferGeometry): THREE.BufferGeometry => (hasModel(name) ? modelGeo(name) : tagWood(old()));
 const STONE = 0xe9dcc8, STONE_DARK = 0xc9b79e, WOOD = 0xd9a066, WOOD_DARK = 0xa8703f, CREAM = 0xfff1d6;
 
 function lot(): THREE.BufferGeometry {
@@ -287,6 +290,8 @@ export const FACTORY_LOOK: Record<FactoryId, FactoryLookDef> = {
 
 export type FactoryLook = 'lot' | 'built';
 
+const MOVER_MODEL: Partial<Record<FactoryId, string>> = { mill: 'ws_mill_sails', creamery: 'ws_creamery_dasher', jam: 'ws_jam_lid' };
+
 export class FactoryView {
   readonly root = new THREE.Group();
   readonly obstacles: Obstacle[];
@@ -296,8 +301,7 @@ export class FactoryView {
   private lotMesh: THREE.Mesh;
   private building = new THREE.Group();
   private mover?: THREE.Mesh;
-  private smoke: THREE.Mesh[] = [];
-  private smokeMat: THREE.MeshBasicMaterial;
+  private smoke: Smoke | null = null;
   private lotSign: THREE.Mesh;
   private ring: THREE.Mesh;
   private built = false;
@@ -310,7 +314,7 @@ export class FactoryView {
     const look = (this.look = FACTORY_LOOK[id]);
     this.top = look.top;
     this.root.position.copy(pos);
-    this.lotMesh = vcMesh(tagWood(lot()), vc());
+    this.lotMesh = worldMesh(built('ws_lot', lot));
     this.lotMesh.castShadow = false;
     this.lotMesh.scale.set(look.lot, 1, look.lot);
     this.root.add(this.lotMesh);
@@ -319,25 +323,22 @@ export class FactoryView {
     this.lotSign.position.set(0, 1.0, 1.9 * look.lot);
     this.root.add(this.lotSign);
 
-    this.building.add(vcMesh(tagWood(look.build()), vc()));
+    this.building.add(worldMesh(built(`ws_${id}`, look.build), { hides: true }));
     const s = sign(label, look.sign.color);
     s.scale.setScalar(0.6);
     s.position.set(0, look.sign.y, look.sign.z);
     this.building.add(s);
     if (look.mover) {
-      this.mover = vcMesh(tagWood(look.mover.build()), vc());
+      this.mover = worldMesh(built(MOVER_MODEL[id] ?? '', look.mover.build));
       this.mover.position.set(...look.mover.at);
       this.building.add(this.mover);
     }
-    this.smokeMat = new THREE.MeshBasicMaterial({ color: look.smoke?.color ?? 0xffffff, transparent: true, opacity: 0.65, depthWrite: false });
     if (look.smoke) {
-      for (let i = 0; i < 4; i++) {
-        const m = new THREE.Mesh(G.sphereLow, this.smokeMat);
-        m.visible = false;
-        this.smoke.push(m);
-        this.building.add(m);
-      }
+      const k = look.smoke;
+      this.smoke = new Smoke(k.at, { rise: k.rise, size: k.size, color: k.color, count: 4, speed: 0.2 });
+      this.building.add(this.smoke.mesh);
     }
+    outdoorContact().add(pos.x, pos.z, 2.7 * look.lot, 2.5 * look.lot, 0.4, 0.7);
     this.building.visible = false;
     this.root.add(this.building);
 
@@ -402,14 +403,7 @@ export class FactoryView {
       const b = 1 + Math.sin(time * 4) * 0.015;
       this.building.scale.set(b, 1 / b, b);
     }
-    const sm = this.look.smoke;
-    this.smoke.forEach((m, i) => {
-      m.visible = this.working;
-      if (!this.working || !sm) return;
-      const t = (time * 0.6 + i / this.smoke.length) % 1;
-      m.position.set(sm.at[0] + Math.sin(t * 6 + i) * 0.15, sm.at[1] + t * sm.rise, sm.at[2]);
-      m.scale.setScalar(0.18 + t * sm.size);
-    });
+    this.smoke?.update(this.working, dt);
     if (this.ring.visible) this.ring.rotation.z = time * 0.5;
   }
 }

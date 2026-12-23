@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ContactShadows } from '../render/contact';
 import { tagWood } from '../render/surfaces';
 import { ease, squash, tweenOn } from '../core/tween';
 import { ROOT_MAX, ROOTS, type RootId } from '../data/heart';
@@ -255,7 +256,8 @@ export function buildBasement(): Basement {
   }
 
   // Işıklar: loş, sıcak; kalbin pembe ışığı baskın
-  scene.add(new THREE.HemisphereLight(0xffe6d0, 0x4a3020, 1.0));
+  scene.add(new ContactShadows(0x6e5648).mesh); // karakterlerin ayak altı gölgesi
+  scene.add(new THREE.HemisphereLight(0xffe6d0, 0x6a4630, 1.3));
   const sun = new THREE.DirectionalLight(0xffe6c4, 0.9);
   sun.position.set(2, 10, 7);
   sun.castShadow = true;

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { timeUniform } from '../render/surfaces';
+import { NOISE, surfUniforms, timeUniform } from '../render/surfaces';
 import { toon } from '../render/toon';
 
 /**
- * Deniz: kıyıya yakın açık turkuaz, açıkta koyu mavi; kıyıda nefes alan köpük çizgisi,
- * yüzeyde yavaş kayan ışık pırıltıları. Adalar daire olarak verilir (merkez x, z ve kıyı yarıçapı).
+ * Deniz: kıyıda ıslak kum, sığda ışık ağı oynaşan turkuaz, açıkta dalga sırtlı mavi; düzensiz, nefes alan köpük.
+ * Kışın kıyı buz tutar. Adalar daire olarak verilir (merkez x, z ve kıyı yarıçapı).
  */
 export const WATER_Y = -2.2;
 
@@ -15,10 +15,11 @@ export function buildWater(islands: { x: number; z: number; r: number }[], winte
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const isl = islands.map((i) => new THREE.Vector3(i.x, i.z, i.r));
   while (isl.length < 2) isl.push(new THREE.Vector3(9999, 9999, 1));
-  const shallow = new THREE.Color(winter ? 0x9fdcea : 0x8eeaf0);
+  const shallow = new THREE.Color(winter ? 0x9fdcea : 0x86e6ea);
   const deep = new THREE.Color(winter ? 0x5aa9d6 : 0x41b6ea);
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = timeUniform;
+    shader.uniforms.uSurfOn = surfUniforms.uSurfOn;
     shader.uniforms.uIsl = { value: isl };
     shader.uniforms.uShallow = { value: shallow };
     shader.uniforms.uDeep = { value: deep };
@@ -28,41 +29,61 @@ export function buildWater(islands: { x: number; z: number; r: number }[], winte
         vWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
+        ${NOISE}
         varying vec2 vWXZ;
-        uniform float uTime;
+        uniform float uTime, uSurfOn;
         uniform vec3 uIsl[2];
         uniform vec3 uShallow;
         uniform vec3 uDeep;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
-        float d = 1e4;
-        float ang = 0.0;
-        for (int i = 0; i < 2; i++) {
-          vec2 q = vWXZ - uIsl[i].xy;
-          float di = length(q) - uIsl[i].z;
-          if (di < d) { d = di; ang = atan(q.y, q.x); }
-        }
+        float d = min(length(vWXZ - uIsl[0].xy) - uIsl[0].z, length(vWXZ - uIsl[1].xy) - uIsl[1].z);
         float t = uTime;
-        // Derinlik rengi
-        vec3 col = mix(uShallow, uDeep, smoothstep(0.0, 11.0, d));
-        // Yavaş dalga bantları ve pırıltı
-        float w1 = sin(vWXZ.x * 0.55 + t * 0.7) * sin(vWXZ.y * 0.47 - t * 0.55);
-        float w2 = sin(vWXZ.x * 1.3 - vWXZ.y * 0.9 + t * 1.1);
-        float glint = smoothstep(0.86, 0.98, w1 * 0.6 + w2 * 0.4);
-        col += vec3(1.0) * glint * 0.22 * smoothstep(1.0, 3.0, d);
-        col *= 0.96 + 0.04 * w1;
-        // Kıyı köpüğü: kıyıya yapışık bant + içeri dışarı nefes alan ince çizgi
-        float edge = d + 0.12 * sin(ang * 9.0 + t * 0.8);
-        float hug = 1.0 - smoothstep(0.0, 0.35, edge);
-        float wave = 0.55 + 0.35 * sin(t * 1.1);
-        float line = 1.0 - smoothstep(0.0, 0.09, abs(edge - wave));
-        line *= 1.0 - smoothstep(0.6, 1.0, wave - 0.2) * 0.4;
-        float foam = max(hug, line * 0.8);
-        col = mix(col, vec3(1.0), clamp(foam, 0.0, 1.0) * 0.85);
+        // Derinlik: ıslak kum → turkuaz → açık deniz; sınırları iri lekelerle dalgalı
+        float big = wnoise(vWXZ * 0.16 + vec2(t * 0.02, 3.0));
+        float dd = d + (big - 0.5) * 3.2;
+        vec3 col = mix(uShallow, uDeep, smoothstep(0.6, 12.0, dd));
+        col = mix(vec3(${winter ? '0.72, 0.86, 0.90' : '0.93, 0.90, 0.66'}), col, smoothstep(-0.2, 1.7, d));
+        // Sığ suda oynaşan ışık ağı
+        float shallowK = 1.0 - smoothstep(1.5, 9.0, dd);
+        if (shallowK > 0.01 && uSurfOn > 0.5) {
+          // İki en yakın hücre merkezinin farkı: ince, titreşen ağ çizgileri
+          vec2 q = vWXZ * 0.62 + vec2(sin(vWXZ.y * 0.7 + t * 0.4), cos(vWXZ.x * 0.6 - t * 0.35)) * 0.16;
+          vec2 qi = floor(q), qf = fract(q);
+          float f1 = 9.0, f2 = 9.0;
+          for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 g = vec2(float(x), float(y));
+            float h = whash(qi + g);
+            vec2 o = g + 0.5 + 0.38 * vec2(sin(t * 0.55 + h * 6.28), cos(t * 0.47 + h * 17.0)) - qf;
+            float l = dot(o, o);
+            if (l < f1) { f2 = f1; f1 = l; } else if (l < f2) f2 = l;
+          }
+          float e = sqrt(f2) - sqrt(f1);
+          float net = 1.0 - smoothstep(0.02, 0.15, e);
+          col += vec3(0.15, 0.16, 0.12) * net * (0.45 + 0.55 * big) * shallowK * smoothstep(0.3, 1.3, d);
+        }
+        // Açıkta yatay dalga sırtları ve pırıltı
+        vec2 wq = vec2(vWXZ.x * 0.32, vWXZ.y * 1.35 + sin(vWXZ.x * 0.5 + t * 0.4) * 0.35);
+        float crest = wnoise(wq + vec2(t * 0.10, -t * 0.22));
+        float gate = smoothstep(0.5, 0.75, wnoise(vWXZ * 0.21 - t * 0.03));
+        col += vec3(0.13) * smoothstep(0.76, 0.86, crest) * gate * smoothstep(1.5, 4.0, d);
+        col *= 0.97 + 0.05 * wnoise(wq * 0.7 - t * 0.06);
+        // Kıyı köpüğü: kenarı düzensiz bant + içeri dışarı nefes alan, yer yer kopan çizgi
+        float rag = wnoise(vWXZ * 1.15 + vec2(t * 0.10, t * 0.07)) * 0.62 + wnoise(vWXZ * 3.1 - t * 0.12) * 0.38;
+        float hug = 1.0 - smoothstep(0.02, 0.16, d - 0.12 - rag * 0.34 - 0.10 * sin(t * 1.1));
+        float wave = 0.95 + 0.38 * sin(t * 0.75 + big * 5.0) + (rag - 0.5) * 0.55;
+        float line = (1.0 - smoothstep(0.03, 0.12, abs(d - wave))) * smoothstep(0.34, 0.52, rag + 0.12);
+        float foam = max(hug, line * 0.75);
+        col = mix(col, vec3(1.0), clamp(foam, 0.0, 1.0) * 0.9);
+        ${winter ? `// Kış: kıyıya yapışık ince buz, açığa doğru parça parça
+        float ice = wnoise(vWXZ * 0.85 + 5.0) * 0.6 + wnoise(vWXZ * 2.1) * 0.4;
+        float ik = smoothstep(0.0, 0.05, ice - 0.24 - d * 0.115);
+        vec3 icec = mix(vec3(0.80, 0.91, 0.97), vec3(0.95, 0.98, 1.0), smoothstep(0.05, 0.22, ice - 0.24 - d * 0.115));
+        col = mix(col, icec, ik * 0.92);` : ''}
         diffuseColor.rgb = col;
       }`);
   };
-  mat.customProgramCacheKey = () => 'water1';
+  mat.customProgramCacheKey = () => `deniz|${winter}`;
   const water = new THREE.Mesh(new THREE.CircleGeometry(90, 64), mat);
   water.name = 'water';
   water.rotation.x = -Math.PI / 2;
@@ -78,7 +99,7 @@ export function buildBeach(R: number): THREE.Mesh {
     new THREE.Vector2(R + 0.1, -2.02),
     new THREE.Vector2(R - 0.7, -1.75),
   ];
-  const mesh = new THREE.Mesh(new THREE.LatheGeometry(prof, 64), toon(0xf4dcab, { rim: 0, surf: 'sand' }));
+  const mesh = new THREE.Mesh(new THREE.LatheGeometry(prof, 64), toon(0xf4dcab, { rim: 0, surf: 'sand', world: true, snow: 0.45 }));
   mesh.receiveShadow = true;
   return mesh;
 }

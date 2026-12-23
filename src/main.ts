@@ -39,6 +39,9 @@ import {
 import { G, vcMesh } from './render/build';
 import { Particles } from './render/particles';
 import { toon } from './render/toon';
+import { addDaylight } from './render/daylight';
+import { watchPeek } from './render/peek';
+import { installStage } from './render/stage';
 import { Dialog, portraitState, type Choice } from './ui/dialog';
 import { WEAR_LINES, wearableOf, type Wearable } from './data/wearables';
 import { Hud, type Action } from './ui/hud';
@@ -55,8 +58,8 @@ import { cropFruitColor } from './world/crops3d';
 import { BASEMENT_ENTRY, BASEMENT_EXIT, BASEMENT_WALK_R, buildBasement, buildTrapdoor, HEART_FRONT, HEART_POS, TRAPDOOR_POS } from './world/basement';
 import { AISLE, buildDairy, COW_FRONT, COW_SPOTS, DAIRY_ENTRY, DAIRY_EXIT } from './world/dairy';
 import { BoardView, type NoteState } from './world/board';
-import { buildEnvironment } from './world/environment';
-import { bendNear, buildAmbient } from './world/ambient';
+import { buildEnvironment, flowerField } from './world/environment';
+import { buildAmbient } from './world/ambient';
 import { buildFestivalTent } from './world/festival';
 import { setSeasonLook, Weather } from './world/season';
 import { buildInterior, EXIT_POS, INTERIOR_ENTRY, NINE_POS, ROOM_WALK_R, TALK_SPOT } from './world/interior';
@@ -155,23 +158,14 @@ async function boot(): Promise<void> {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  installStage(renderer);
 
   // Dış dünya
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(season.fog, 38, 85);
   const weather = season.fall ? new Weather(season.fall) : null;
   if (weather) scene.add(weather.points);
-  scene.add(new THREE.HemisphereLight(0xe4f6ff, 0xa5d67c, 1.5));
-  // Biraz daha sıcak, öğleden sonra güneşi; gölge kenarları yumuşak.
-  const sun = new THREE.DirectionalLight(0xffecd0, 1.75);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.radius = 3;
-  const sc = sun.shadow.camera;
-  sc.left = -16; sc.right = 16; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 60;
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.03;
-  scene.add(sun, sun.target);
+  const sun = addDaylight(scene, season.id);
 
   const env = buildEnvironment();
   scene.add(env.group);
@@ -213,11 +207,9 @@ async function boot(): Promise<void> {
   ];
 
   // Çevre canlılığı: kuş, kelebek, böcek, balık, toz, yaprak. Ekin, çimen ve çiçek oyuncudan yana eğilir.
-  bendNear(toon(0xffffff, { vertexColors: true, sway: 0.1 })); // ekinler (plots.ts ile aynı malzeme)
-  bendNear(toon(0xffffff, { vertexColors: true, rim: 0, sway: 0.9 }), 0.5, 0.75, 0.3); // çimen öbekleri
-  bendNear(toon(0xffffff, { vertexColors: true, rim: 0 }), 0.3, 0.7, 0.25); // çiçekler
   const ambient = buildAmbient({
-    flowers: env.group.children.find((o): o is THREE.InstancedMesh => (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).count === 140) ?? null,
+    flowers: flowerField(),
+    perches: env.perches,
     obstacles: outsideObstacles,
     treeUp: (i) => treePhase(game.state, game.state.trees[i], now()).kind === 'standing',
     hour: params.has('saat') ? () => Number(params.get('saat')) : undefined,
@@ -246,6 +238,8 @@ async function boot(): Promise<void> {
   player.facing = Math.PI; // eve (kuzeye) bakar
   player.root.rotation.y = Math.PI;
   scene.add(player.root);
+  // Bina ya da ağaç oyuncunun önünü kapatınca noktalı açıklık belirir.
+  watchPeek(scene, player.position);
 
   const rig = new CameraRig(window.innerWidth / window.innerHeight);
   // Hareket azaltma tercihi olanlarda kamera sarsıntısı kapalı.
@@ -2366,12 +2360,6 @@ async function boot(): Promise<void> {
     // Karakterin yanındaki yön oku: yeni oyuncu tüm yerleri öğrenene kadar.
     if (compass.group.parent !== activeScene()) activeScene().add(compass.group);
     compass.update(dt, time, p, gd.dest, !game.knowsAllPlaces() && !frozen && destDist > (where !== 'out' ? 1.6 : 2.6));
-
-    // Işık oyuncuyu takip eder (gölge haritası küçük kalır).
-    if (where === 'out') {
-      sun.position.set(p.x + 9, 18, p.z + 7);
-      sun.target.position.set(p.x, 0, p.z);
-    }
 
     updateTweens(dt);
     particlesOut.update(dt);
