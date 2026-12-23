@@ -503,7 +503,11 @@ export function buildAmbient(opts: AmbientOpts = {}): Ambient {
     const d = b.from.distanceTo(to);
     b.mid.lerpVectors(b.from, to, 0.45);
     b.mid.y = Math.max(b.from.y, to.y) + clamp(d * 0.42, 0.7, 3.4);
-    b.mid.x += rnd(-0.6, 0.6);
+    // Sürüdeki her kuş kendi şeridinde uçar: iç içe geçmezler.
+    const lane = ((b.i % 3) - 1) * 1.5 + rnd(-0.25, 0.25), far = Math.hypot(to.x - b.from.x, to.z - b.from.z) || 1;
+    b.mid.x -= ((to.z - b.from.z) / far) * lane;
+    b.mid.z += ((to.x - b.from.x) / far) * lane;
+    b.mid.y += (b.i % 3) * 0.35;
     b.dur = clamp(d / 5.6, 0.55, 2.6);
     b.t = -delay;
     b.perch = perch;
@@ -611,7 +615,8 @@ export function buildAmbient(opts: AmbientOpts = {}): Ambient {
         if (r < 0.4 && !b.perch) {
           const a = b.toYaw + rnd(-0.9, 0.9), d = rnd(0.18, 0.4);
           const x = b.p.x + Math.sin(a) * d, z = b.p.z + Math.cos(a) * d;
-          if (isFree(x, z, 0.15)) { b.act = 'hop'; b.toYaw = a; b.from.copy(b.p); b.to.set(x, 0, z); } else b.toYaw = a + Math.PI;
+          const taken = birds.some((o) => o !== b && o.state === 'rest' && Math.hypot(o.p.x - x, o.p.z - z) < 0.55);
+          if (!taken && isFree(x, z, 0.15)) { b.act = 'hop'; b.toYaw = a; b.from.copy(b.p); b.to.set(x, 0, z); } else b.toYaw = a + Math.PI;
         } else if (r < 0.68 && !b.perch) b.act = 'peck';
         else if (r < 0.78) b.act = 'shake';
         else { b.toYaw = Math.random() < 0.6 ? rnd(-1.1, 1.1) : b.toYaw + rnd(-1.3, 1.3); b.wait = rnd(0.5, 2); } // çoğu zaman yüzü kameraya dönük
