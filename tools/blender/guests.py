@@ -512,7 +512,7 @@ def _mirnav():
         kafa.append(place(k, (s * .235, .235, -.01), (-.08, -s * .15, -s * .38)))
         # Badem göz, yeşil parıltı, dış köşesi yukarı
         kafa += goz(yz, s * .150, .008, .062, .070, .030, roll=s * .16, alt=0x4fae5a, one=.3)
-        kafa.append(cizgi(yz, GOZ, [(s * .092, .058), (s * .145, .088), (s * .204, .068), (s * .232, .070)], [.004, .010, .011, .004], 2, 5, -.002))
+        kafa.append(cizgi(yz, GOZ, [(s * .098, .080), (s * .148, .095), (s * .203, .066), (s * .234, .066)], [.004, .009, .010, .004], 2, 5, -.002))
         for dy, dz in ((.020, .02), (-.018, .0), (-.055, -.02)): q = yz.on(s * .200, -.095 + dy * .8)[0]; kafa.append(boru(0xfffaf0, [q - Vector((s * .01, 0, .01)), q + Vector((s * .11, dy * .8 + .012, .015)), q + Vector((s * .225, dy * 1.9, -.035))], [.0070, .0065, .003], 4, 1))
     n_ = kubbe(0xff7f94, 12, 2, .2); deform(n_, lambda g: np.stack([g[:, 0] * (1 + .35 * g[:, 1]), g[:, 1], g[:, 2]], 1)); p, nn = yz.on(0, -.060); kafa.append(eksen(n_, p, (nn + Vector((0, .1, .5))).normalized(), 0, (.036, .026, .024)))
     kafa.append(ikiyay(yz, .098, -.108, .044, .0105))
@@ -564,7 +564,7 @@ def _cingil():
         # Kocaman, heyecanlı göz: beyaz çerçeve maskeden ayırır
         p, n = yz.on(s * .150, .010); n = (n * .65 + Vector((0, 0, 1)) * .35).normalized(); kafa.append(eksen(kubbe(0xffffff, 18, 2, .3), p - n * .010, n, 0, (.074, .088, .024)))
         kafa += goz(Yuzey(kafa[-1]), s * .146, .008, .054, .070, .018, gomme=.4, alt=0x8a5a2a)
-        kafa.append(cizgi(yz, MASKE, [(s * .092, .160), (s * .148, .174), (s * .208, .140)], [.008, .016, .007], 2, 5))
+        kafa.append(cizgi(yz, MASKE, [(s * .090, .176), (s * .148, .182), (s * .210, .136)], [.008, .016, .007], 2, 5))
     kafa += burun(yz, 0, -.045, .050, .038, KOYU, .036)
     ust = lambda t: (.118 * t, -.128 - .020 * (1 - t * t) + .026 * abs(t) ** 3); alt_ = lambda t: (.118 * t, -.128 - .098 * (1 - t * t) ** .7 + .026 * abs(t) ** 3)
     kafa += acik_agiz(yz, ust, alt_, 14, dis=0xffffff)
