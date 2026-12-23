@@ -15,12 +15,12 @@ def at(ps, pos=(0, 0, 0), rot=(0, 0, 0), scale=1):
     return [place(o, pos, rot, scale) for o in ps]
 
 
-def plank(c, pos, size, rot=(0, 0, 0), seed=0., bevel=.02, seg=1, k=.05):
+def plank(c, pos, size, rot=(0, 0, 0), seed=0., bevel=.02, seg=1, k=.05, tip=.35):
     """Hafif eğri, uçları solgun tahta. Uzun kenarı boyunca damarlı ton."""
     o = box(c, (0, 0, 0), size, bevel=bevel, seg=seg)
     ax = int(np.argmax(size)); oth = [i for i in range(3) if i != ax]; wd = max(oth, key=lambda i: size[i])
     shade(o, lambda g: 1 + k * np.sin(g[:, ax] * 5.1 / max(size[ax], .3) + seed * 2.1) + k * .8 * np.sin(g[:, wd] * 30 + seed))
-    blend(o, 0xf3d6a8, lambda g: (np.abs(g[:, ax]) > size[ax] / 2 - bevel * 1.2) * .35)
+    if tip: blend(o, 0xf3d6a8, lambda g: (np.abs(g[:, ax]) > size[ax] / 2 - bevel * 1.2) * tip)
     return place(o, pos, rot)
 
 
@@ -536,7 +536,52 @@ def gable_wall(w, y0, F0, F1, z, c0, c1, n=8, seed=0, d=.05, skip=None):
     """Dik tahtalı cephe: altı y0, üstü çatı yamacına kadar. top(x) = F0/F1 fonksiyonu yerine tek fonksiyon da olur."""
     top = F0 if F1 is None else lambda x: (F0 if x < 0 else F1)(abs(x)); ps = []; r = random.Random(seed)
     for i in range(n):
-        x0, x1 = -w / 2 + w * i / n + .009, -w / 2 + w * (i + 1) / n - .009; xm = (x0 + x1) / 2; c = mix(c0, c1, r.random()) * r.uniform(.97, 1.03); q = r.uniform(0, .012)
+        x0, x1 = -w / 2 + w * i / n - .003, -w / 2 + w * (i + 1) / n + .003; xm = (x0 + x1) / 2; c = mix(c0, c1, r.random()) * r.uniform(.97, 1.03); q = r.uniform(0, .012)
         f = lambda x, y, e: (x, y, z + d * e + q)
-        ps.append(patch([[f(x0, y0, 0), f(x0 + .02, y0, 1), f(x1 - .02, y0, 1), f(x1, y0, 0)], [f(x0, (y0 + top(xm)) / 2, 0), f(x0 + .02, (y0 + top(xm)) / 2, 1), f(x1 - .02, (y0 + top(xm)) / 2, 1), f(x1, (y0 + top(xm)) / 2, 0)], [f(x0, top(x0), 0), f(x0 + .02, top(x0), 1), f(x1 - .02, top(x1), 1), f(x1, top(x1), 0)]], [[c * .86] * 4, [c] * 4, [c * 1.03] * 4], (0, 0, 1)))
+        ps.append(patch([[f(x0, y0, 0), f(x0 + .02, y0, 1), f(x1 - .02, y0, 1), f(x1, y0, 0)], [f(x0, (y0 + top(xm)) / 2, 0), f(x0 + .02, (y0 + top(xm)) / 2, 1), f(x1 - .02, (y0 + top(xm)) / 2, 1), f(x1, (y0 + top(xm)) / 2, 0)], [f(x0, top(x0), 0), f(x0 + .02, top(x0), 1), f(x1 - .02, top(x1), 1), f(x1, top(x1), 0)]], [[c * q * m for m in (.62, 1, 1, .62)] for q in (.86, 1, 1.03)], (0, 0, 1)))
+        soften(ps[-1], lambda g: np.tile((0, .1, 1), (len(g), 1)), .85)  # derz kenar ışığıyla parlamasın
     return ps
+
+
+def profF(prof, w, side=1, axis='z', x0=0., z0=0., sway=.1, wav=.012, n=6):
+    """Kesiti verilen beşik çatı (kambur ahır çatısı gibi): prof mahyadan saçağa (uzaklık, y); köşeler yumuşar. u: mahya boyunca."""
+    pts = [Vector((a, b, 0)) for a, b in prof]; q = []
+    for i in range(len(pts) - 1):
+        p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+        for k in range(n):
+            t = k / n; q.append(.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    q.append(pts[-1]); L = [0]
+    for a, b in zip(q, q[1:]): L.append(L[-1] + (b - a).length)
+    def F(u, t):
+        d = t * L[-1]; i = 0
+        while i < len(L) - 2 and L[i + 1] < d: i += 1
+        f = (d - L[i]) / (L[i + 1] - L[i]); p = q[i] + (q[i + 1] - q[i]) * f; a = (u - .5) * w
+        y = p.y + sway * ((2 * u - 1) ** 2) * (1 - .5 * t) + wav * math.sin(a * 3.7 + 1) * t
+        return Vector((x0 + side * p.x, y, z0 + a)) if axis == 'z' else Vector((x0 + a, y, z0 + side * p.x))
+    F.top = lambda x: next((a.y + (b.y - a.y) * (abs(x) - a.x) / max(b.x - a.x, 1e-6) for a, b in zip(q, q[1:]) if a.x <= abs(x) <= b.x), q[-1].y)
+    return F
+
+
+def milk_can(h=.62, c=0xdfe6ee, band=0x6fb7e8):
+    """Süt güğümü, taban y=0."""
+    r = h * .34
+    b = lathe(c, [(r * .92, 0), (r, .03), (r, h * .58), (r * .9, h * .68), (r * .56, h * .80), (r * .54, h * .90), (r * .70, h * .93), (r * .70, h * .97), (0, h * 1.0)], seg=12); shade(b, lambda g: .86 + .26 * g[:, 1] / h)
+    ps = [b, lathe(band, [(r * 1.01, h * .30), (r * 1.06, h * .32), (r * 1.06, h * .42), (r * 1.01, h * .44)], seg=12), ball(band, (0, h * 1.02, 0), r * .22, detail=1)]
+    for s in (-1, 1): ps.append(stem(0xaab6c4, [(s * r * .55, h * .84, 0), (s * r * 1.02, h * .80, 0), (s * r * .98, h * .62, 0)], .018, 4))
+    return ps
+
+
+def bucket(r=.15, h=.26, c=0x7fb6d9, fill=None):
+    ps = [lathe(c, [(r * .72, 0), (r * .96, h * .9), (r * 1.06, h * .91), (r * 1.06, h), (r * .86, h * .97), (r * .74, h * .45), (0, h * .45)], seg=11), stem(0x8a93a6, [(-r, h * .95, 0), (-r * .6, h + r * .9, .03), (r * .6, h + r * .9, .03), (r, h * .95, 0)], .012, 4)]
+    if fill is not None: ps.append(disc_((0, h * .80, 0), (0, 1, 0), r * .84, fill, _rgb(fill) * .92, 9, .8))
+    return ps
+
+
+def hay_bale(w=.86, h=.50, d=.52, seed=4):
+    """Saman balyası: iki ip, uçlarından saplar taşar."""
+    b = box(0xf0c75a, (0, h / 2, 0), (w, h, d), bevel=.07, seg=1); wobble(b, .015, 6, seed); shade(b, lambda g: .95 + .09 * np.sin(g[:, 0] * 31 + g[:, 1] * 9)); ps = [b]
+    for s in (-1, 1): ps.append(beam(0xff8fae, [(s * w * .24, 0, d / 2 + .012), (s * w * .24, h + .012, d / 2 - .02), (s * w * .24, h + .012, -d / 2 + .02), (s * w * .24, 0, -d / 2 - .012)], .045, .02, (1, 0, 0)))
+    r = random.Random(seed)
+    for i in range(14):
+        s = 1 if i % 2 else -1; p = Vector((s * w / 2, r.uniform(.08, h - .06), r.uniform(-d / 2, d / 2))); ps.append(spindle((0xffe08a, 0xe8b94f)[i % 3 == 0], p, p + Vector((s * .13, r.uniform(-.04, .08), r.uniform(-.05, .05))), .018, 3))
+    return ps + straw((0, h, 0), .34, 7, seed, L=.2, up=.2)

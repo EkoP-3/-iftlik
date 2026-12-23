@@ -253,19 +253,9 @@ def yard():
     for k in range(12): a = k * 2.4; f.append(ball((0xffd45c, 0xf2b63c)[k % 2], pol(a, r.uniform(.24, .36), .18), .032, detail=0))
     ps += at(f, (2.35, .02, 1.0))
     # Saman balyası ve çiçek kümesi, çitin dibinde
-    ps += at(bale(), (3.0, .0, -2.35), (0, -.3, 0)); ps += posy((3.22, 0, -1.72), (0xffffff, 0xff9ec7, 0xffd45c), 5, .2, .07, 7); ps += posy((3.2, 0, 1.62), (0xffd45c, 0xffffff), 4, .18, .07, 8)
+    ps += at(hay_bale(), (3.0, .0, -2.35), (0, -.3, 0)); ps += posy((3.22, 0, -1.72), (0xffffff, 0xff9ec7, 0xffd45c), 5, .2, .07, 7); ps += posy((3.2, 0, 1.62), (0xffd45c, 0xffffff), 4, .18, .07, 8)
     for i in range(5): ps.append(stone_((-2.9 + .25 * i + (.1 if i % 2 else 0), .02, 1.22 + .10 * (i % 2)), (.10 + .03 * (i % 3), .07, .09), i * 1.7 + 1, seg=7, rows=3))
     o = join(ps, 'coop_yard'); o['aci'] = 60; ao([o], .45, .5, rays=16, ground=False); return cull(o, small=.012)
-
-
-def bale(w=.86, h=.50, d=.52):
-    """Saman balyası: iki ip, uçlarından saplar taşar."""
-    b = box(0xf0c75a, (0, h / 2, 0), (w, h, d), bevel=.07, seg=1); wobble(b, .015, 6); shade(b, lambda g: .95 + .09 * np.sin(g[:, 0] * 31 + g[:, 1] * 9)); ps = [b]
-    for s in (-1, 1): ps.append(beam(0xff8fae, [(s * w * .24, 0, d / 2 + .012), (s * w * .24, h + .012, d / 2 - .02), (s * w * .24, h + .012, -d / 2 + .02), (s * w * .24, 0, -d / 2 - .012)], .045, .02, (1, 0, 0)))
-    r = random.Random(4)
-    for i in range(16):
-        s = 1 if i % 2 else -1; p = Vector((s * w / 2, r.uniform(.08, h - .06), r.uniform(-d / 2, d / 2))); ps.append(spindle((0xffe08a, 0xe8b94f)[i % 3 == 0], p, p + Vector((s * .13, r.uniform(-.04, .08), r.uniform(-.05, .05))), .018, 3))
-    return ps + straw((0, h, 0), .34, 8, 3, L=.2, up=.2)
 
 
 def nest():
