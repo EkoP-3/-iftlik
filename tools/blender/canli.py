@@ -27,7 +27,9 @@ def egri(pts, alt=3):
 
 def profil(pts, alt=3):
     """lathe için yumuşatılmış profil."""
-    return [(max(float(r), 0), float(y)) for r, y in egri(pts, alt)]
+    q = [(float(r), float(y)) for r, y in egri(pts, alt)]
+    # ara noktalar eksene değmesin: uçta iki sıfır yarıçap yüzeyde delik bırakır
+    return [(max(r, 0 if i in (0, len(q) - 1) else .004), y) for i, (r, y) in enumerate(q)]
 
 
 def boru(color, pts, radii, seg=6, alt=2, yassi=1.0, up=(0.123, 0.95, 0.31), uc=.6):
@@ -57,11 +59,14 @@ def boru(color, pts, radii, seg=6, alt=2, yassi=1.0, up=(0.123, 0.95, 0.31), uc=
 
 def izgara(color, f, nu, nv, kapali_u=False, renk=None):
     """f(u,v) -> (x,y,z), u,v 0..1: düzgün yüzey. kapali_u: u yönünde halka.
-    renk(u,v) -> 0xRRGGBB: örgü şeridi gibi desenler köşe sırasına tam oturur."""
+    nu, nv sayı ya da 0..1 arası sıralı liste (ince şerit için sık satır). renk(u,v) -> 0xRRGGBB: desen köşe sırasına oturur."""
     bm = bmesh.new()
-    cu = nu if kapali_u else nu + 1
-    g = [[bm.verts.new(P(f(i / nu, j / nv))) for i in range(cu)] for j in range(nv + 1)]
-    if renk is not None: color = np.array([lin(renk(i / nu, j / nv)) for j in range(nv + 1) for i in range(cu)])
+    U = list(nu) if hasattr(nu, '__len__') else [i / nu for i in range(nu + 1)]
+    V = list(nv) if hasattr(nv, '__len__') else [j / nv for j in range(nv + 1)]
+    if kapali_u: U = U[:-1]
+    cu, nu, nv = len(U), len(U) if kapali_u else len(U) - 1, len(V) - 1
+    g = [[bm.verts.new(P(f(u, v))) for u in U] for v in V]
+    if renk is not None: color = np.array([lin(renk(u, v)) for v in V for u in U])
     for j in range(nv):
         for i in range(nu):
             k = (i + 1) % cu
@@ -117,6 +122,94 @@ class Yuzey:
                 q = _g(k[1]); m += q if q.dot(d) < 0 else -q
         m.normalize()
         return _g(h[0]) + m * lift, m
+
+
+def _cevre(self, a, y, lift=0.0, merkez=(0, 0), uzak=2):
+    """Gövde çevresinden (a açısı, 0 = ön; y yükseklik) eksene ışın: (konum, normal). Giysi ve kayış için."""
+    d = Vector((-math.sin(a), 0, -math.cos(a)))
+    o = Vector((merkez[0], y, merkez[1]))
+    h = self.t.ray_cast(P(o - d * uzak), P(d))
+    if h[0] is None: return o, -d
+    n = _g(h[1])
+    if n.dot(d) > 0: n = -n
+    return _g(h[0]) + n * lift, n
+
+
+Yuzey.cevre = _cevre
+
+
+def giysi(yz, renk, aci, y0, y1, nu, nv, lift=.018, kapali=False, desen=None, merkez=(0, 0), kivrim=None):
+    """Gövdeye oturan kumaş. aci(v) -> (a0,a1) açı aralığı; y0(u), y1(u) üst ve alt sınır (sayı da olur).
+    Kenar satırları gövdenin içine döner: kalın kumaş izlenimi, açık kenar yok."""
+    fy = lambda k, u: k(u) if callable(k) else k
+    def f(u, v):
+        a0, a1 = aci(v) if callable(aci) else aci
+        a = a0 + (a1 - a0) * u; y = fy(y0, u) + (fy(y1, u) - fy(y0, u)) * v
+        ic = v < 1e-6 or v > 1 - 1e-6 or (not kapali and (u < 1e-6 or u > 1 - 1e-6))
+        p, n = yz.cevre(a, y, 0, merkez)
+        d = Vector((math.sin(a), 0, math.cos(a)))
+        return p + (n * .5 + d * .5).normalized() * ((-.012 if ic else lift) + (kivrim(u, v) if kivrim else 0))
+    return izgara(renk, f, nu, nv, kapali, desen or (lambda u, v: renk))
+
+
+def dolama(yz, renk, c, yon, boy, kalin=.016, n=22, lift=.004, a0=0.0, a1=2 * math.pi, renk2=None):
+    """Gövdeyi saran yassı kayış: c merkezinden geçen, `yon` ile z ekseninin gerdiği düzlemde halka. boy: kayış eni."""
+    u, z = Vector(yon).normalized(), Vector((0, 0, 1)); w = u.cross(z).normalized(); c = Vector(c)
+    kapali = abs(a1 - a0) > 6.28
+    def f(s, v):
+        a = a0 + (a1 - a0) * s; d = u * math.cos(a) + z * math.sin(a)
+        h = yz.t.ray_cast(P(c + d * 2), P(-d))
+        q = _g(h[0]) if h[0] is not None else c + d * .3
+        k = round(v * 3)
+        return q + w * boy * (-.5 if k < 2 else .5) + d * (lift + (kalin if k in (1, 2) else -.02))
+    return izgara(renk, f, n, 3, kapali, renk2 or (lambda u, v: renk))
+
+
+def bukum(o, y0, y1, aci, eksen_='z'):
+    """y0..y1 arasında kademeli bükme (kulak kırıklığı, tutam kıvrımı)."""
+    def f(g):
+        g = g.copy(); t = np.clip((g[:, 1] - y0) / (y1 - y0), 0, 1); a = aci * t
+        # yay boyunca ilerle: bükülen kısım çember parçası olur
+        L = np.clip(g[:, 1] - y0, 0, y1 - y0); R = (y1 - y0) / aci
+        cy, cx = y0 + R * np.sin(L / R), R * (1 - np.cos(L / R))
+        ust = np.clip(g[:, 1] - y1, 0, None)
+        i = 0 if eksen_ == 'z' else 2
+        e = g[:, i].copy(); m = g[:, 1] > y0
+        ny = np.where(m, cy + ust * np.cos(a) - e * np.sin(a), g[:, 1]); ne = np.where(m, cx + ust * np.sin(a) + e * np.cos(a), e)
+        g[:, 1] = ny; g[:, i] = ne
+        return g
+    return deform(o, f)
+
+
+def kapak(yz, x, y, w, h, derin, renk, acik=.25, roll=0.0, one=.35, gomme=.25, kirpik=GOZ, tuy=2, sx=1, buyuk=1.12, kavis=0.0):
+    """Üst göz kapağı: gözün (goz ile aynı ölçüler) üst kısmını örter; acik: kapağın alt sınırı (-1..1)."""
+    p, n = yz.on(x, y); n = (n * (1 - one) + Vector((0, 0, 1)) * one).normalized()
+    b = kubbe(renk, 18, 3)
+    bm = bmesh.new(); bm.from_mesh(b.data)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=P((0, acik, 0)), plane_no=P((0, 1, 0)), clear_inner=True)
+    bm.to_mesh(b.data); bm.free()
+    c = p - n * derin * gomme
+    parts = [eksen(b, c, n, roll, (w * buyuk, h * buyuk, derin * 1.3))]
+    if kirpik is not None:
+        e = math.sqrt(1 - acik ** 2)
+        pts = [(t * e, acik - .02 - kavis * t ** 2, math.sqrt(max(0, 1 - acik ** 2 - (t * e) ** 2)) * 1.0) for t in (-1.08, -.6, 0, .6, 1.08)]
+        k = boru(kirpik, [(a * w * buyuk, b_ * h * buyuk, c_ * derin * 1.32) for a, b_, c_ in pts], [.007, .010, .011, .010, .007], 5, 2)
+        parts.append(eksen(k, c, n, roll))
+        for i in range(tuy):
+            q = boru(kirpik, [(sx * w * buyuk * (e - .06 - .2 * i), acik * h * buyuk, derin * .5), (sx * (w * buyuk * (e - .02 - .2 * i) + .034), acik * h * buyuk + .016 + .012 * i, derin * .35)], [.009, .003], 5, 1)
+            parts.append(eksen(q, c, n, roll))
+    return parts
+
+
+def kirpikli(yz, x, y, w, h, derin, sx, renk=GOZ, one=.35, gomme=.25, tuy=2, r=.010):
+    """goz() ile aynı yerde üst kirpik yayı ve dışa kıvrık `tuy` kirpik: tatlı, uykusuz bakış."""
+    p, n = yz.on(x, y); n = (n * (1 - one) + Vector((0, 0, 1)) * one).normalized(); c = p - n * derin * gomme
+    def q(t, k=1.03, z=.42): return (sx * math.cos(t) * w * k, math.sin(t) * h * k, derin * z)
+    out = [boru(renk, [q(.18), q(.75), q(1.5), q(2.2), q(2.75)], [r * .9, r * 1.15, r, r * .8, r * .4], 5, 2)]
+    for i in range(tuy):
+        t = .22 + .42 * i
+        out.append(boru(renk, [q(t, .98), q(t + .06, 1.0 + .036 / w, .30)], [r * .85, r * .25], 5, 1))
+    return [eksen(o, c, n) for o in out]
 
 
 def kubbe(color, seg=16, rings=3, etek=.3):
