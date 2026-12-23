@@ -75,9 +75,10 @@ export class Input {
     return window.innerHeight * (1 - JOY_ZONE);
   }
 
-  /** Joystick'i boşta konumuna (alt bölgenin ortası) koyar. */
+  /** Joystick'i boşta konumuna koyar: alt bölgenin ortası; yatay telefonda sol başparmağın altı (ortada ipucunun üstüne binerdi). */
   private rest(): void {
-    const x = window.innerWidth / 2;
+    const wide = window.innerWidth > window.innerHeight * 1.2;
+    const x = wide ? Math.min(window.innerWidth * 0.17, 190) : window.innerWidth / 2;
     const y = Input.zoneTop() + (window.innerHeight * JOY_ZONE) / 2;
     this.base.style.transform = `translate(${x}px, ${y}px)`;
     this.knob.style.transform = 'translate(-50%, -50%)';
