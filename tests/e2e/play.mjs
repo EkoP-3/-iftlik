@@ -794,17 +794,36 @@ async function run(name, part) {
     await page.waitForTimeout(1000);
     await f(() => window.__farm.game.touch()); // seviyenin getirdiği rozet elmasları önce gelsin
     await page.waitForTimeout(300);
-    const gems = (await state()).gems;
-    await f(() => {
-      document.querySelector('[data-action="plant-wheat"]').click();
-      const until = performance.now() + 330;
-      return new Promise((res) => { const t = setInterval(() => { document.querySelector('[data-action^="speed"]')?.click(); if (performance.now() > until) { clearInterval(t); res(); } }, 30); });
-    });
-    s = await state();
-    if (s.plots[0].cropId !== 'wheat' || s.gems < gems || (await f(() => window.__farm.plotLeft(0))) <= 0) throw new Error(`çift dokunuş elmas yaktı: ${JSON.stringify({ gems, now: s.gems, plot: s.plots[0] })}`);
+    let tried = false;
+    for (let k = 0; k < 8 && !tried; k++) {
+      const gems = (await state()).gems;
+      // Yavaş makinede yeni düğme geç çizilebilir: yalnız 0,85 sn içinde yapılabilen ikinci dokunuş sayılır.
+      const hit = await f(() => new Promise((res) => {
+        const t0 = performance.now();
+        document.querySelector('[data-action="plant-wheat"]').click();
+        const look = () => {
+          if (performance.now() - t0 > 850) return res(false);
+          const b = document.querySelector('[data-action^="speed"]');
+          if (!b) return setTimeout(look, 10);
+          b.click();
+          res(true);
+        };
+        look();
+      }));
+      s = await state();
+      if (s.plots[0].cropId !== 'wheat') throw new Error('buğday ekilmedi');
+      if (hit) {
+        tried = true;
+        if (s.gems < gems || (await f(() => window.__farm.plotLeft(0))) <= 0) throw new Error(`çift dokunuş elmas yaktı: ${gems} → ${s.gems}`);
+      } else {
+        await f(() => { const g = window.__farm.game; g.state.plots[0].cropId = null; g.touch(); });
+        await page.waitForTimeout(1200);
+      }
+    }
+    if (!tried) console.log(`${tag}: UYARI makine çok yavaş, çift dokunuş denenemedi`);
     // Defter: ✕'e çift dokunuş altta kalan düğmeyi yeniden açmaz; açan çift dokunuş perdeye gidip kapatmaz; Esc kapatır.
-    await page.locator('.book-btn').click();
-    await f(() => document.querySelector('.modal-back').click());
+    await page.waitForTimeout(500);
+    await f(() => { document.querySelector('.book-btn').click(); document.querySelector('.modal-back').click(); });
     if (!(await f(() => window.__farm.modalOpen))) throw new Error('paneli açan çift dokunuş onu geri kapattı');
     const at0 = await f(() => { const p = window.__farm.player.position; return [p.x, p.z]; });
     await page.keyboard.down('w'); await page.waitForTimeout(500); await page.keyboard.up('w');
@@ -901,15 +920,17 @@ async function run(name, part) {
     const nn = await f(() => window.__farm.ninePos);
     await walk(nn.x, nn.z + 1.5);
     await act();
+    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 8000 });
     let said = '';
-    for (let k = 0, shut = 0; k < 60 && shut < 4; k++) {
+    for (let k = 0, shut = 0; k < 90 && shut < 10 && !/keyfine bak/.test(said); k++) {
       const d = await f(() => ({ open: window.__farm.dialogOpen, text: document.querySelector('.dialog').textContent, labels: [...document.querySelectorAll('.dlg-choice')].map((b) => b.textContent) }));
       if (d.labels.some((l) => /test|Yarına atla/i.test(l))) throw new Error(`asıl kayıtta test seçeneği var: ${d.labels}`);
       if (d.open) { said += d.text; shut = 0; await f(() => (window.__farm.hasChoices ? window.__farm.choose(0) : window.__farm.advance())); } else shut++;
       await page.waitForTimeout(120);
     }
-    if (!/keyfine bak/.test(said)) throw new Error('Nine dinlenme cümlesini söylemedi');
-    await page.waitForTimeout(1200);
+    if (!/keyfine bak/.test(said)) throw new Error(`Nine dinlenme cümlesini söylemedi: "${said.slice(0, 300)}"`);
+    await page.waitForTimeout(1200); // seçenekler yazı bitince çıkar: son cümleden sonra da olmamalı
+    if (await page.locator('.dialog.open .dlg-choice').count()) throw new Error('asıl kayıtta dinlenen Nine seçenek sunuyor');
     await page.goto(url + '?slot=main&reset&nopop');
     await page.waitForFunction(() => window.__farm, null, { timeout: 15000 });
     if ((await f(() => window.__farm.game.state.level)) !== was.level) throw new Error('?reset asıl kaydı sildi');

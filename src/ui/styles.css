@@ -571,6 +571,8 @@ html, body {
 /* Yeni bölüm kartı */
 .chapter-card { text-align: center; background: linear-gradient(#fffaf0, #fff1d0); }
 .ch-ic { width: 72px; height: 72px; margin: 0 auto 4px; padding: 12px; border-radius: 50%; background: #fff; box-shadow: var(--shadow); animation: pulse 1.6s ease-in-out infinite; }
+/* Kısa (yatay) ekranda kart düğmesiyle birlikte sığsın. */
+@media (max-height: 480px) { .ch-ic { width: 44px; height: 44px; padding: 8px; margin-top: -4px; } .panel.login-card h2 { margin: 0 0 2px; font-size: 19px; } .login-card .ch-blurb { margin-bottom: 6px; font-size: 14px; } }
 .ch-kicker { font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--gold-dark); }
 .chapter-card h2 { margin: 2px 0 8px; }
 .ch-blurb { margin: 0 0 10px; font-size: 15px; color: var(--ink-soft); font-weight: 600; }

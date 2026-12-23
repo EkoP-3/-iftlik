@@ -152,6 +152,8 @@ async function boot(): Promise<void> {
   setSeasonLook(season);
   document.body.style.background = `linear-gradient(${season.sky[0]} 0%, ${season.sky[1]} 70%)`;
   const noPopups = params.has('nopop');
+  /** Yerel saat (0–24); ?saat= ile denenebilir. */
+  const localHour = () => (params.has('saat') ? Number(params.get('saat')) : new Date(now()).getHours());
 
   await loadModels();
 
@@ -223,8 +225,6 @@ async function boot(): Promise<void> {
   bendNear(toon(0xffffff, { vertexColors: true, sway: 0.1 })); // ekinler (plots.ts ile aynı malzeme)
   bendNear(toon(0xffffff, { vertexColors: true, rim: 0, sway: 0.9 }), 0.5, 0.75, 0.3); // çimen öbekleri
   bendNear(toon(0xffffff, { vertexColors: true, rim: 0 }), 0.3, 0.7, 0.25); // çiçekler
-  /** Yerel saat (0–24); ?saat= ile denenebilir. */
-  const localHour = () => (params.has('saat') ? Number(params.get('saat')) : new Date(now()).getHours());
   const ambient = buildAmbient({
     flowers: env.group.children.find((o): o is THREE.InstancedMesh => (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).count === 140) ?? null,
     obstacles: outsideObstacles,
