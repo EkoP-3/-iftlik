@@ -15,4 +15,5 @@ Bu dosya oyunda kullanılan, yapay zekâ ile üretilmiş görselleri ve nasıl i
 - Hepsi Aralık 2026'da üretildi; toplam yaklaşık 5,25 Higgsfield kredisi harcandı.
 - Hiçbir görselde yazı, logo veya başka bir oyundan alınmış karakter yok.
 - Mağaza başvurularında (ör. Google Play) "yapay zekâ ile üretilmiş içerik" sorusu bu dosyaya göre yanıtlanır.
-- Diğer bütün modeller ve şekiller kodla (Three.js ilkel şekilleri) üretilir.
+- `src/assets/models/farm.glb`: Blender 5.3 ile bu proje için sıfırdan modellendi; kaynağı `tools/blender/*.py`. Hazır model paketi ya da yapay zekâ ile üretilmiş 3D model içermez.
+- Geri kalan modeller ve şekiller kodla (Three.js ilkel şekilleri) üretilir.

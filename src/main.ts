@@ -66,6 +66,7 @@ import {
 } from './world/layout';
 import { FactoryView } from './world/factories';
 import { ValleyView } from './world/valley';
+import { loadModels } from './render/models';
 import { buildMushroomHouse } from './world/mushroomHouse';
 import { Player } from './world/player';
 import { PlotView } from './world/plots';
@@ -143,6 +144,8 @@ async function boot(): Promise<void> {
   setSeasonLook(season);
   document.body.style.background = `linear-gradient(${season.sky[0]} 0%, ${season.sky[1]} 70%)`;
   const noPopups = params.has('nopop');
+
+  await loadModels();
 
   // --- Görüntü ---
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });

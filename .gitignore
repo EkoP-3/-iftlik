@@ -5,3 +5,4 @@ build/
 .DS_Store
 android/app/build/
 android/.gradle/
+__pycache__/

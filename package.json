@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "e2e": "node tests/e2e/play.mjs"
+    "e2e": "node tests/e2e/play.mjs",
+    "models:pack": "npx -y @gltf-transform/cli@4.2.1 quantize src/assets/models/farm.glb src/assets/models/farm.glb --quantize-color 8"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.0",

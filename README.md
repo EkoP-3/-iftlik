@@ -204,6 +204,18 @@ Veri `src/data/friends.ts`, mantık `src/game/friends.ts` içinde. Kayıt sürü
 
 **Yapay zekâ ile üretilen görseller:** açılış çizimi, 5 zemin dokusu ve uygulama ikonu Higgsfield'da `nano_banana_3` modeliyle üretildi (Aralık 2026), sonra elle işlendi (dikişsiz hale getirme, griye çevirme, ölçekleme). Kaynak ve iş kimlikleri `ASSETS.md` dosyasında.
 
+### 3D modeller (Blender)
+
+Modeller `tools/blender` altındaki Python betikleriyle Blender'da kurulur ve tek dosyaya (`src/assets/models/farm.glb`) çıkar. Doku yoktur: renk, geçiş ve ortam gölgesi köşe rengine işlenir. Kışın çatıya ve yapraklara kar, `src/render/models.ts` içinde eklenir.
+
+```bash
+bash tools/blender/setup.sh            # Blender 5.3.1 (~/.blender-env; Python 3.13 ister)
+~/.blender-env/bin/python tools/blender/prev.py house onizleme 0,45   # tek modülün önizlemesi (yön,eğim)
+~/.blender-env/bin/python tools/blender/build.py        # hepsini üretir
+npm run models:pack                  # GLB'yi küçültür
+node tests/e2e/look.mjs summer       # oyundan ekran görüntüleri (önce: npx vite preview --port 4173)
+```
+
 ## Yapı
 - `src/game/` — oyun kuralları (Three.js'ten bağımsız, test edilir)
 - `src/data/` — ekin, güçlendirme ve fiyat tabloları (denge ayarı buradan)

@@ -15,7 +15,7 @@ export function paint(geo: THREE.BufferGeometry, color: number): THREE.BufferGeo
   g.deleteAttribute('uv');
   const n = g.getAttribute('position').count;
   const arr = new Float32Array(n * 3);
-  tmpColor.setHex(color).convertSRGBToLinear();
+  tmpColor.setHex(color); // three.js sRGB'yi doğrusal renge burada zaten çevirir
   for (let i = 0; i < n; i++) arr.set([tmpColor.r, tmpColor.g, tmpColor.b], i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
   // Yüzey dokusu etiketi (0 = yok); dünya modellerinde tagWood / setSurf ile doldurulur.

@@ -8,8 +8,8 @@ export class CameraRig {
   readonly camera: THREE.PerspectiveCamera;
   /** Yatay yön (radyan). Sabit: kamera güneyden kuzeye bakar. */
   readonly yaw = 0;
-  /** Yerden yükseklik açısı (radyan). ~55°: eğik kuş bakışı. */
-  readonly pitch = 0.96;
+  /** Yerden yükseklik açısı (radyan). ~45°: karakterlerin yüzü ve binaların önü görünür. */
+  readonly pitch = 0.79;
   distance = 17;
   private readonly target = new THREE.Vector3();
   private smoothTarget = new THREE.Vector3();

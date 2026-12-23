@@ -1,25 +1,18 @@
 import * as THREE from 'three';
 import { addOutlines } from '../render/outline';
 import { ease, squash, tweenOn } from '../core/tween';
-import { G, merge, part, vcMesh } from '../render/build';
+import { G, vcMesh } from '../render/build';
+import { modelGeo } from '../render/models';
 import { toon } from '../render/toon';
 import { cropFruitColor } from './crops3d';
 
-const SKIN = 0xffd3ad;
-const SHIRT = 0xff7a7a;
-const OVERALL = 0x4a8fe7;
-const BOOT = 0x7a4b2e;
-const HAT = 0xf6d36b;
-
-function limb(color: number, len: number, radius: number, handColor?: number): THREE.Group {
+function limb(model: string): THREE.Group {
   const g = new THREE.Group();
-  const parts = [part(G.capsuleLow, color, [0, -len / 2, 0], [0, 0, 0], [radius, len * 0.6, radius])];
-  if (handColor !== undefined) parts.push(part(G.sphereLow, handColor, [0, -len - 0.02, 0], [0, 0, 0], radius * 1.25));
-  g.add(vcMesh(merge(parts), toon(0xffffff, { vertexColors: true })));
+  g.add(vcMesh(modelGeo(model), toon(0xffffff, { vertexColors: true })));
   return g;
 }
 
-/** Yer tutucu çibi çiftçi: ilkel şekillerden, kodla animasyonlu. Faz 2'de GLB modelle değişecek. */
+/** Çiftçi: parçaları Blender'da modellendi (tools/blender/player.py), hareketleri kodla. */
 export class Player {
   readonly root = new THREE.Group();
   private hop = new THREE.Group();
@@ -41,64 +34,12 @@ export class Player {
   private hatMat!: THREE.Material;
   private hatId = '';
 
-  /** Şapkayı değiştirir (hasır, çiçek tacı, plaj şapkası, örgü bere, ponponlu bere). */
+  /** Şapkayı değiştirir; modeller tools/blender/hats.py içinde, adı `p_hat_<kimlik>`. */
   setHat(id: string): void {
     if (id === this.hatId) return;
     this.hatId = id;
     if (this.hatMesh) this.body.remove(this.hatMesh);
-    const T = [0.08, 0, 0] as [number, number, number];
-    const parts: THREE.BufferGeometry[] = [];
-    if (id === 'flower') {
-      parts.push(part(G.torus, 0x6cc24a, [0, 1.64, 0], [Math.PI / 2 + 0.08, 0, 0], [0.34, 0.34, 0.5]));
-      [0xff9ec7, 0xffffff, 0xffd45c, 0xc9a7ff, 0xff7b9c, 0xffffff, 0xff9ec7].forEach((c, i) => {
-        const a = (i / 7) * Math.PI * 2;
-        parts.push(part(G.sphereLow, c, [Math.cos(a) * 0.34, 1.66 + Math.sin(a) * 0.03, Math.sin(a) * 0.34], [0, 0, 0], 0.075));
-      });
-    } else if (id === 'sunhat') {
-      parts.push(part(G.cylinder, 0xfff1c4, [0, 1.66, 0], T, [0.72, 0.04, 0.72]));
-      parts.push(part(G.sphere, 0xfff1c4, [0, 1.7, 0], T, [0.31, 0.2, 0.31]));
-      parts.push(part(G.cylinder, 0x5aa8ff, [0, 1.72, 0], T, [0.32, 0.07, 0.32]));
-    } else if (id === 'beanie' || id === 'bobble') {
-      const c = id === 'beanie' ? 0xff9a3c : 0xff5e5e;
-      parts.push(part(G.sphere, c, [0, 1.62, -0.02], T, [0.4, 0.3, 0.39]));
-      parts.push(part(G.cylinder, id === 'beanie' ? 0xffd45c : 0xffffff, [0, 1.55, -0.01], T, [0.405, 0.1, 0.395]));
-      if (id === 'bobble') parts.push(part(G.sphereLow, 0xffffff, [0, 1.95, 0.02], [0, 0, 0], 0.11));
-    } else if (id === 'postcap') {
-      parts.push(part(G.sphere, 0x5aa8ff, [0, 1.62, -0.02], T, [0.4, 0.24, 0.39]));
-      parts.push(part(G.cylinder, 0x3d7fd1, [0, 1.6, 0.3], [0.25, 0, 0], [0.26, 0.03, 0.2]));
-      parts.push(part(G.sphereLow, 0xffd45c, [0, 1.68, 0.36], [0, 0, 0], 0.06));
-    } else if (id === 'knitbow') {
-      parts.push(part(G.sphere, 0xff9ec7, [0.2, 1.72, 0.05], [0, 0, 0.5], [0.16, 0.1, 0.07]));
-      parts.push(part(G.sphere, 0xff9ec7, [0.42, 1.62, 0.05], [0, 0, -0.5], [0.16, 0.1, 0.07]));
-      parts.push(part(G.sphereLow, 0xff7bab, [0.31, 1.67, 0.07], [0, 0, 0], 0.07));
-    } else if (id === 'tophat') {
-      parts.push(part(G.cylinder, 0x6b4fa0, [0, 1.66, 0], T, [0.48, 0.04, 0.48]));
-      parts.push(part(G.cylinder, 0x6b4fa0, [0, 1.86, -0.02], T, [0.28, 0.4, 0.28]));
-      parts.push(part(G.cylinder, 0xffd45c, [0, 1.73, 0], T, [0.29, 0.07, 0.29]));
-    } else if (id === 'leafcrown') {
-      parts.push(part(G.torus, 0x8a5a36, [0, 1.64, 0], [Math.PI / 2 + 0.08, 0, 0], [0.34, 0.34, 0.45]));
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        const c = [0x6cc24a, 0xff9a3c, 0x4fa83a, 0xffc93c][i % 4];
-        parts.push(part(G.sphereLow, c, [Math.cos(a) * 0.35, 1.7, Math.sin(a) * 0.35], [0, -a, 0.6], [0.11, 0.05, 0.07]));
-      }
-    } else if (id === 'mortar') {
-      parts.push(part(G.sphere, 0x3a3550, [0, 1.62, -0.02], T, [0.38, 0.2, 0.37]));
-      parts.push(part(G.box, 0x3a3550, [0, 1.76, -0.02], [0.08, Math.PI / 4, 0], [0.62, 0.05, 0.62]));
-      parts.push(part(G.cylinderLow, 0xffc93c, [0.28, 1.68, 0.14], [0, 0, 0], [0.02, 0.2, 0.02]));
-      parts.push(part(G.sphereLow, 0xffc93c, [0.28, 1.56, 0.14], [0, 0, 0], 0.04));
-    } else if (id === 'catears') {
-      parts.push(part(G.torus, 0xffb35c, [0, 1.68, -0.02], [0.2, 0, 0], [0.36, 0.3, 0.3]));
-      for (const sx of [-1, 1]) {
-        parts.push(part(G.cone, 0xffb35c, [sx * 0.22, 1.86, 0], [0, 0, -sx * 0.35], [0.12, 0.24, 0.08]));
-        parts.push(part(G.cone, 0xffd0d8, [sx * 0.22, 1.85, 0.04], [0, 0, -sx * 0.35], [0.07, 0.16, 0.04]));
-      }
-    } else {
-      parts.push(part(G.cylinder, HAT, [0, 1.66, 0], T, [0.6, 0.05, 0.6]));
-      parts.push(part(G.sphere, HAT, [0, 1.7, 0], T, [0.32, 0.22, 0.32]));
-      parts.push(part(G.cylinder, 0xff6b6b, [0, 1.72, 0], T, [0.33, 0.06, 0.33]));
-    }
-    this.hatMesh = vcMesh(merge(parts), this.hatMat);
+    this.hatMesh = vcMesh(modelGeo(`p_hat_${id}`), this.hatMat);
     this.hatMesh.castShadow = true;
     this.body.add(this.hatMesh);
     addOutlines(this.root);
@@ -107,62 +48,30 @@ export class Player {
   constructor() {
     const mat = toon(0xffffff, { vertexColors: true });
 
-    const torso = merge([
-      part(G.capsule, SHIRT, [0, 0.78, 0], [0, 0, 0], [0.3, 0.32, 0.27]),
-      part(G.capsule, OVERALL, [0, 0.66, 0], [0, 0, 0], [0.31, 0.16, 0.28]),
-      part(G.rboxSoft, OVERALL, [0, 0.84, 0.2], [0, 0, 0], [0.34, 0.26, 0.1]),
-      part(G.sphereLow, 0xffe27a, [0.11, 0.93, 0.25], [0, 0, 0], 0.035),
-      part(G.sphereLow, 0xffe27a, [-0.11, 0.93, 0.25], [0, 0, 0], 0.035),
-    ]);
-    const head = merge([
-      part(G.sphere, SKIN, [0, 1.38, 0], [0, 0, 0], [0.4, 0.37, 0.38]),
-      part(G.sphere, 0x2b2230, [0.13, 1.4, 0.34], [0, 0, 0], [0.05, 0.07, 0.03]),
-      part(G.sphere, 0x2b2230, [-0.13, 1.4, 0.34], [0, 0, 0], [0.05, 0.07, 0.03]),
-      part(G.sphere, 0xffffff, [0.145, 1.425, 0.365], [0, 0, 0], 0.015),
-      part(G.sphere, 0xffffff, [-0.115, 1.425, 0.365], [0, 0, 0], 0.015),
-      part(G.sphere, 0xff9e9e, [0.24, 1.3, 0.29], [0, 0, 0], [0.07, 0.04, 0.03]),
-      part(G.sphere, 0xff9e9e, [-0.24, 1.3, 0.29], [0, 0, 0], [0.07, 0.04, 0.03]),
-      part(G.sphereLow, 0xffb98d, [0, 1.33, 0.38], [0, 0, 0], 0.045),
-      part(G.sphere, 0x8a5a36, [0, 1.6, -0.05], [0, 0, 0], [0.38, 0.18, 0.36]),
-    ]);
-    this.body.add(vcMesh(torso, mat), vcMesh(head, mat));
+    this.body.add(vcMesh(modelGeo('p_torso'), mat), vcMesh(modelGeo('p_head'), mat));
     this.hatMat = mat;
     this.setHat('straw');
 
-    this.legL = limb(OVERALL, 0.38, 0.11);
-    this.legR = limb(OVERALL, 0.38, 0.11);
+    this.legL = limb('p_leg');
+    this.legR = limb('p_leg');
     this.legL.position.set(0.14, 0.45, 0);
     this.legR.position.set(-0.14, 0.45, 0);
-    const boot = merge([part(G.sphere, BOOT, [0, -0.38, 0.05], [0, 0, 0], [0.13, 0.09, 0.17])]);
-    this.legL.add(vcMesh(boot, mat));
-    this.legR.add(vcMesh(boot, mat));
 
-    this.armL = limb(SHIRT, 0.3, 0.085, SKIN);
-    this.armR = limb(SHIRT, 0.3, 0.085, SKIN);
+    this.armL = limb('p_arm');
+    this.armR = limb('p_arm');
     this.armL.position.set(0.36, 0.98, 0);
     this.armR.position.set(-0.36, 0.98, 0);
     this.armL.rotation.z = 0.25;
     this.armR.rotation.z = -0.25;
 
     // Sırttaki sepet
-    const basketGeo = merge([
-      part(G.cylinder, 0xc8874f, [0, 0, 0], [0, 0, 0], [0.24, 0.3, 0.24]),
-      part(G.torus, 0xa86b3a, [0, 0.15, 0], [Math.PI / 2, 0, 0], [0.24, 0.24, 0.24]),
-      part(G.torus, 0xa86b3a, [0, -0.05, 0], [Math.PI / 2, 0, 0], [0.245, 0.245, 0.2]),
-    ]);
-    this.basket.add(vcMesh(basketGeo, mat));
+    this.basket.add(vcMesh(modelGeo('p_basket'), mat));
     this.basket.add(this.basketItems);
     this.basket.position.set(0, 0.85, -0.36);
     this.basket.rotation.x = -0.15;
 
     // Dedenin baltası: sağ elde, yalnızca keserken görünür
-    const axeGeo = merge([
-      part(G.cylinderLow, 0xc68a52, [0, -0.62, 0], [0, 0, 0], [0.035, 0.7, 0.035]),
-      part(G.cylinderLow, 0xff6b6b, [0, -0.38, 0], [0, 0, 0], [0.045, 0.12, 0.045]),
-      part(G.rboxSoft, 0xb8c4cc, [0, -0.92, 0.1], [0, 0, 0], [0.08, 0.2, 0.26]),
-      part(G.rbox, 0xe9f0f4, [0, -0.92, 0.24], [0, 0, 0], [0.06, 0.24, 0.06]),
-    ]);
-    this.axe.add(vcMesh(axeGeo, mat));
+    this.axe.add(vcMesh(modelGeo('p_axe'), mat));
     this.axe.visible = false;
     this.armR.add(this.axe);
 

@@ -3,6 +3,8 @@ import { BEACH_OUT, buildBeach, buildWater } from './water';
 import { setSurf, tagWood } from '../render/surfaces';
 import { seasonLook } from './season';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
+import { modelGeo, tintLeaves } from '../render/models';
+import { decorTree } from './trees';
 import { toon } from '../render/toon';
 import {
   BARN_POS, isReserved, ISLAND_RADIUS, MARKET_FRONT, MARKET_POS, pathStones, SHOP_FRONT, SHOP_POS, VALLEY_CENTER, VALLEY_RADIUS,
@@ -70,23 +72,6 @@ function stall(stripeA: number, stripeB: number, goods: number[]): THREE.BufferG
       parts.push(part(G.sphereLow, color, [x + (k % 3 - 1) * 0.2, 1.45 + (k > 2 ? 0.1 : 0), (k > 2 ? 0 : -0.15) + (k % 2) * 0.15], [0, 0, 0], 0.14));
     }
   });
-  return merge(parts);
-}
-
-function tree(r: () => number): THREE.BufferGeometry {
-  const L = seasonLook().leaves;
-  const leaf = L[Math.floor(r() * L.length)];
-  const parts = [part(G.cylinderLow, 0x9a6440, [0, 0.8, 0], [0, 0, 0], [0.22, 1.6, 0.22])];
-  parts.push(part(G.sphere, leaf, [0, 2.1, 0], [0, 0, 0], [1.15, 1.0, 1.15]));
-  parts.push(part(G.sphere, leaf, [0.55, 1.75, 0.2], [0, 0, 0], 0.75));
-  parts.push(part(G.sphere, leaf, [-0.5, 1.8, -0.15], [0, 0, 0], 0.7));
-  parts.push(part(G.sphere, leaf, [0.1, 2.75, 0], [0, 0, 0], 0.65));
-  if (r() > 0.5) {
-    for (let i = 0; i < 4; i++) {
-      const a = r() * Math.PI * 2;
-      parts.push(part(G.sphereLow, 0xff5e5e, [Math.cos(a) * 1.05, 1.9 + r() * 0.6, Math.sin(a) * 1.05], [0, 0, 0], 0.11));
-    }
-  }
   return merge(parts);
 }
 
@@ -225,7 +210,7 @@ export function buildEnvironment(): Environment {
   obstacles.push(...Array.from({ length: 9 }, (_, i) => ({ x: fx1 + 0.3, z: fz0 + (i * (fz1 - fz0)) / 8, r: 0.5 })));
 
   // Ağaçlar: kenarlar boyunca
-  const treeGeos = [tagWood(tree(r)), tagWood(tree(r)), tagWood(tree(r))];
+  const treeGeos = [decorTree(r), decorTree(r), decorTree(r)];
   const treeMat = toon(0xffffff, { vertexColors: true, sway: 0.006 });
   const spots: [number, number][] = [];
   for (let i = 0; i < 22; i++) {
@@ -298,11 +283,7 @@ export function buildEnvironment(): Environment {
   tufts.name = 'tufts';
   group.add(tufts);
 
-  const bushGeo = merge([
-    part(G.sphereLow, 0x5fb84a, [0, 0.3, 0], [0, 0, 0], [0.55, 0.45, 0.55]),
-    part(G.sphereLow, 0x6cc65a, [0.35, 0.22, 0.1], [0, 0, 0], 0.32),
-    part(G.sphereLow, 0x6cc65a, [-0.3, 0.2, -0.1], [0, 0, 0], 0.3),
-  ]);
+  const bushGeo = tintLeaves(modelGeo('bush'), seasonLook().leaves[0], winter);
   const bushes = new THREE.InstancedMesh(bushGeo, vc(), 24);
   for (let i = 0; i < 24;) {
     const a = r() * Math.PI * 2, d = 12 + r() * 6;
@@ -319,7 +300,8 @@ export function buildEnvironment(): Environment {
   const clouds: THREE.Mesh[] = [];
   for (let i = 0; i < 6; i++) {
     const c = new THREE.Mesh(cloud(r), toon(0xffffff, { vertexColors: true, rim: 0.5 }));
-    c.position.set(-40 + r() * 80, 11 + r() * 5, -30 + r() * 40);
+    // Kameranın önünden geçmesin: bulutlar yalnız denizin üstünde (vadinin kuzeyi ve adanın güneyi) alçakta süzülür.
+    c.position.set(-40 + r() * 80, 2.5 + r() * 2, i % 2 ? -54 - r() * 6 : 34 + r() * 4);
     c.scale.setScalar(1.2 + r());
     group.add(c);
     clouds.push(c);
