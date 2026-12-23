@@ -6,7 +6,7 @@
  * GLB'yi değiştirip derlemek yeterlidir; elle çalıştırılacak bir şey yoktur. Biçimi okuyan taraf: src/render/models.ts
  */
 import { readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { readGlb, ready, shadowOf, simplify } from './simplify.mjs';
 
@@ -139,7 +139,7 @@ export function modelPack(dir) {
     resolveId: (s) => (s === 'virtual:models' ? id : null),
     async load(s) {
       if (s !== id) return null;
-      const files = readdirSync(dir).filter((f) => f.endsWith('.glb')).map((f) => join(dir, f));
+      const files = readdirSync(dir).filter((f) => f.endsWith('.glb')).map((f) => resolve(dir, f)); // izleme tam yol ister (npm run dev)
       for (const f of files) this.addWatchFile(f);
       const now = files.map((f) => f + statSync(f).mtimeMs).join();
       if (now !== stamp) { cache = await packModels(dir); stamp = now; }
