@@ -96,7 +96,7 @@ function Color(n: number, k: number): number {
   return c(16) | c(8) | c(0);
 }
 
-/** Misafir ve Çıngıl 3B modelden çekilir; modeli olmayan köylüler çizimdir. */
+/** Misafir ve Çıngıl 3B modelden çekilir; hazır olana kadar çizim görünür. (Panodaki köylüler: ui/villagers.ts) */
 export function critterPortrait(look: CritterLook, mood: Mood, worn: readonly Wearable[] = []): string {
   const id = figureOf(look), draw = () => critterDrawing(look, mood, worn);
   return id ? portraitHtml(id, mood, { worn, bg: look.bg }, draw) : draw();

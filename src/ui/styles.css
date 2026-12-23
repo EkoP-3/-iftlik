@@ -339,12 +339,16 @@ html, body {
 .ord-kind { font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-soft); }
 .ord-urgent { display: inline-flex; align-items: center; gap: 3px; background: #ffe3d9; color: #c0504d; border-radius: 10px; padding: 1px 8px 1px 3px; font-size: 13px; font-weight: 700; }
 .ord-urgent .icon { width: 16px; height: 16px; display: block; }
-.ord-who { display: flex; align-items: center; gap: 8px; }
-.ord-face { width: 44px; height: 44px; flex: none; border-radius: 50%; overflow: hidden; background: #fff3e0; }
-.ord-face svg { width: 100%; height: 100%; display: block; }
+.ord-who { position: relative; display: flex; align-items: center; gap: 8px; }
+.ord-face { width: 56px; height: 56px; flex: none; border-radius: 50%; overflow: hidden; background: #fff3e0; }
+.ord-face img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.ord-heart { position: absolute; left: 40px; top: -3px; width: 20px; height: 20px; }
+.ord-heart .icon { width: 100%; height: 100%; display: block; }
 .ord-txt { min-width: 0; }
 .ord-name { font-weight: 700; font-size: 15px; line-height: 1.1; }
 .ord-note { font-size: 12.5px; color: var(--ink-soft); line-height: 1.15; }
+/* Telefon: yüz, tür etiketi ile adın soluna oturur; üç kart ekrana sığar. */
+@media (max-width: 599px) { .ord-head { padding-left: 64px; min-height: 22px; } .ord-who { margin-top: -28px; align-items: flex-end; } .ord-txt { min-height: 32px; } }
 .ord-items { display: flex; flex-wrap: wrap; gap: 6px; }
 .oi { display: flex; align-items: center; gap: 3px; background: #fff3e0; border-radius: 12px; padding: 3px 8px 3px 4px; font-weight: 700; font-size: 14px; }
 .oi-ic .icon { width: 24px; height: 24px; display: block; }
