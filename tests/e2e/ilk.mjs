@@ -64,10 +64,11 @@ try {
     if (v.quest >= GOAL) { say(`Hedef: ${GOAL}. görev bitti.`); break; }
     if (v.dialog) { await p.evaluate(() => (window.__farm.hasChoices ? window.__farm.choose(0) : window.__farm.advance())); await p.waitForTimeout(60); played += 2; continue; }
     if (v.card) {
-      const done = await p.evaluate(() => { const e = [...document.querySelectorAll('.modal-back .buy, .modal-back .close, .modal-back button')].find((x) => x.offsetParent && !x.disabled && !x.classList.contains('cant')); e?.click(); return e?.textContent?.trim() ?? ''; });
+      const done = await p.evaluate(() => { const all = [...document.querySelectorAll('.modal-back button')].filter((x) => x.offsetParent && !x.disabled && !x.classList.contains('cant')); const e = all.find((x) => x.classList.contains('buy')) ?? all.find((x) => x.classList.contains('close')) ?? all[0]; e?.click(); return e?.textContent?.trim() ?? ''; });
       say(`   kart düğmesi: "${done}"`);
       await p.waitForTimeout(450); await run(0.5); played += 3;
-      if (idle > 2) await p.evaluate(() => document.querySelector('.modal-back .close, .modal-back [data-close]')?.click());
+      // Alışverişten sonra paneli kapatır.
+      if (done !== '✕') { await p.evaluate(() => document.querySelector('.modal-back .close')?.click()); await p.waitForTimeout(450); await run(0.3); }
       continue;
     }
     const near = v.dist >= 0 && v.dist < 2.6;
