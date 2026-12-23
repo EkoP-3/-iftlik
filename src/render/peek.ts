@@ -90,10 +90,10 @@ export function watchPeek(scene: THREE.Object3D, focus: THREE.Vector3): void {
   beforeDraw(scene, (v) => step(v, focus), -5);
 }
 
-/** Ne kadarı kapalı: göğüs 2, baş ve iki yan 1'er puan. Tek bir dal için açılıp kapanmasın diye 2 puan aranır. */
+/** Ne kadarı kapalı: bacak ve göğüs 2'şer, baş ve iki yan 1'er puan. Tek bir dal için açılıp kapanmasın diye 2 puan aranır. */
 function blocked(v: View, p: THREE.Vector3): number {
   let n = 0;
-  for (const [dx, y, puan] of [[0, 0.75, 2], [0, 1.55, 1], [-0.4, 1.1, 1], [0.4, 1.1, 1]] as const) {
+  for (const [dx, y, puan] of [[0, 0.4, 2], [0, 0.8, 2], [0, 1.55, 1], [-0.4, 1.1, 1], [0.4, 1.1, 1]] as const) {
     probe.set(p.x + dx, p.y + y, p.z);
     ray.far = probe.distanceTo(v.eye) - 0.9;
     ray.set(v.eye, probe.sub(v.eye).normalize());
