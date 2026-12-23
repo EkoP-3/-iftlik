@@ -130,8 +130,11 @@ async function boot(): Promise<void> {
   // Yeni sürümde yalnızca test kaydı sıfırlanır; "Oyunum" hiç silinmez.
   const testReset = RESET_ON_UPDATE && resetIfNewBuild(BUILD_ID);
   const forced = params.get('slot');
+  const curtain = document.getElementById('boot')!;
+  curtain.hidden = !forced;
   const pick = forced === 'main' || forced === 'test' ? { slot: forced as Slot, fresh: false } : await chooseSlot(uiRoot, testReset);
   setSlot(pick.slot);
+  curtain.hidden = false;
   /**
    * Test araçları (admin paneli, "Yarına atla", FPS göstergesi, ?reset) yalnız Test kaydında vardır;
    * "Oyunum"da hiçbir yoldan açılmaz.
@@ -160,6 +163,8 @@ async function boot(): Promise<void> {
   const localHour = () => (params.has('saat') ? Number(params.get('saat')) : new Date(now()).getHours());
 
   await loadModels();
+  // Dünya kurulurken ana iş parçacığı doludur: perde önce ekrana çizilsin.
+  await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
   // --- Görüntü ---
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -2489,6 +2494,18 @@ async function boot(): Promise<void> {
     }
   };
   renderer.setAnimationLoop(frame);
+  // İlk kareler çizilince perde açılır.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    curtain.classList.add('out');
+    setTimeout(() => curtain.remove(), 400);
+  }));
 }
 
-boot();
+boot().catch((e) => {
+  console.error(e);
+  const curtain = document.getElementById('boot');
+  if (!curtain) return;
+  curtain.hidden = false;
+  curtain.innerHTML = '<p>Oyun açılamadı. Kaydın duruyor.</p><button>Yeniden dene</button>';
+  curtain.querySelector('button')!.addEventListener('click', () => location.reload());
+});

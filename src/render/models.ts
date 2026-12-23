@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import { inflateSync } from 'three/addons/libs/fflate.module.js';
-import data from 'virtual:models';
 import { setLevels } from './lod';
 
 /**
  * Blender'da yapılan modeller. Her `tools/blender/<modül>.py` kendi `<modül>.glb` dosyasını üretir; derlemede hepsi
  * tek pakete çevrilir (tools/models/pack.mjs: sadeleştirme, uzak ve gölge sürümleri, sıkıştırma). Modeller adıyla
- * çağrılır (adlar bütün dosyalarda tek olmalı). Doku yoktur, renk ve gölge köşe rengindedir. Paket JS'e gömülüdür:
- * ağ isteği olmadan her yerde açılır. Kurallar: docs/MODELLER.md
+ * çağrılır (adlar bütün dosyalarda tek olmalı). Doku yoktur, renk ve gölge köşe rengindedir. Paket ayrı bir JS
+ * parçasıdır (3 MB): açılış ekranı onu beklemez, oyuncu kayıt seçerken arkada iner. Kurallar: docs/MODELLER.md
  */
+const fetchPack = (): Promise<string> => import('virtual:models').then((m) => m.default);
+let pack = fetchPack();
+pack.catch(() => { /* loadModels yeniden dener */ });
+
 /** Normal bileşeninin en büyük değeri (tools/models/pack.mjs ile aynı). */
 const NORMAL = 511;
 
@@ -18,7 +21,7 @@ type Head = [name: string, verts: number, step: number, x: number, y: number, z:
 
 export async function loadModels(): Promise<void> {
   if (geos.size) return;
-  const bin = atob(data);
+  const bin = atob(await pack.catch(() => (pack = fetchPack())));
   const zip = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) zip[i] = bin.charCodeAt(i);
   const raw = inflateSync(zip);
