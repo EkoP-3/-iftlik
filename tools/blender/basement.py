@@ -120,7 +120,7 @@ def walls(G):
             if r.random() < .4: blend(k, 0x86a85a, lambda g: .8 * np.clip(np.sin(g[:, 0] * 4 + i) * np.cos(g[:, 2] * 5) + .15, 0, 1))
             ps.append(k); a = e; i += 1
     # Karanlığa inen dış toprak (ışıksız)
-    N = ((-.80, -.01, 0x604333), (-1.2, -.03, 0x4a3327), (-1.7, -.12, 0x38251b), (-2.4, -.3, 0x2b1b13), (-3.4, -.6, BG), (-9., -1., BG)); G.append(patch([[Q.W(a, top(a) + dy, d) for a in B] for d, dy, _ in N], [[_rgb(c) * (1 + (.07 * math.sin(k * 2.7) if i < 2 else 0)) for k in range(M + 1)] for i, (_, _, c) in enumerate(N)], (0, 1, 0)))
+    N = ((-.80, -.01, 0x604333), (-1.2, -.03, 0x4a3327), (-1.7, -.12, 0x38251b), (-2.4, -.3, 0x2b1b13), (-3.4, -.6, BG)); G += bands([[Q.W(a, top(a) + dy, d) for a in B] for d, dy, _ in N], [[_rgb(c) * (1 + (.07 * math.sin(k * 2.7) if i < 2 else 0)) for k in range(M + 1)] for i, (_, _, c) in enumerate(N)])
     for i in range(64):
         a = -.5 * PI + TAU * (i + r.uniform(.2, .8)) / 64; q = r.uniform(.66, 1.0); s = r.uniform(.07, .17); ps.append(stone_(Q.W(a, top(a) + .03, -q), (s * 1.25, s * .7, s), r.random() * 9, ST[i % 3], 8, 3, moss=i % 4 == 0, ry=r.random() * 6))
     ps += relics(); return ps
@@ -327,6 +327,9 @@ def heart():
     # Boya: ortası ışıklı, kenarı derin; tepeden ışık, dipte sıcak yansıma
     c = np.tile(lin(0xff5c86), (len(g), 1)); W = lambda k, col: k[:, None] * lin(col) + (1 - k)[:, None] * c
     rim = np.clip(1 - np.abs(n[:, 2]), 0, 1) ** 1.5; c = W(np.clip(rim * .75, 0, 1), 0xe23368); c = W(np.clip(n[:, 1], 0, 1) ** 1.2 * .55, 0xff8fae); c = W(np.clip(-n[:, 1] - .15, 0, 1) * .5, 0xd12f66)
+    lob = np.maximum(*(np.exp(-(((g[:, 0] - k * .46) / .40) ** 2 + ((g[:, 1] - .60) / .30) ** 2)) for k in (-1, 1))) * np.clip(n[:, 1] * .9 + n[:, 2] * .5, 0, 1); c = W(lob * .62, 0xffa3bb)
+    yar = np.exp(-(g[:, 0] / .15) ** 2) * np.clip((g[:, 1] - .42) / .40, 0, 1); c = W(yar * .62, 0xc72a5e)
+    kenar = np.clip((np.abs(g[:, 0]) - .62) / .4, 0, 1) * np.clip(-g[:, 1] + .45, 0, 1); c = W(np.clip(kenar, 0, 1) * .42, 0xb8265c)
     core = np.exp(-((g[:, 0] / .62) ** 2 + ((g[:, 1] - .02) / .58) ** 2)) * np.clip(n[:, 2] + .1, 0, 1); c = W(core * .78, 0xffb7c4); c = W(np.exp(-((g[:, 0] / .30) ** 2 + ((g[:, 1] + .02) / .32) ** 2)) * np.clip(n[:, 2], 0, 1) * .62, 0xffeadc); c = W(np.clip(-n[:, 2], 0, 1) * .5, 0xff7a9c)
     cc = colors(b); cc[:, :3] = c; set_colors(b, cc); ps = [b]
     S = lambda x, y, e=.0: Vector((x, y, hz(x, y) + e))
@@ -337,10 +340,12 @@ def heart():
     for s in (-1, 1):
         # Loba çıkan dal, sonunda filiz kıvrımı
         sp = [(.545 + CO(t) * (.055 + .036 * (TAU * 1.42 - (t - 2.9))), .40 + SI(t) * (.055 + .036 * (TAU * 1.42 - (t - 2.9)))) for t in np.linspace(4.05, 2.9 + TAU * 1.36, 24)]
-        vein([(s * x, y) for x, y in sm([(0, -.28), (.10, -.14), (.24, -.03)]) + sp], .036, .015)
+        vein([(s * x, y) for x, y in sm([(0, -.28), (.09, -.15), (.22, -.045), (.37, .015)] + sp[2::2], 3)], .036, .014)
         vein([(s * x, y) for x, y in sm([(.0, -.52), (.16, -.40), (.36, -.33), (.52, -.19), (.60, -.02)])], .026, .009); vein([(s * x, y) for x, y in sm([(.01, -.70), (.12, -.62), (.26, -.58), (.34, -.49)])], .020, .007); vein([(s * x, y) for x, y in sm([(.36, -.33), (.50, -.36), (.62, -.30)])], .014, .006)
         vein([(s * x, y) for x, y in sm([(.06, -.18), (.09, .02), (.07, .20), (.12, .34)])], .018, .007)
-        for x, y, w in ((.60, -.02, .036), (.34, -.49, .028), (.62, -.30, .025), (.12, .34, .030), (.545, .40, .034)): ps.append(ball(0xfff8e0, S(s * x, y, .006), w, detail=1))
+        for x, y, w in ((.60, -.02, .036), (.34, -.49, .028), (.62, -.30, .025), (.12, .34, .030), (.545, .40, .036)): ps += [ball(0xfff8e0, S(s * x, y, .006), w, detail=2), disc_(S(s * x, y, .003), S(s * x, y) - S(s * x * .9, y * .9) + Vector((0, 0, .5)), w * 1.9, 0xffc9b8, 0xff8fa6, 10, .1, .004)]
+    # İçinde yüzen ışık tohumları
+    for x, y, w in ((-.20, .30, .018), (.24, .18, .022), (-.34, .10, .016), (.02, .52, .017), (.40, .66, .016), (-.62, .28, .014), (.72, .30, .017), (-.12, -.02, .014), (.30, -.16, .013), (-.40, -.20, .015)): ps.append(disc_(S(x, y, .006), (x * .6, y * .6, 1), w, 0xffffff, 0xffe3ea, 7, .6, .004))
     # Cam gibi parıltı: sol üst lob
     def shine(P_, w, k=.012): ps.append(patch([[S(x - u * w * m, y + v * w * m, k) for (x, y), (u, v), m in P_] , [S(x + u * w * m, y - v * w * m, k) for (x, y), (u, v), m in P_]], [[0xfff2f5] * len(P_), [0xffffff] * len(P_)], (0, 0, 1)))
     a = [(2.55 - 1.02 * t / 8) for t in range(9)]; shine([((-.50 + .47 * CO(q), .45 + .47 * SI(q)), (-CO(q), SI(q)), math.sin(PI * (i + .35) / 8.7) ** .6) for i, q in enumerate(a)], .050); ps.append(disc_(S(-.905, .52, .010), (-.7, .4, .8), .048, 0xffffff, 0xfff2f5, 9, .8, .010))

@@ -1,12 +1,12 @@
 """Atölyeler: boş arsa, değirmen + kanat, fırın, peynirhane + yayık çubuğu, reçelhane + tencere kapağı.
 Yerler src/world/factories.ts ile aynı: orijin binanın ortası, y=0, önü +z. Kamera arkasını görmediği için binaların arka yüzleri silinmiştir (`cull`): döndürülmez.
 
-  Yazı düzlemi (ölçek .6; boş tahtası modelde):  değirmen (0, 2.16, 1.78)  fırın (0, 2.30, 1.90)  peynirhane (0, 1.70, 1.40)  reçelhane (0, 1.98, 1.66)
+  Yazı düzlemi (ölçek .6; boş tahtası modelde):  değirmen (1.50, .92, 2.10; yerde, kapının sağında)  fırın (0, 2.30, 1.90)  peynirhane (0, 1.70, 1.40)  reçelhane (0, 1.98, 1.66)
      arsa: (0, 1.0, 1.9 x arsa ölçeği), ölçek .62.
   Hareketli parça:  ws_mill_sails orijin göbek -> (0, 3.35, 1.85), z ekseninde döner (önde kalması için z değişmesin)
      ws_creamery_dasher orijin kapağın üstü -> (1.72, .92, .85), yukarı .14 hoplar    ws_jam_lid orijin kapağın altı -> (1.92, 1.12, .75)
   Duman çıkışı:  fırın (1.1, 4.62, -.6)  peynirhane (.72, 3.92, -.55)  reçelhane (1.92, 1.25, .75)
-  Çarpışma: eski daireler yeter; eklenecekler (binaya göre x, z, r):  değirmen (-1.45, 1.25, .42)  fırın (-2.05, .85, .45)  peynirhane (1.15, 1.62, .34)  reçelhane (-.02, 1.55, 0) yok
+  Çarpışma: eski daireler yeter; eklenecekler (binaya göre x, z, r):  değirmen (-1.45, 1.25, .42) ve tabela (1.50, 1.95, .55)  fırın (-2.05, .85, .45)  peynirhane (1.15, 1.62, .34)  reçelhane (-.02, 1.55, 0) yok
   Üstteki balon (top): değirmen 5.6, fırın 4.6, peynirhane 4.6, reçelhane 4.7."""
 from kit import *
 from lib import _rgb
@@ -81,8 +81,13 @@ def mill():
         ps.append(lathe(OAK, [(.05, 0), (.036, .15), (.05, .30), (.0, .44)], (x * (Rb - .06), yb, z * (Rb - .06)), seg=6))
         if k < 8: a2 = -1.9 + (k + .5) * 3.8 / 8; ps.append(lathe(OAK_L, [(.034, 0), (.026, .15), (.034, .32)], (math.sin(a2) * (Rb - .06), yb, math.cos(a2) * (Rb - .06)), seg=5))
     ps.append(stem(OAK_D, [(math.sin(a) * (Rb - .06), yb + .37, math.cos(a) * (Rb - .06)) for a in np.linspace(-1.95, 1.95, 19)], .05, 6, True))
-    ps += board_(2.16, 1.78, 1.50, .54)
-    for q in (-1, 1): ps += at(flower_box(.50, (0xc9a7ff, 0xfff6e6, 0xffd45c), 4 + q, OAK_D, 4), (math.sin(q * .86) * (Rb - .02), yb + .36, math.cos(q * .86) * (Rb - .02)), (0, q * .86, 0))
+    for q in (-1, 0, 1): ps += at(flower_box(.62 if q == 0 else .50, (0xc9a7ff, 0xfff6e6, 0xffd45c), 4 + q, OAK_D, 5 if q == 0 else 4), (math.sin(q * .86) * (Rb - .02), yb + .36, math.cos(q * .86) * (Rb - .02)), (0, q * .86, 0))
+    # Tabela yerde, kapının sağında (balkonda kanatların arkasında kalıyordu): iki direk, boş tahta, tepesinde başak
+    ps += at(board_(.92, 2.10, 1.50, .54), (1.50, 0, 0))
+    for x in (.92, 2.08): ps += [post(OAK_D, x, 1.95, -.05, 1.24, .058, seg=8), ball(PLASTER_L, (x, 1.28, 1.95), .078, detail=2), stone_((x, .02, 1.97), (.15, .09, .13), x * 3, None, 8, 3, ry=.01)]
+    for s in (-1, 1):
+        for k in range(3): q = Vector((1.50 + s * (.05 + .10 * k), 1.20 + .035 * k, 2.03)); ps.append(spindle(0xffc53a, q, q + Vector((s * .17, .10 - .02 * k, .01)), .042, 4, .5, 0xffe08a))
+    ps += [ball(0xffe08a, (1.50, 1.215, 2.04), .055, detail=1)] + posy((1.30, 0, 2.06), (0xc9a7ff, 0xfff6e6, 0xffd45c), 6, .20, .068, 8) + ivy([(2.08, .05, 2.02), (2.05, .45, 2.03), (2.11, .85, 2.02)], 7, .11, 5, (0, .2, 1))
     # Pencereler
     for th, y in ((-.62, 2.42), (.62, 2.42)): ps += on_cyl(window_('arch', .36, .52, frame=OAK, sill=OAK_D), MR, th, y, .03)
     for th in (-1.02, 1.02): ps += on_cyl(window_('round', .34, frame=OAK), MR, th, 1.0, .06)
@@ -101,7 +106,7 @@ def mill():
         G = gableF(.92, .52, 3.92, .34, s, .1, .02, 0, 1.24, 'z', 0); ps += shingles(G, 2, 3, PLUM, PLUM_D, 7 + s, lift=.022, thick=.035); ps += slab(G, 0xc79a72, .05, 3, 2, edge=OAK_L, deck=PLUM_D); ps.append(beam(PLASTER_L, [G(1, t) + Vector((0, -.02, .03)) for t in (0, 1.04)], .06, .11, (0, 0, 1)))
     ps += ridge([(0, 3.95, 1.72), (0, 3.95, 1.3), (0, 3.95, .95)], PLASTER_L, .06, 6)
     # Kümeler: sağda un çuvalları, solda değirmen taşı ve başak demeti
-    ps += at(sack(0xfff0d8, 0xf2c14e, seed=1, tie=PLUM_D), (1.42, 0, 1.18), (0, .5, 0), 1.10); ps += at(sack(0xf6e4c6, 0xf2c14e, seed=2, tie=PLUM_D), (1.80, 0, .66), (0, 1.0, 0), .98); ps += at(sack(0xfff6e6, 0xf2c14e, seed=3, tie=PLUM_D), (1.86, 0, 1.24), (0, .2, .1), .72)
+    ps += at(sack(0xfff0d8, 0xf2c14e, seed=1, tie=PLUM_D), (1.52, 0, 1.00), (0, .5, 0), 1.10); ps += at(sack(0xf6e4c6, 0xf2c14e, seed=2, tie=PLUM_D), (1.96, 0, .48), (0, 1.0, 0), .98); ps += at(sack(0xfff6e6, 0xf2c14e, seed=3, tie=PLUM_D), (2.06, 0, 1.12), (0, .2, .1), .72)
     ms = [lathe(0xd8cbb8, [(.09, -.09), (.40, -.09), (.45, -.05), (.45, .05), (.40, .09), (.09, .09), (.09, -.09)], seg=20)] + [brick(0xa89a86, pol(k * TAU / 6, .25, .092), (.26, .012, .035), (0, -k * TAU / 6, 0)) for k in range(6)]
     ps += at(at(ms, rot=(math.pi / 2 - .30, 0, 0)), (-1.42, .43, 1.28), (0, -.62, 0))
     ps += at(wheat_sheaf(.95, 8), (-1.86, 0, .84), (0, .3, .12)); ps += posy((-1.02, 0, 1.72), (0xc9a7ff, 0xfff6e6), 5, .19, .07, 3); ps += posy((1.02, 0, 1.66), (0xffd45c, 0xfff6e6), 4, .17, .07, 6)
