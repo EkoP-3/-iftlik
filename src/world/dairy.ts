@@ -210,7 +210,7 @@ function footprints(): Obstacle[] {
   const o: [number, number, number][] = [
     [-1.45, -4.1, 0.55], [-0.5, -4.1, 0.55], // balyalar
     [1.05, -4.05, 0.4], [1.6, -3.85, 0.4], [2.1, -4.1, 0.4], // güğümler
-    [-2.1, 4.1, 0.35], [-2.02, 3.5, 0.28], [2.1, 4.1, 0.45], // kova, tabure, saman
+    [-2.1, 4.1, 0.35], [-2.02, 3.52, 0.28], [2.1, 4.1, 0.45], // kova, tabure, saman
   ];
   for (const s of [-1, 1]) {
     for (const z of [3.35, 0.9, -1.5, -3.95]) o.push([s * 3.0, z, 0.3]); // parmaklık direkleri
