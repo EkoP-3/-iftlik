@@ -2184,11 +2184,11 @@ async function boot(): Promise<void> {
     const p = player.position;
     if (where === 'house') {
       pushOut(interior.obstacles);
+      if (trapdoor.root.visible) pushOut(trapdoor.obstacles);
+      // Alçak ön duvar da duvardır; yalnız kapı aralığında eşiğe kadar gidilir.
       const r = Math.hypot(p.x, p.z);
-      if (r > ROOM_WALK_R && p.z < 4) { p.x *= ROOM_WALK_R / r; p.z *= ROOM_WALK_R / r; }
-      p.x = THREE.MathUtils.clamp(p.x, -ROOM_WALK_R, ROOM_WALK_R);
-      p.z = Math.min(p.z, 5.4);
-      if (p.z > 4 && Math.abs(p.x) > 3.2) p.x = Math.sign(p.x) * 3.2;
+      if (r > ROOM_WALK_R && !(p.z > 0 && Math.abs(p.x) < 0.7)) { p.x *= ROOM_WALK_R / r; p.z *= ROOM_WALK_R / r; }
+      p.z = Math.min(p.z, 5.5);
     } else if (where === 'dairy') {
       pushOut(dairy.obstacles);
       p.x = THREE.MathUtils.clamp(p.x, AISLE.minX, AISLE.maxX);

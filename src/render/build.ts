@@ -125,3 +125,17 @@ export function worldMesh(geo: THREE.BufferGeometry, o: { rim?: number; hides?: 
   if (o.hides) addOccluder(m);
   return m;
 }
+
+/** İç mekânın durağan parçası: kar tutmaz, önünü açmaz; modelin arka yüzleri silinmiştir. */
+export function roomMesh(geo: THREE.BufferGeometry, rim = 0.2): THREE.Mesh {
+  const m = vcMesh(geo, toon(0xffffff, { vertexColors: true, rim, open: true }));
+  m.customDepthMaterial = openShadow();
+  return m;
+}
+
+/** Işıksız çizilen model (kendi ışığını renginde taşır): pencere, ateş, lamba, kalp. */
+export function glowMesh(geo: THREE.BufferGeometry, o: { color?: number; add?: boolean } = {}): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, color: o.color ?? 0xffffff });
+  if (o.add) { mat.transparent = true; mat.blending = THREE.AdditiveBlending; mat.depthWrite = false; }
+  return autoLevel(new THREE.Mesh(geo, mat));
+}

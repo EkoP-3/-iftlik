@@ -9,6 +9,9 @@ import { setLevels } from './lod';
  * çağrılır (adlar bütün dosyalarda tek olmalı). Doku yoktur, renk ve gölge köşe rengindedir. Paket JS'e gömülüdür:
  * ağ isteği olmadan her yerde açılır. Kurallar: docs/MODELLER.md
  */
+/** Normal bileşeninin en büyük değeri (tools/models/pack.mjs ile aynı). */
+const NORMAL = 511;
+
 const geos = new Map<string, THREE.BufferGeometry>();
 
 type Head = [name: string, verts: number, step: number, x: number, y: number, z: number, near: number, mid: number, far: number, shadow: number, errMid: number, errFar: number, roof: number];
@@ -33,14 +36,14 @@ export async function loadModels(): Promise<void> {
   /** Fark kodlu bileşenler: her bileşen ayrı akış. */
   const comps = (n: number, k: number): Int32Array => {
     const d = planes(n * k), out = new Int32Array(n * k);
-    for (let c = 0; c < k; c++) for (let i = 0, v = 0; i < n; i++) { v += unzig(d[c * n + i]); out[i * k + c] = v; }
+    for (let c = 0; c < k; c++) for (let i = 0, v = 0; i < n; i++) { v = (v + unzig(d[c * n + i])) & 0xffff; out[i * k + c] = v; }
     return out;
   };
   const index = (n: number, first: boolean): THREE.BufferAttribute => {
     const d = planes(n);
     let next = 0, prev = 0;
     for (let i = 0; i < n; i++) {
-      if (first) { const v = next - d[i]; if (d[i] === 0) next++; d[i] = v; } else { prev += unzig(d[i]); d[i] = prev; }
+      if (first) { const v = next - d[i]; if (d[i] === 0) next++; d[i] = v; } else { prev = (prev + unzig(d[i])) & 0xffff; d[i] = prev; }
     }
     return new THREE.BufferAttribute(d, 1);
   };
@@ -50,9 +53,9 @@ export async function loadModels(): Promise<void> {
     const q = comps(n, 3), oct = comps(n, 2), c = comps(n, 3);
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
     const o = [x, y, z];
-    for (let i = 0; i < n * 3; i++) { pos[i] = o[i % 3] + q[i] * step; col[i] = c[i] / 255; }
+    for (let i = 0; i < n * 3; i++) { pos[i] = o[i % 3] + q[i] * step; col[i] = (c[i] / 255) ** 2; }
     for (let i = 0; i < n; i++) {
-      let nx = (oct[i * 2] / 1023) * 2 - 1, ny = (oct[i * 2 + 1] / 1023) * 2 - 1;
+      let nx = (oct[i * 2] / NORMAL) * 2 - 1, ny = (oct[i * 2 + 1] / NORMAL) * 2 - 1;
       const nz = 1 - Math.abs(nx) - Math.abs(ny);
       if (nz < 0) { const t = nx; nx = (1 - Math.abs(ny)) * (t < 0 ? -1 : 1); ny = (1 - Math.abs(t)) * (ny < 0 ? -1 : 1); }
       const l = Math.hypot(nx, ny, nz) || 1;
