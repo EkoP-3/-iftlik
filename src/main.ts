@@ -802,10 +802,18 @@ async function boot(): Promise<void> {
     return (GUEST_BY_ID[g].y ?? 0) + (c ? c.height : 1.2);
   };
   const npcHead = (g: GiverId) => npcPos(g).setY(npcTop(g));
-  /** Konuşurken oyuncunun durduğu yer: figürün yanı (kamera ikisini birden görsün). */
+  /**
+   * Konuşurken oyuncunun durduğu yer: hep figürün yanı (kameranın tarafında dursa figürü örterdi).
+   * Yakın yan doluysa öbür yan, ikisi de doluysa oyuncunun geldiği yön.
+   */
   const talkSpot = (g: GiverId) => {
     if (g === 'nine') return TALK_SPOT.clone();
-    const gp = guestPos(g);
+    const gp = guestPos(g), near = player.position.x < gp.x ? -1 : 1;
+    const walls = guestHome(g) === 'house' ? interior.obstacles : outsideObstacles;
+    for (const side of [near, -near]) {
+      const spot = gp.clone().add(new THREE.Vector3(side * 1.25, 0, 0.35));
+      if (walls.every((o) => Math.hypot(spot.x - o.x, spot.z - o.z) >= o.r + 0.35)) return spot;
+    }
     const dir = player.position.clone().sub(gp).setY(0);
     if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
     return gp.add(dir.normalize().multiplyScalar(1.3));
