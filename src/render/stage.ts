@@ -46,6 +46,9 @@ export const view: View = {
   eye: new THREE.Vector3(), frustum: new THREE.Frustum(), shadowBox: null, low: false,
 };
 
+/** Yüksek kalitede piksel oranı sınırı (main.ts ile aynı). */
+const MAX_RATIO = 1.5;
+
 /** Oyunun çizicisine bir kez takılır. Takılmayan çizicilerde (portre vb.) modeller hep en ayrıntılı hâliyle çizilir. */
 export function installStage(renderer: THREE.WebGLRenderer): void {
   const draw = renderer.render.bind(renderer);
@@ -68,7 +71,11 @@ export function installStage(renderer: THREE.WebGLRenderer): void {
     view.eye.setFromMatrixPosition(cam.matrixWorld);
     view.frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     view.shadowBox = null;
-    view.low = isLowGraphics();
+    if (view.low !== isLowGraphics()) {
+      view.low = !view.low;
+      // Yavaş cihaz: çözünürlük de iner (piksel işi yaklaşık yarıya düşer).
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, view.low ? 1.1 : MAX_RATIO));
+    }
     // Ekranda bir birimin kaç piksel ettiği (büyük ekranda sınırlı: üçgen sayısı ekranla sınırsız büyümesin).
     const k = Math.min(1300, renderer.getDrawingBufferSize(size).y / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)));
     pass.tol = (view.low ? 2.6 : 1.1) / k;

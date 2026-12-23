@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { NOISE, timeUniform } from '../render/surfaces';
+import { NOISE, surfUniforms, timeUniform } from '../render/surfaces';
 import { toon } from '../render/toon';
 
 /**
@@ -19,6 +19,7 @@ export function buildWater(islands: { x: number; z: number; r: number }[], winte
   const deep = new THREE.Color(winter ? 0x5aa9d6 : 0x41b6ea);
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = timeUniform;
+    shader.uniforms.uSurfOn = surfUniforms.uSurfOn;
     shader.uniforms.uIsl = { value: isl };
     shader.uniforms.uShallow = { value: shallow };
     shader.uniforms.uDeep = { value: deep };
@@ -30,7 +31,7 @@ export function buildWater(islands: { x: number; z: number; r: number }[], winte
       .replace('#include <common>', `#include <common>
         ${NOISE}
         varying vec2 vWXZ;
-        uniform float uTime;
+        uniform float uTime, uSurfOn;
         uniform vec3 uIsl[2];
         uniform vec3 uShallow;
         uniform vec3 uDeep;`)
@@ -45,7 +46,7 @@ export function buildWater(islands: { x: number; z: number; r: number }[], winte
         col = mix(vec3(${winter ? '0.72, 0.86, 0.90' : '0.93, 0.90, 0.66'}), col, smoothstep(-0.2, 1.7, d));
         // Sığ suda oynaşan ışık ağı
         float shallowK = 1.0 - smoothstep(1.5, 9.0, dd);
-        if (shallowK > 0.01) {
+        if (shallowK > 0.01 && uSurfOn > 0.5) {
           // İki en yakın hücre merkezinin farkı: ince, titreşen ağ çizgileri
           vec2 q = vWXZ * 0.62 + vec2(sin(vWXZ.y * 0.7 + t * 0.4), cos(vWXZ.x * 0.6 - t * 0.35)) * 0.16;
           vec2 qi = floor(q), qf = fract(q);

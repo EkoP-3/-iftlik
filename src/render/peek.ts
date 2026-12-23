@@ -34,7 +34,7 @@ export const PEEK_BODY = /* glsl */ `
     float pu = dot(poff, pup);
     poff += pup * max(pu, 0.0) * 0.75;
     float prad = length(poff) * plen / max(pt, 0.1);
-    float pk = (1.0 - smoothstep(1.55, 3.1, prad)) * smoothstep(plen - 0.55, plen - 1.5, pt);
+    float pk = (1.0 - smoothstep(1.55, 3.1, prad)) * (1.0 - smoothstep(plen - 1.5, plen - 0.55, pt));
     if (peekDither(gl_FragCoord.xy) < pk * uPeek.w * 0.97) discard;
   }
 `;
@@ -90,10 +90,10 @@ export function watchPeek(scene: THREE.Object3D, focus: THREE.Vector3): void {
   beforeDraw(scene, (v) => step(v, focus), -5);
 }
 
-/** Baş, göğüs ve iki yandan kaçı kapalı (0–4): tek bir dal için açılıp kapanmasın. */
+/** Ne kadarı kapalı: göğüs 2, baş ve iki yan 1'er puan. Tek bir dal için açılıp kapanmasın diye 2 puan aranır. */
 function blocked(v: View, p: THREE.Vector3): number {
   let n = 0;
-  for (const [dx, y] of [[0, 1.55], [0, 0.8], [-0.4, 1.1], [0.4, 1.1]] as const) {
+  for (const [dx, y, puan] of [[0, 0.75, 2], [0, 1.55, 1], [-0.4, 1.1, 1], [0.4, 1.1, 1]] as const) {
     probe.set(p.x + dx, p.y + y, p.z);
     ray.far = probe.distanceTo(v.eye) - 0.9;
     ray.set(v.eye, probe.sub(v.eye).normalize());
@@ -104,8 +104,9 @@ function blocked(v: View, p: THREE.Vector3): number {
       scratch.matrixWorld.copy(o.m);
       hits.length = 0;
       scratch.raycast(ray, hits);
-      if (hits.length) { n++; break; }
+      if (hits.length) { n += puan; break; }
     }
+    if (n >= 2) break;
   }
   return n;
 }
