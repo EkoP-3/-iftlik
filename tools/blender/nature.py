@@ -36,39 +36,41 @@ def _spread(fs, n, r, ok, gap):
     return out
 
 
+def _near(g, blobs):
+    """Her nokta için en yakın küme: kümenin kendi yüksekliği (-1..1), merkezden yön, oyuk derinliği (iki kümenin arasında 1)."""
+    D, L, V = [], [], []
+    for p, s in blobs:
+        s = np.array((s,) * 3 if isinstance(s, (int, float)) else s); q = (g - np.array(p)) / s; D.append(np.linalg.norm(q, axis=1)); L.append(q[:, 1]); V.append(q / s)
+    D, L, V = np.array(D), np.array(L), np.array(V); k = D.argmin(0); i = np.arange(len(g)); o = np.sort(D, 0)
+    v = V[k, i]; return L[k, i], v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-6), np.clip(1 - (o[1] - o[0]) / .30, 0, 1)
+
+
 def _tint(g, lo, hi, blobs):
     """Taç tonu: altı serin koyu, ortası gövde, tepesi sarıya kayan açık (mevsim rengiyle çarpılır).
-    Yarısı bütün tacın, yarısı kendi kümesinin yüksekliğinden: kümelerin üstü aydınlık, aralarındaki oyuk koyu kalır."""
-    best = np.full(len(g), -9.); loc = np.zeros(len(g))
-    for p, s in blobs:
-        s = np.array((s,) * 3 if isinstance(s, (int, float)) else s); q = (g - np.array(p)) / s; d = -np.linalg.norm(q, axis=1)
-        w = d > best; best[w] = d[w]; loc[w] = q[w, 1]
-    t = np.clip(.42 * (g[:, 1] - lo) / (hi - lo) + .58 * (loc * .5 + .5) + .02, 0, 1)[:, None]
-    a, m, b = np.array([.36, .52, .62]), np.array([.76, .81, .78]), np.array([1.0, 1.0, .70])
+    Büyük pay kendi kümesinin yüksekliğinden: her kümenin tepesi aydınlık, dibi ve aralarındaki oyuk koyu; 3-4 büyük yaprak kümesi okunur."""
+    loc, _, dip = _near(g, blobs)
+    t = np.clip(.30 * (g[:, 1] - lo) / (hi - lo) + .70 * np.clip(loc * .58 + .46, 0, 1) - .40 * dip * (loc < .6) + .05, 0, 1)[:, None]
+    a, m, b = np.array([.24, .42, .55]), np.array([.72, .79, .76]), np.array([1.0, 1.0, .64])
     return np.where(t < .5, a + (m - a) * t * 2, m + (b - m) * (t * 2 - 1))
 
 
-def pom(p, n, s, r, seg=5):
-    """Yaprak demeti: yüzeyden taşan, kenarı loplu kabarık yastık (3*seg üçgen). Rengini ve normalini kütleden alır."""
-    n = Vector(n).normalized(); t = n.cross(Vector((.13, .97, .2))).normalized(); u = n.cross(t)
-    ph = r.random() * 6.28; bm = bmesh.new()
-    top = bm.verts.new(P(p + n * s * .42))
-    A = [bm.verts.new(P(p + (t * math.cos(ph + k * 6.283 / seg) + u * math.sin(ph + k * 6.283 / seg)) * s * r.uniform(.88, 1.08) - n * s * .10)) for k in range(seg)]
-    M = [bm.verts.new(P(p + (t * math.cos(ph + (k + .5) * 6.283 / seg) + u * math.sin(ph + (k + .5) * 6.283 / seg)) * s * .74 + n * s * .10)) for k in range(seg)]
-    for k in range(seg):
-        bm.faces.new((top, A[k], M[k])); bm.faces.new((top, M[k], A[(k + 1) % seg]))
-    bm.normal_update()
-    if sum((f.normal for f in bm.faces), Vector()).dot(P(n)) < 0:
-        for f in bm.faces: f.normal_flip()
-    from lib import _obj
-    return _obj(bm, WHITE)
+def _lobes(o, core, blobs, k=.86, own=.55):
+    """Kütle normali ile kümenin kendi yönünü karıştırır: her küme ayrı bir topmuş gibi aydınlanır."""
+    from mathutils.bvhtree import BVHTree as T
+    t = T.FromPolygons([v.co for v in core.data.vertices], [tuple(p.vertices) for p in core.data.polygons]); vn = [v.normal for v in core.data.vertices]
+    g = coords(o); N = []
+    for q in g:
+        f = t.find_nearest(P(q)); p = core.data.polygons[f[2]]; w = [1 / max((core.data.vertices[i].co - f[0]).length, 1e-4) for i in p.vertices]
+        n = sum((vn[i] * x for i, x in zip(p.vertices, w)), Vector()); N.append((n.x, n.z, -n.y))
+    N = np.array(N); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6); d = _near(g, blobs)[1]
+    return soften(o, lambda _: N * (1 - own) + d * own, k)
 
 
 def crown(i, blobs, nleaf, seed, core_tris=460):
     """Taç: kaynaşmış kütle + kenarı kıran yaprak demetleri; hepsi kütlenin normaliyle aydınlanır (kırık cam gibi parlamaz).
     Orijin: taç merkezi (oyunda y=2.0). Döner: taç, meyveleri, çiçekleri (üçü de aynı orijinde)."""
     r = random.Random(seed)
-    core = fuse([ball(WHITE, p, s) for p, s in blobs], .10, 5, core_tris)
+    core = fuse([ball(WHITE, p, s) for p, s in blobs], .08, 3, core_tris)
     fs = _sur(core); g = coords(core); lo, hi = g[:, 1].min(), g[:, 1].max()
     ls = []
     for c, n, _ in _spread(fs, nleaf, r, lambda c, n: n.y > -.45, .5):
@@ -77,16 +79,16 @@ def crown(i, blobs, nleaf, seed, core_tris=460):
         ls.append(o)
     body = core.copy(); body.data = core.data.copy(); bpy.context.collection.objects.link(body)
     o = join([body, *ls], f't_crown{i}')
-    soft_normals(o, core, .86)
+    _lobes(o, core, blobs)
     shade(o, lambda q: _tint(q, lo, hi, blobs))
-    ff = _spread([f for f in fs], 9, random.Random(seed + 7), lambda c, n: -.25 < n.y < .8 and c.y > lo + .42, .85)
+    ff = _spread([f for f in fs], 9, random.Random(seed + 7), lambda c, n: -.15 < n.y < .8 and c.y > lo + .78, .85)
     fb = _spread([f for f in fs], 13, random.Random(seed + 9), lambda c, n: n.y > -.1, .7)
     return o, join([w for k, f in enumerate(ff) for w in apple_(f[0], f[1], k)], f't_crown{i}_fruit'), join([bloom(f[0], f[1], k) for k, f in enumerate(fb)], f't_crown{i}_bloom'), core
 
 
 def apple_(c, n, k):
-    """Dala asılı elma: yüzeyin biraz dışında, taca gömülü durur. 60 üçgen."""
-    p = c + n * .075 - Vector((0, .05, 0)); s = (1.0, .9, 1.08)[k % 3]
+    """Elma: beşte ikisi yaprağa gömülü durur. 60 üçgen."""
+    p = c + n * .035 - Vector((0, .02, 0)); s = (1.0, .9, 1.08)[k % 3]
     a = lathe(0xff5a50, [(0, -.135), (.085, -.125), (.15, -.02), (.135, .075), (.05, .10), (0, .07)], seg=8)
     blend(a, 0xffc65a, lambda g: np.clip(.05 + .5 * g[:, 0] * (1, -1)[k % 2] / .15 - g[:, 1] * 2, 0, .4))
     a['aci'] = 180; soften(a, (0, 0, 0), .5)
@@ -98,7 +100,7 @@ def apple_(c, n, k):
 def bloom(c, n, k):
     """Beş yapraklı bahar çiçeği: 25 üçgen, kabarıklığı normalden."""
     u = (n + Vector((0, .25, .15))).normalized(); s = (.17, .145, .16)[k % 3]
-    return join(petals(tuple(c + n * .10), s, 5, tuple(u), .62, (0xffc4dd, 0xffd6e6, 0xffb3d2)[k % 3], 0xffd45c, .3, .16))
+    return join(petals(tuple(c + n * .088), s, 5, tuple(u), .62, (0xffc4dd, 0xffd6e6, 0xffb3d2)[k % 3], 0xffd45c, .3, .16))
 
 
 def stump():
