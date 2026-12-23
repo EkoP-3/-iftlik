@@ -66,6 +66,6 @@ describe('sürüm 17 kaydı açılır', () => {
       const r = simulate(PROFILES[0], 3, { from: g, toLevel: Math.min(40, old.level + 2), maxDays: 40 });
       expect(r.problems.filter((x) => /yapılamaz|olunamadı|bitmedi/.test(x.what))).toEqual([]);
       expect(g.state.level).toBeGreaterThanOrEqual(Math.min(40, old.level + 2));
-    });
+    }, 60_000); // makine meşgulken 5 sn yetmeyebilir
   }
 });

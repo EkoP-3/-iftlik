@@ -156,6 +156,8 @@ async function boot(): Promise<void> {
   setSeasonLook(season);
   document.body.style.background = `linear-gradient(${season.sky[0]} 0%, ${season.sky[1]} 70%)`;
   const noPopups = params.has('nopop');
+  /** Yerel saat (0–24); ?saat= ile denenebilir. */
+  const localHour = () => (params.has('saat') ? Number(params.get('saat')) : new Date(now()).getHours());
 
   await loadModels();
 
@@ -216,8 +218,6 @@ async function boot(): Promise<void> {
   ];
 
   // Çevre canlılığı: kuş, kelebek, böcek, balık, toz, yaprak. Ekin, çimen ve çiçek oyuncudan yana eğilir.
-  /** Yerel saat (0–24); ?saat= ile denenebilir. */
-  const localHour = () => (params.has('saat') ? Number(params.get('saat')) : new Date(now()).getHours());
   const ambient = buildAmbient({
     flowers: flowerField(),
     perches: env.perches,
