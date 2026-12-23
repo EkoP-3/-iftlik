@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BEACH_OUT, buildBeach, buildWater } from './water';
+import { bendNear } from './ambient';
 import { setSurf, tagWood } from '../render/surfaces';
 import { seasonLook } from './season';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
@@ -126,6 +127,8 @@ function cloud(r: () => number): THREE.BufferGeometry {
 export interface Environment {
   group: THREE.Group;
   obstacles: Obstacle[];
+  /** Kuşların konacağı çit direği başları. */
+  perches: THREE.Vector3[];
   update(time: number, dt: number): void;
 }
 
@@ -187,9 +190,21 @@ export function fenceGeometry(lines: [x0: number, z0: number, x1: number, z1: nu
 /**
  * Çiçekler: her biçim tek çizim, rengi kopya başına. Modelin yalnız beyaz yaprakları boyanır, sap ve göbek kendi renginde kalır.
  */
+const flowerSpots: THREE.Vector3[] = [];
+
+/** Dikilen bütün çiçeklerin yerleri (kelebek ve uğur böceği konar). Çizilmez: yalnız konumları okunur. */
+export function flowerField(): THREE.InstancedMesh | null {
+  if (!flowerSpots.length) return null;
+  const m = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial(), flowerSpots.length);
+  m.name = 'flowers';
+  const t = new THREE.Matrix4();
+  flowerSpots.forEach((p, i) => m.setMatrixAt(i, t.makeTranslation(p)));
+  return m;
+}
+
 export function flowerFlocks(group: THREE.Object3D): (x: number, z: number, color: number, r: () => number) => void {
   const n = hasModel('flower_0') ? 4 : 1;
-  const mat = worldToon({ rim: 0, tintWhite: true, sway: 0.25 });
+  const mat = bendNear(worldToon({ rim: 0, tintWhite: true, sway: 0.25 }), 0.3, 0.7, 0.25);
   const fallback = () => {
     const p: THREE.BufferGeometry[] = [part(G.cylinderLow, 0x5fae45, [0, 0.08, 0], [0, 0, 0], [0.014, 0.17, 0.014]), part(G.sphereLow, 0xffd23f, [0, 0.2, 0], [0, 0, 0], [0.045, 0.03, 0.045])];
     for (let i = 0; i < 5; i++) {
@@ -200,7 +215,10 @@ export function flowerFlocks(group: THREE.Object3D): (x: number, z: number, colo
   };
   const flocks = Array.from({ length: n }, (_, i) => new Flock(hasModel('flower_0') ? modelGeo(`flower_${i}`) : fallback(), mat, { cast: false, far: 32, lowShare: 0.6 }));
   for (const f of flocks) group.add(f.group);
-  return (x, z, color, r) => flocks[Math.floor(r() * n)].at(x, 0, z, r() * 6.28, 0.85 + r() * 0.5, color);
+  return (x, z, color, r) => {
+    flowerSpots.push(new THREE.Vector3(x, 0, z));
+    flocks[Math.floor(r() * n)].at(x, 0, z, r() * 6.28, 0.85 + r() * 0.5, color);
+  };
 }
 const PETAL = new THREE.IcosahedronGeometry(1, 0);
 
@@ -221,7 +239,7 @@ function tuftGeometry(r: () => number): THREE.BufferGeometry {
 
 /** Rüzgârda salınan çimen öbekleri. Kışın karın altından az sayıda, solgun çıkar. */
 export function grassTufts(grass: number, count: number, place: () => [number, number] | null, r: () => number): THREE.Group {
-  const f = new Flock(tuftGeometry(r), toon(0xffffff, { vertexColors: true, rim: 0, sway: 0.9 }), { cast: false, far: 30, lowShare: 0.45 });
+  const f = new Flock(tuftGeometry(r), bendNear(toon(0xffffff, { vertexColors: true, rim: 0, sway: 0.9 }), 0.5, 0.75, 0.3), { cast: false, far: 30, lowShare: 0.45 });
   f.group.name = 'tufts';
   const snowy = winter();
   const base = new THREE.Color(snowy ? 0xc3cf9e : grass);
@@ -378,7 +396,12 @@ export function buildEnvironment(): Environment {
   group.add(vcMesh(fenceGeometry([[fx0, fz0, fx1, fz0, 8], [fx1, fz0, fx1, fz1, 8]]), vc()));
   obstacles.push(...Array.from({ length: 9 }, (_, i) => ({ x: fx0 + (i * (fx1 - fx0)) / 8, z: fz0 - 0.3, r: 0.5 })));
   obstacles.push(...Array.from({ length: 9 }, (_, i) => ({ x: fx1 + 0.3, z: fz0 + (i * (fz1 - fz0)) / 8, r: 0.5 })));
+  // Direk başları: kuşlar buraya konar.
+  const top = hasModel('fence_post') ? (modelGeo('fence_post').boundingBox ?? new THREE.Box3().setFromBufferAttribute(modelGeo('fence_post').getAttribute('position') as THREE.BufferAttribute)).max.y : 0.8;
+  const perches: THREE.Vector3[] = [];
   for (let i = 0; i <= 8; i++) {
+    perches.push(new THREE.Vector3(fx0 + (i * (fx1 - fx0)) / 8, top, fz0));
+    if (i) perches.push(new THREE.Vector3(fx1, top, fz0 + (i * (fz1 - fz0)) / 8));
     contact.add(fx0 + (i * (fx1 - fx0)) / 8, fz0, 0.26, 0.24, 0, 0.6);
     if (i) contact.add(fx1, fz0 + (i * (fz1 - fz0)) / 8, 0.26, 0.24, 0, 0.6);
   }
@@ -457,6 +480,7 @@ export function buildEnvironment(): Environment {
   return {
     group,
     obstacles,
+    perches,
     update(_time: number, dt: number) {
       for (const c of clouds) {
         c.position.x += dt * 0.6;

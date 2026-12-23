@@ -58,8 +58,8 @@ import { cropFruitColor } from './world/crops3d';
 import { BASEMENT_ENTRY, BASEMENT_EXIT, BASEMENT_WALK_R, buildBasement, buildTrapdoor, HEART_FRONT, HEART_POS, TRAPDOOR_POS } from './world/basement';
 import { AISLE, buildDairy, COW_FRONT, COW_SPOTS, DAIRY_ENTRY, DAIRY_EXIT } from './world/dairy';
 import { BoardView, type NoteState } from './world/board';
-import { buildEnvironment } from './world/environment';
-import { bendNear, buildAmbient } from './world/ambient';
+import { buildEnvironment, flowerField } from './world/environment';
+import { buildAmbient } from './world/ambient';
 import { buildFestivalTent } from './world/festival';
 import { setSeasonLook, Weather } from './world/season';
 import { buildInterior, EXIT_POS, INTERIOR_ENTRY, NINE_POS, ROOM_WALK_R, TALK_SPOT } from './world/interior';
@@ -207,11 +207,9 @@ async function boot(): Promise<void> {
   ];
 
   // Çevre canlılığı: kuş, kelebek, böcek, balık, toz, yaprak. Ekin, çimen ve çiçek oyuncudan yana eğilir.
-  bendNear(toon(0xffffff, { vertexColors: true, sway: 0.1 })); // ekinler (plots.ts ile aynı malzeme)
-  bendNear(toon(0xffffff, { vertexColors: true, rim: 0, sway: 0.9 }), 0.5, 0.75, 0.3); // çimen öbekleri
-  bendNear(toon(0xffffff, { vertexColors: true, rim: 0 }), 0.3, 0.7, 0.25); // çiçekler
   const ambient = buildAmbient({
-    flowers: env.group.children.find((o): o is THREE.InstancedMesh => (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).count === 140) ?? null,
+    flowers: flowerField(),
+    perches: env.perches,
     obstacles: outsideObstacles,
     treeUp: (i) => treePhase(game.state, game.state.trees[i], now()).kind === 'standing',
     hour: params.has('saat') ? () => Number(params.get('saat')) : undefined,

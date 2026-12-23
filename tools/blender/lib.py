@@ -73,6 +73,14 @@ def box(color, pos, size, rot=(0, 0, 0), bevel=0.04, seg=2):
     return place(_obj(bm, color), pos, rot)
 
 
+def brick(color, pos, size, rot=(0, 0, 0)):
+    """Pahsız kutu (12 üçgen): çok küçük ayrıntılar için."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    bmesh.ops.scale(bm, vec=(size[0], size[2], size[1]), verts=bm.verts)
+    return place(_obj(bm, color), pos, rot)
+
+
 def lathe(color, prof, pos=(0, 0, 0), rot=(0, 0, 0), scale=1, seg=32, close=False):
     """Profil [(yarıçap, y)...] y ekseni çevresinde döner."""
     bm = bmesh.new()
@@ -160,6 +168,117 @@ def leaf(color, pos, normal, size, width=0.55, cup=0.25, spin=0.0):
         fc.normal_update()
         if fc.normal.dot(P(n)) < 0: fc.normal_flip()
     return _obj(bm, color)
+
+
+# --- Az üçgenli bitki şekilleri (kalabalık sahneler için) --------------------------------------
+
+def _rgb(c):
+    return lin(c) if isinstance(c, (int, np.integer)) else np.asarray(c, float)
+
+
+def mix(a, b, t):
+    """İki rengin (0xRRGGBB ya da doğrusal) karışımı, doğrusal dizi döner."""
+    return _rgb(a) * (1 - t) + _rgb(b) * t
+
+
+def patch(rows, cols, hint=None, both=False):
+    """Nokta satırlarından yüzey. Satırlar eşit uzunlukta ya da tek noktalı (uç) olur; cols nokta başına renk.
+    hint: ön yüzün baktığı yön. both: arka yüz de örülür (gölge düşsün, alttan boş görünmesin)."""
+    bm = bmesh.new()
+    cs = []
+    for side in range(2 if both else 1):
+        vs = [[bm.verts.new(P(p)) for p in row] for row in rows]
+        cs += [_rgb(c) for row in cols for c in row]
+        fs = []
+        for a, b in zip(vs, vs[1:]):
+            for i in range(max(len(a), len(b)) - 1):
+                q = [a[0], b[i + 1], b[i]] if len(a) == 1 else [a[i], a[i + 1], b[0]] if len(b) == 1 else [a[i], a[i + 1], b[i + 1], b[i]]
+                fs.append(bm.faces.new(q))
+        for f in fs: f.normal_update()
+        want = P(hint) if hint is not None else Vector((0, 0, 1))
+        if (sum((f.normal * f.calc_area() for f in fs), Vector()).dot(want) < 0) != (side == 1):
+            for f in fs: f.normal_flip()
+    return _obj(bm, np.array(cs))
+
+
+def blade(c0, c1, pts, widths, fold=.35, side=None, vein=None, both=True):
+    """Kıvrılan şerit yaprak: pts orta damar, widths yarı genişlik (son nokta uçtur). fold>0 oluk, <0 sırt.
+    side: genişlik yönü (verilmezse yana). Renk dipten uca c0 -> c1, damar açık."""
+    pts = [Vector(p) for p in pts]
+    n = len(pts)
+    rows, cols = [], []
+    up = Vector((0, 1, 0))
+    hint = Vector()
+    for i, p in enumerate(pts):
+        d = (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized()
+        s = Vector(side) if side is not None else d.cross(up)
+        s = (s if s.length > 1e-3 else Vector((1, 0, 0))).normalized()
+        nr = s.cross(d).normalized()
+        if side is None and nr.y < 0: nr = -nr
+        hint += nr
+        t = i / (n - 1)
+        c = mix(c0, c1, t)
+        w = widths[i]
+        if i == n - 1 and w == 0:
+            rows.append([p]); cols.append([c])
+        elif fold is None:
+            rows.append([p - s * w, p + s * w]); cols.append([c, c])
+        else:
+            rows.append([p - s * w + nr * fold * w, p, p + s * w + nr * fold * w])
+            cols.append([c, mix(c, vein, .5) if vein is not None else c * 1.12, c])
+    return patch(rows, cols, hint, both)
+
+
+def stem(color, pts, radii, seg=4, tip=False):
+    """Seyrek boru (ara nokta eklemez): 2*seg üçgen/parça."""
+    pts = [Vector(p) for p in pts]
+    if isinstance(radii, (int, float)): radii = [radii] * len(pts)
+    bm = bmesh.new(); rings = []
+    up = Vector((.31, .2, .93)).normalized()
+    for i, p in enumerate(pts):
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        a = d.cross(up).normalized(); b = a.cross(d).normalized()
+        up = b
+        rings.append([bm.verts.new(P(p + (a * math.cos(2 * math.pi * k / seg) + b * math.sin(2 * math.pi * k / seg)) * radii[i])) for k in range(seg)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(seg): bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
+    if tip:
+        d = (pts[-1] - pts[-2]).normalized()
+        t = bm.verts.new(P(pts[-1] + d * radii[-1]))
+        for k in range(seg): bm.faces.new((rings[-1][k], rings[-1][(k + 1) % seg], t))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    c = sum((f.normal.dot(f.calc_center_median() - (P(pts[0]) + P(pts[-1])) / 2) for f in bm.faces))
+    if c < 0:
+        for f in bm.faces: f.normal_flip()
+    return _obj(bm, color)
+
+
+def spindle(color, a, b, r, seg=4, at=.45, top=None):
+    """a -> b ekseninde iğ (tane, tomurcuk): 2*seg üçgen. top: uç rengi."""
+    a, b = Vector(a), Vector(b); d = (b - a); m = a + d * at; d = d.normalized()
+    u = d.cross(Vector((.13, .21, .97))).normalized(); v = d.cross(u)
+    bm = bmesh.new()
+    A, Bv = bm.verts.new(P(a)), bm.verts.new(P(b))
+    rg = [bm.verts.new(P(m + (u * math.cos(2 * math.pi * k / seg) + v * math.sin(2 * math.pi * k / seg)) * r)) for k in range(seg)]
+    for k in range(seg):
+        bm.faces.new((A, rg[k], rg[(k + 1) % seg])); bm.faces.new((Bv, rg[(k + 1) % seg], rg[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    c0 = _rgb(color); c1 = _rgb(top) if top is not None else c0
+    return _obj(bm, np.array([c0 * .86, c1] + [(c0 + c1) / 2] * seg))
+
+
+def fan(center, outline, c0, c1, hint, both=False, closed=True):
+    """Ortası kabarık yelpaze yüzey (loplu yaprak, yıldız): üçgen = nokta sayısı."""
+    bm = bmesh.new(); cs = []
+    n = len(outline)
+    for side in range(2 if both else 1):
+        m = bm.verts.new(P(center)); vs = [bm.verts.new(P(p)) for p in outline]
+        cs += [_rgb(c0)] + [_rgb(c1[i]) if isinstance(c1, (list, tuple)) else _rgb(c1) for i in range(n)]
+        fs = [bm.faces.new((m, vs[i], vs[(i + 1) % n])) for i in range(n if closed else n - 1)]
+        for f in fs: f.normal_update()
+        if (sum((f.normal * f.calc_area() for f in fs), Vector()).dot(P(hint)) < 0) != (side == 1):
+            for f in fs: f.normal_flip()
+    return _obj(bm, np.array(cs))
 
 
 # --- İşlemler -------------------------------------------------------------------------------
@@ -310,10 +429,69 @@ def ao(objs, dist=1.2, strength=0.6, rays=28, ground=True, tint=(0.55, 0.38, 0.4
 
 
 def finish(o, angle=38):
-    """Keskin kenarları belirler, geri kalanı yumuşak gölgeler."""
+    """Keskin kenarları belirler, geri kalanı yumuşak gölgeler. Nesnede `o['aci']` varsa eşik odur (yaprak, bez: 60-80)."""
+    if o.get('hazir'):  # `cull` normalleri zaten sabitledi
+        o.data.color_attributes.active_color = o.data.color_attributes['Col']
+        return o
+    angle = o.get('aci', angle)
     o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
     o.data.set_sharp_from_angle(angle=math.radians(angle))
     o.data.color_attributes.active_color = o.data.color_attributes['Col']
+    return o
+
+
+SUN = Vector((9, 18, 7)).normalized()  # oyundaki güneş yönü (src/main.ts)
+
+
+def cull(o, blockers=(), yaw=42, pitch=(18, 76), sun=SUN, ground=True, small=.0025):
+    """Kameranın hiçbir zaman göremeyeceği üçgenleri siler (oyunda kamera hep güneyden bakar, dönmez).
+    Gölge haritası güneşe arka dönük yüzleri çizer: gölgeyi delecek olanlar (alanı `small` üstü) bırakılır. Kenar yumuşaklığı korunur.
+    Yalnız yönü sabit duran, dışarıdaki yapılarda kullan; en son çağır (ao'dan sonra)."""
+    finish(o)
+    me = o.data
+    vs = [v.co.copy() for v in me.vertices]
+    ps = [tuple(p.vertices) for p in me.polygons]
+    allv, allp = list(vs), list(ps)
+    for b in blockers:
+        k = len(allv); allv += [v.co.copy() for v in b.data.vertices]; allp += [tuple(i + k for i in p.vertices) for p in b.data.polygons]
+    tree = BVHTree.FromPolygons(allv, allp)
+    dirs = []
+    for a in np.linspace(-yaw, yaw, 5):
+        for e in np.linspace(pitch[0], pitch[1], 5):
+            y, q = math.radians(a), math.radians(e)
+            dirs.append(P((math.sin(y) * math.cos(q), math.sin(q), math.cos(y) * math.cos(q))))
+    keep = np.zeros(len(ps), bool)
+    s = P(sun)
+    info = []
+    for i, p in enumerate(me.polygons):
+        n, c = p.normal.copy(), p.center.copy()
+        info.append((n, c))
+        # Büyük yüzün küçük bir kısmı bile görünebilir: örnek sayısı boyla artar
+        m = min(max(int(max((vs[a] - vs[b]).length for a, b in zip(p.vertices, p.vertices[1:])) / .09), 1), 12)
+        tri = [vs[j] for j in p.vertices]
+        pts = [c] + [c.lerp(v, .9) for v in tri]
+        if m > 1:
+            for k in range(1, len(tri) - 1):
+                A, B_, C_ = tri[0], tri[k], tri[k + 1]
+                pts += [A.lerp(B_, .02 + .96 * u / m).lerp(A.lerp(C_, .02 + .96 * u / m), v / m) for u in range(1, m + 1) for v in range(m + 1)]
+        for d in dirs:
+            if n.dot(d) < .01: continue
+            if any(tree.ray_cast(q + n * .004, d)[0] is None for q in pts): keep[i] = True; break
+    back = [i for i in range(len(ps)) if keep[i] and info[i][0].dot(s) < 0]; seen = int(keep.sum())
+    st = BVHTree.FromPolygons(vs, [ps[i] for i in back]) if back else None
+    for i, (n, c) in enumerate(info):
+        if keep[i] or n.dot(s) >= 0: continue
+        if (ground and c.z < .02) or me.polygons[i].area < small: continue
+        if st is None or (st.ray_cast(c, s)[0] is None and st.ray_cast(c, -s)[0] is None): keep[i] = True
+    print(f'ayıklama {o.name}: {len(ps)} -> {int(keep.sum())} (yalnız gölge için {int(keep.sum()) - seen})')
+    nor = [tuple(x.vector) for x in me.corner_normals]
+    kept = [nor[l] for i, p in enumerate(me.polygons) if keep[i] for l in p.loop_indices]
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep[f.index]], context='FACES')
+    bm.to_mesh(me); bm.free()
+    assert len(me.loops) == len(kept)
+    me.normals_split_custom_set(kept)
+    o['hazir'] = 1
     return o
 
 

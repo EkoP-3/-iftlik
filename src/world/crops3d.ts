@@ -1,5 +1,6 @@
 import { PRODUCTS } from '../data/animals';
 import * as THREE from 'three';
+import { bendNear } from './ambient';
 import { CROP_BY_ID } from '../data/crops';
 import { G, merge, part, seeded } from '../render/build';
 import { Flock } from '../render/flock';
@@ -202,7 +203,7 @@ export function cropFlock(cropId: string, stage: VisualStage): Flock {
   const key = `${cropId}:${stage}`;
   let f = flocks.get(key);
   if (!f) {
-    f = new Flock(plantGeometry(cropId, stage), toon(0xffffff, { vertexColors: true, rim: 0.25, sway: 0.1 }));
+    f = new Flock(plantGeometry(cropId, stage), bendNear(toon(0xffffff, { vertexColors: true, rim: 0.25, sway: 0.1 })));
     flocks.set(key, f);
     layer.add(f.group);
   }
