@@ -56,6 +56,7 @@ import { BASEMENT_ENTRY, BASEMENT_EXIT, BASEMENT_WALK_R, buildBasement, buildTra
 import { AISLE, buildDairy, COW_FRONT, COW_SPOTS, DAIRY_ENTRY, DAIRY_EXIT } from './world/dairy';
 import { BoardView, type NoteState } from './world/board';
 import { buildEnvironment } from './world/environment';
+import { bendNear, buildAmbient } from './world/ambient';
 import { buildFestivalTent } from './world/festival';
 import { setSeasonLook, Weather } from './world/season';
 import { buildInterior, EXIT_POS, INTERIOR_ENTRY, NINE_POS, ROOM_WALK_R, TALK_SPOT } from './world/interior';
@@ -210,6 +211,18 @@ async function boot(): Promise<void> {
     { x: BOARD_POS.x - 0.8, z: BOARD_POS.z, r: 0.7 }, { x: BOARD_POS.x + 0.8, z: BOARD_POS.z, r: 0.7 },
     ...TREE_SPOTS.map((p) => ({ x: p.x, z: p.z, r: 0.55 })),
   ];
+
+  // Çevre canlılığı: kuş, kelebek, böcek, balık, toz, yaprak. Ekin, çimen ve çiçek oyuncudan yana eğilir.
+  bendNear(toon(0xffffff, { vertexColors: true, sway: 0.1 })); // ekinler (plots.ts ile aynı malzeme)
+  bendNear(toon(0xffffff, { vertexColors: true, rim: 0, sway: 0.9 }), 0.5, 0.75, 0.3); // çimen öbekleri
+  bendNear(toon(0xffffff, { vertexColors: true, rim: 0 }), 0.3, 0.7, 0.25); // çiçekler
+  const ambient = buildAmbient({
+    flowers: env.group.children.find((o): o is THREE.InstancedMesh => (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).count === 140) ?? null,
+    obstacles: outsideObstacles,
+    treeUp: (i) => treePhase(game.state, game.state.trees[i], now()).kind === 'standing',
+    hour: params.has('saat') ? () => Number(params.get('saat')) : undefined,
+  });
+  scene.add(ambient.group);
 
   // İç mekânlar: mantar ev (Nane Nine) ve mandıra (inekler)
   const interior = buildInterior();
@@ -2287,6 +2300,7 @@ async function boot(): Promise<void> {
       labels.set('tent', FEST_POS.clone().setY(4.3), `<div class="bubble">${ICONS.token}${ready ? `✓${ready}` : game.state.fest.tokens}</div>`, ready ? 'ripe' : 'timer');
     } else labels.remove('tent');
     if (weather && where === 'out') weather.update(dt, p, time);
+    if (where === 'out') ambient.update(time, dt, p);
 
     // Misafirler: yakındaysa oyuncuya bakar; bir isteği varsa başında balon
     for (const [id, c] of critters) {
