@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addOutlines } from '../render/outline';
+import { addOutlines } from '../render/rig';
 import { tagWood } from '../render/surfaces';
 import { ease, squash, tweenOn } from '../core/tween';
 import { COWS, type CowDef } from '../data/animals';

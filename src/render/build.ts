@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { autoLevel, clusterShadow, levelsOf, mergeLevels } from './lod';
+import { addOccluder } from './peek';
+import { worldToon } from './toon';
 
 /**
  * Yer tutucu modelleri ilkel şekillerden kurmak için yardımcılar.
@@ -49,6 +52,8 @@ export function part(
 }
 
 export function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  // Blender modeli varsa (indeksli, kademeli) kademeleri koruyan birleştirme.
+  if (parts.some((p) => p.index || levelsOf(p))) return mergeLevels(parts);
   const g = mergeGeometries(parts, false);
   if (!g) throw new Error('merge failed');
   g.computeBoundingSphere();
@@ -91,5 +96,15 @@ export function vcMesh(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Me
   const m = new THREE.Mesh(geo, mat);
   m.castShadow = true;
   m.receiveShadow = true;
+  return autoLevel(m);
+}
+
+/**
+ * Dış dünyanın durağan parçası (bina, çit, köprü): kışın karlanır, gölgesi sade sürümle çizilir.
+ * hides: oyuncunun önünü kapatacak kadar büyük; oyuncu arkasına geçince noktalı açıklık belirir.
+ */
+export function worldMesh(geo: THREE.BufferGeometry, o: { rim?: number; hides?: boolean } = {}): THREE.Mesh {
+  const m = vcMesh(clusterShadow(geo, 0.09), worldToon({ rim: o.rim ?? 0.2 }));
+  if (o.hides) addOccluder(m);
   return m;
 }

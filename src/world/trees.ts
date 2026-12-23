@@ -1,38 +1,88 @@
 import * as THREE from 'three';
-import { modelGeo, tintLeaves } from '../render/models';
+import { derive, placed } from '../render/lod';
+import { modelGeo } from '../render/models';
+import { addOccluder } from '../render/peek';
 import { leafColors, seasonLook } from './season';
 import { ease, squash, tween, tweenOn } from '../core/tween';
 import type { TreePhase } from '../game/rules';
 import { merge, seeded, vcMesh } from '../render/build';
-import { toon } from '../render/toon';
+import { worldToon } from '../render/toon';
 import { TREE_SPOTS } from './layout';
 
-/** Taç: 3 kalıptan biri, mevsim rengiyle boyanır; üstüne elma ya da çiçek. */
+/**
+ * Yaprak kümesini mevsim rengine boyar. Yaprakların tek tek yönü yerine kümenin genel yuvarlaklığı ışıklandırılır:
+ * taç köşe köşe değil, dolgun ve yumuşak görünür. Kışın kar tepeden yumuşak bir örtü gibi iner.
+ * @param mid kümenin ortası (yerel y), @param h yarı yükseklik
+ */
+function foliage(geo: THREE.BufferGeometry, color: number, mid: number, h: number): THREE.BufferGeometry {
+  const snow = seasonLook().id === 'winter';
+  const c = new THREE.Color(color);
+  // Kışın beyaz ağaç yok: kar örtüsü zaten var, altı koyu yeşil kalsın ki siluet zeminden ayrılsın.
+  if (snow && Math.min(c.r, c.g, c.b) > 0.8) c.setHex(0x6fae8c);
+  const n = new THREE.Vector3(), o = new THREE.Vector3();
+  return derive(geo, (g) => {
+    const col = g.getAttribute('color'), nor = g.getAttribute('normal'), pos = g.getAttribute('position');
+    for (let i = 0; i < col.count; i++) {
+      const y = (pos.getY(i) - mid) / h;
+      o.set(pos.getX(i), (pos.getY(i) - mid) * 1.15, pos.getZ(i)).normalize();
+      n.set(nor.getX(i), nor.getY(i), nor.getZ(i));
+      // Işık-gölge: yaprağın kendi tonu + yukarı doğru açılan, dipte koyulaşan küme tonu.
+      const shade = col.getX(i), warm = col.getZ(i) / Math.max(shade, 0.01);
+      const lift = 0.86 + 0.2 * THREE.MathUtils.smoothstep(y, -0.9, 0.9);
+      let r = shade * c.r * 1.12 * lift, gr = col.getY(i) * c.g * 1.12 * lift, b = shade * c.b * 1.12 * lift * warm;
+      let smooth = 0.62;
+      if (snow) {
+        const a = Math.atan2(o.z, o.x);
+        // Örtünün alt kenarı dalgalı: kar taçtan sarkar.
+        const edge = 0.10 + 0.13 * Math.sin(a * 3 + mid * 7) + 0.09 * Math.sin(a * 7 + 1.7);
+        const k = THREE.MathUtils.smoothstep(o.y + n.y * 0.12, edge, edge + 0.3);
+        const s = 0.72 + 0.28 * THREE.MathUtils.smoothstep(o.y, 0.1, 0.8) + (shade - 0.8) * 0.12;
+        r += (0.86 * s + 0.04 - r) * k; gr += (0.92 * s + 0.05 - gr) * k; b += (1.0 * s + 0.06 - b) * k;
+        smooth += 0.33 * k;
+        // Kar kalınlığı: örtü yaprakların üstüne biner.
+        pos.setXYZ(i, pos.getX(i) + o.x * 0.05 * k, pos.getY(i) + 0.09 * k * Math.max(0, o.y), pos.getZ(i) + o.z * 0.05 * k);
+      }
+      col.setXYZ(i, r, gr, b);
+      n.lerp(o, smooth).normalize();
+      nor.setXYZ(i, n.x, n.y, n.z);
+    }
+  });
+}
+
+/** Taç: 3 kalıptan biri, mevsim rengiyle; üstüne elma ya da çiçek. */
 export function crownGeometry(r: () => number, fruit = true): THREE.BufferGeometry {
   const colors = leafColors();
-  const g = tintLeaves(modelGeo(`t_crown${Math.floor(r() * 3)}`), colors[Math.floor(r() * colors.length)], seasonLook().id === 'winter');
-  return fruit && seasonLook().id !== 'winter' ? merge([g, modelGeo(r() > 0.5 ? 't_apples' : 't_blossoms')]) : g;
+  const g = foliage(modelGeo(`t_crown${Math.floor(r() * 3)}`), colors[Math.floor(r() * colors.length)], 0.35, 1.25);
+  const kind = r() > 0.5 ? 't_apples' : 't_blossoms';
+  // Elma yazın ve sonbaharda, çiçek ilkbaharda ve yazın; kışın ağaç yalnız karlı.
+  const s = seasonLook().id;
+  if (!fruit || s === 'winter') return g;
+  return merge([g, modelGeo(s === 'spring' ? 't_blossoms' : s === 'autumn' ? 't_apples' : kind)]);
 }
 
 /** Süs ağacı: gövde + taç tek geometride. */
 export function decorTree(r: () => number): THREE.BufferGeometry {
-  return merge([modelGeo('t_trunk'), crownGeometry(r, r() > 0.5).clone().translate(0, 2, 0)]);
+  const fruit = r() > 0.5;
+  return merge([modelGeo('t_trunk'), placed(crownGeometry(r, fruit), 0, 2, 0)]);
 }
+
+export const bushGeometry = (): THREE.BufferGeometry => foliage(modelGeo('bush'), seasonLook().leaves[0], 0.12, 0.5);
 
 export class TreeView {
   readonly group = new THREE.Group();
   /** Devrilen kısım (gövde + taç) — kök noktasından döner. */
   private standing = new THREE.Group();
-  private crown: THREE.Mesh;
   private stump: THREE.Mesh;
   private sapling: THREE.Mesh;
   private ring: THREE.Mesh;
   private kind: TreePhase['kind'] | '' = '';
   private falling = false;
+  /** Sallanma tween'inin anahtarı (squash ile çakışmasın). */
+  private readonly shake = {};
   private seed: number;
 
   constructor(readonly index: number) {
-    const mat = toon(0xffffff, { vertexColors: true });
+    const mat = worldToon();
     this.seed = 100 + index * 17;
     const r = seeded(this.seed);
     this.group.position.copy(TREE_SPOTS[index]);
@@ -40,10 +90,9 @@ export class TreeView {
     const s = 0.95 + r() * 0.25;
     this.group.scale.setScalar(s);
 
-    const trunk = vcMesh(modelGeo('t_trunk'), mat);
-    this.crown = vcMesh(crownGeometry(seeded(this.seed)), toon(0xffffff, { vertexColors: true, sway: 0.018, swayBase: 1.2 }));
-    this.crown.position.y = 2.0;
-    this.standing.add(trunk, this.crown);
+    const tree = vcMesh(merge([modelGeo('t_trunk'), placed(crownGeometry(seeded(this.seed)), 0, 2, 0)]), worldToon({ sway: 0.007 }));
+    addOccluder(tree);
+    this.standing.add(tree);
     this.stump = vcMesh(modelGeo('t_stump'), mat);
     this.sapling = vcMesh(modelGeo('t_sapling'), mat);
     this.sapling.position.set(0.3, 0, 0.2);
@@ -59,7 +108,7 @@ export class TreeView {
     if (on) this.ring.scale.setScalar(1 + Math.sin(time * 5) * 0.03);
   }
 
-  update(phase: TreePhase, time: number): void {
+  update(phase: TreePhase, _time: number): void {
     if (phase.kind !== this.kind) {
       const prev = this.kind;
       this.kind = phase.kind;
@@ -79,19 +128,17 @@ export class TreeView {
     if (phase.kind === 'stump') {
       const k = Math.max(0.05, phase.progress);
       this.sapling.scale.setScalar(0.4 + k * 1.6);
-    } else if (!this.falling) {
-      // Rüzgârda hafif salınım
-      this.crown.rotation.z = Math.sin(time * 1.3 + this.seed) * 0.025;
     }
   }
 
-  /** Balta darbesi: taç sallanır, gövde ezilip uzar. */
+  /** Balta darbesi: ağaç kökünden sallanır, gövde ezilip uzar. */
   hitFx(fromDir: THREE.Vector3): void {
     const local = fromDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -this.group.rotation.y);
-    tweenOn(this.crown, 0.45, (v) => {
-      const k = Math.sin(v * Math.PI * 3) * (1 - v) * 0.18;
-      this.crown.rotation.x = local.z * k;
-      this.crown.rotation.z = -local.x * k;
+    tweenOn(this.shake, 0.5, (v) => {
+      if (this.falling) return;
+      const k = Math.sin(v * Math.PI * 4) * (1 - v) * 0.085;
+      this.standing.rotation.x = local.z * k;
+      this.standing.rotation.z = -local.x * k;
     }, { ease: ease.linear });
     squash(this.standing, 1, 0.08, 0.25);
   }

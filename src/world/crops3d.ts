@@ -2,6 +2,9 @@ import { PRODUCTS } from '../data/animals';
 import * as THREE from 'three';
 import { CROP_BY_ID } from '../data/crops';
 import { G, merge, part, seeded } from '../render/build';
+import { Flock } from '../render/flock';
+import { hasModel, modelGeo } from '../render/models';
+import { toon } from '../render/toon';
 
 /** Görsel aşama: 0-2 büyüme, 3 olgun. */
 export type VisualStage = 0 | 1 | 2 | 3;
@@ -181,36 +184,41 @@ const BUILDERS: Record<string, (s: VisualStage, r: () => number) => THREE.Buffer
   wheat, carrot, corn, strawberry, sunflower, lavender, tulip, watermelon, pumpkin, cabbage,
 };
 
-const cache = new Map<string, THREE.BufferGeometry>();
+/** Tek bitki: Blender modeli (`crop_<ekin>_<aşama>`), yoksa koddan kurulan eski hâli. */
+function plantGeometry(cropId: string, stage: VisualStage): THREE.BufferGeometry {
+  const name = `crop_${cropId}_${stage}`;
+  if (hasModel(name)) return modelGeo(name);
+  return merge((BUILDERS[cropId] ?? wheat)(stage, seeded(cropId.length * 97 + stage * 13 + 7)));
+}
 
-/** Bir tarladaki 3x3 bitki kümesinin tek parça geometrisi. */
-export function plotCropGeometry(cropId: string, stage: VisualStage, plotSize: number): THREE.BufferGeometry {
+/**
+ * Bütün tarlaların ekinleri: aynı ekin ve aşamadaki bitkilerin hepsi (hangi tarlada olursa olsun) tek çizimdir. Her bitki
+ * kendi düğümünü izler; böylece tek tek büyür, sallanır ve rüzgârda ayrı ayrı salınır.
+ */
+const flocks = new Map<string, Flock>();
+const layer = new THREE.Group();
+
+export function cropFlock(cropId: string, stage: VisualStage): Flock {
   const key = `${cropId}:${stage}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
-  const build = BUILDERS[cropId] ?? wheat;
-  const r = seeded(cropId.length * 97 + stage * 13 + 7);
-  const parts: THREE.BufferGeometry[] = [];
-  const step = plotSize / 3;
-  const m = new THREE.Matrix4();
-  for (let ix = 0; ix < 3; ix++) {
-    for (let iz = 0; iz < 3; iz++) {
-      const plant = build(stage, r);
-      const sc = 0.9 + r() * 0.25;
-      m.compose(
-        new THREE.Vector3((ix - 1) * step + (r() - 0.5) * 0.12, 0, (iz - 1) * step + (r() - 0.5) * 0.12),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * Math.PI * 2, 0)),
-        new THREE.Vector3(sc, sc, sc),
-      );
-      for (const p of plant) {
-        p.applyMatrix4(m);
-        parts.push(p);
-      }
-    }
+  let f = flocks.get(key);
+  if (!f) {
+    f = new Flock(plantGeometry(cropId, stage), toon(0xffffff, { vertexColors: true, rim: 0.25, sway: 0.1 }));
+    flocks.set(key, f);
+    layer.add(f.group);
   }
-  const g = merge(parts);
-  cache.set(key, g);
-  return g;
+  return f;
+}
+/** Ekin sürülerinin katmanı; sahneye bir kez eklenir (dünya koordinatında çizilir). */
+export const cropLayer = (): THREE.Group => layer;
+
+/** Tarladaki 9 bitkinin duruşu: hafif kayık, farklı boy ve yönde. Ay çiçeğinin yüzü kameraya bakar. */
+export function plantSpot(cropId: string, plot: number, i: number, step: number, o: THREE.Object3D): void {
+  const r = seeded(plot * 131 + i * 37 + cropId.length * 7 + 11);
+  r(); r();
+  o.position.set(((i % 3) - 1) * step + (r() - 0.5) * 0.12, 0, (Math.floor(i / 3) - 1) * step + (r() - 0.5) * 0.12);
+  o.rotation.y = cropId === 'sunflower' ? (r() - 0.5) * 0.9 : r() * Math.PI * 2;
+  o.userData.size = 0.9 + r() * 0.2;
+  o.scale.setScalar(o.userData.size);
 }
 
 export function cropFruitColor(cropId: string): number {

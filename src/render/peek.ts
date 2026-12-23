@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+import { levelsOf } from './lod';
+import { beforeDraw, type View } from './stage';
+
+/**
+ * Önü kapatan nesneler: oyuncu bir binanın ya da ağacın arkasına geçince, kamerayla arasında kalan yüzeylerde
+ * oyuncunun çevresini gösteren yumuşak kenarlı, noktalı bir açıklık belirir. Nokta deseni piksel atar (saydamlık
+ * değil): sıralama sorunu ve ek geçiş yoktur, gölge olduğu gibi kalır.
+ */
+export const peekUniform = { value: new THREE.Vector4(0, 0, 0, 0) };
+
+export const PEEK_DECL = /* glsl */ `
+uniform vec4 uPeek; // oyuncu (xyz), açıklık gücü (w)
+float peekDither(vec2 p) {
+  // 4x4 Bayer sırası (0..1)
+  vec2 q = floor(mod(p, 4.0));
+  vec2 a = mod(q, 2.0), b = floor(q / 2.0);
+  float lo = mod(a.x * 2.0 + a.y * 3.0 - a.x * a.y * 4.0 + 4.0, 4.0);
+  float hi = mod(b.x * 2.0 + b.y * 3.0 - b.x * b.y * 4.0 + 4.0, 4.0);
+  return (lo * 4.0 + hi + 0.5) / 16.0;
+}`;
+
+export const PEEK_BODY = /* glsl */ `
+  if (uPeek.w > 0.01) {
+    vec3 pax = uPeek.xyz - cameraPosition;
+    float plen = length(pax);
+    pax /= plen;
+    vec3 pv = vSWPos - cameraPosition;
+    float pt = dot(pv, pax);
+    // Oyuncuya göre öndeki pikseller; açıklık ekranda yuvarlak kalsın diye yarıçap oyuncunun uzaklığına taşınır.
+    float prad = length(pv - pax * pt) * plen / max(pt, 0.1);
+    float pk = (1.0 - smoothstep(1.55, 3.1, prad)) * smoothstep(plen - 0.55, plen - 1.5, pt);
+    if (peekDither(gl_FragCoord.xy) < pk * uPeek.w * 0.97) discard;
+  }
+`;
+
+/**
+ * Düz (toon olmayan) materyale aynı açıklığı ekler: bina kesilince tabelası havada kalmasın.
+ */
+export function peekable<T extends THREE.Material>(mat: T): T {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uPeek = peekUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSWPos;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vSWPos;\n${PEEK_DECL}`)
+      .replace('void main() {', `void main() {\n${PEEK_BODY}`);
+  };
+  mat.customProgramCacheKey = () => 'aciklik';
+  return mat;
+}
+
+interface Occluder { geo: () => THREE.BufferGeometry; m: THREE.Matrix4; on: () => boolean; mesh?: THREE.Mesh }
+const occluders: Occluder[] = [];
+
+/** Oyuncunun önünü kapatabilecek nesne (bina, büyük ağaç). Sınama gölge sürümüyle yapılır: ucuzdur. */
+export function addOccluder(mesh: THREE.Mesh): void {
+  occluders.push({ geo: () => mesh.geometry, m: mesh.matrixWorld, on: () => shownUp(mesh), mesh });
+}
+export function dropOccluder(mesh: THREE.Mesh): void {
+  const i = occluders.findIndex((o) => o.mesh === mesh);
+  if (i >= 0) occluders.splice(i, 1);
+}
+/** Sürüdeki tek kopya (ağaç). */
+export function addOccluderCopy(geo: THREE.BufferGeometry, m: THREE.Matrix4): void {
+  occluders.push({ geo: () => geo, m, on: () => true });
+}
+
+function shownUp(o: THREE.Object3D): boolean {
+  let top = o;
+  for (let a: THREE.Object3D | null = o; a; a = a.parent) { if (!a.visible) return false; top = a; }
+  return (top as THREE.Scene).isScene === true;
+}
+
+const ray = new THREE.Raycaster();
+const hits: THREE.Intersection[] = [];
+const probe = new THREE.Vector3();
+const ball = new THREE.Sphere();
+const scratch = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+let goal = 0, clock = 0, last = 0;
+
+/** Oyuncunun konumu her karede buradan okunur. */
+export function watchPeek(scene: THREE.Object3D, focus: THREE.Vector3): void {
+  beforeDraw(scene, (v) => step(v, focus), -5);
+}
+
+/** Baş, göğüs ve iki yandan kaçı kapalı (0–4): tek bir dal için açılıp kapanmasın. */
+function blocked(v: View, p: THREE.Vector3): number {
+  let n = 0;
+  for (const [dx, y] of [[0, 1.55], [0, 0.8], [-0.4, 1.1], [0.4, 1.1]] as const) {
+    probe.set(p.x + dx, p.y + y, p.z);
+    ray.far = probe.distanceTo(v.eye) - 0.9;
+    ray.set(v.eye, probe.sub(v.eye).normalize());
+    for (const o of occluders) {
+      const g = o.geo();
+      if (!g.boundingSphere || !ray.ray.intersectsSphere(ball.copy(g.boundingSphere).applyMatrix4(o.m)) || !o.on()) continue;
+      scratch.geometry = levelsOf(g)?.shadow ?? g;
+      scratch.matrixWorld.copy(o.m);
+      hits.length = 0;
+      scratch.raycast(ray, hits);
+      if (hits.length) { n++; break; }
+    }
+  }
+  return n;
+}
+
+function step(v: View, p: THREE.Vector3): void {
+  const now = performance.now();
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  clock -= dt;
+  if (clock <= 0) { clock = 0.09; goal = blocked(v, p) >= 2 ? 1 : 0; }
+  const u = peekUniform.value;
+  u.set(p.x, p.y + 0.95, p.z, u.w + (goal - u.w) * Math.min(1, dt * 7));
+}
