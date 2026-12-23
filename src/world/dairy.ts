@@ -27,8 +27,6 @@ export const COW_SPOTS: { x: number; z: number; side: number }[] = COWS.map((_, 
 /** Sağmak / satın almak için oyuncunun durduğu yer (bölmenin koridor tarafı). */
 export const COW_FRONT: THREE.Vector3[] = COW_SPOTS.map((s) => new THREE.Vector3(s.side * 2.2, 0, s.z));
 
-const vc = () => toon(0xffffff, { vertexColors: true, rim: 0.2 });
-
 /** Bölmenin boş tahtasına yazılan isim (zemin saydam: tahta modelde). */
 function nameTexture(text: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
