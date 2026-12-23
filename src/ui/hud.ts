@@ -76,8 +76,9 @@ export const isCompact = (): boolean => window.innerWidth < 700 || window.innerH
 export class Hud {
   readonly root: HTMLElement;
   private el: Record<string, HTMLElement> = {};
-  private actionsSig = '';
   private actions: Action[] = [];
+  /** Eylem düğmelerinin üstünde başlık var mı. */
+  private titled = false;
   private last = { coins: -1, gems: -1, basket: -1, level: -1, wood: -1 };
   private questSig = '';
   private questsVisible = true;
@@ -357,6 +358,15 @@ export class Hud {
     });
   }
 
+  /** Görevi biten kişinin kartı açık duruyorsa kart kendisi haber verir (parlar); durmuyorsa false: bildirim gerekir. */
+  cheerCard(g: GiverId): boolean {
+    this.updateQuest();
+    const el = this.questsVisible && this.el.quest.querySelector<HTMLElement>(`.quest-card[data-giver="${g}"]`);
+    if (!el) return false;
+    el.classList.add('cheer');
+    return true;
+  }
+
   /** Süreli bonus sayaçları ve paneldeki geri sayımlar (kart yeniden çizilmeden). */
   private updateTimers(): void {
     this.el.quest.querySelectorAll<HTMLElement>('[data-timer]').forEach((el) => {
@@ -422,15 +432,17 @@ export class Hud {
   }
 
   setActions(title: string, actions: Action[]): void {
-    const sig = actions.map((a) => `${a.id}:${a.label}:${a.sub}:${a.disabled}`).join(',') + (title ? '|t' : '');
+    // Simge ve renk de karşılaştırılır: komşu iki atölyenin düğmesi aynı kimlik ve yazıyı taşır.
+    const old = this.actions, KEYS = ['id', 'label', 'sub', 'disabled', 'icon', 'style'] as const;
+    const same = this.titled === !!title && old.length === actions.length && actions.every((a, i) => KEYS.every((k) => a[k] === old[i][k]));
     this.actions = actions;
-    if (sig === this.actionsSig) {
+    this.titled = !!title;
+    if (same) {
       // Yalnızca başlık (ör. geri sayım) değiştiyse butonları yeniden çizme.
       const t = this.el.actions.querySelector('.ctx-title');
       if (t && t.textContent !== title) t.textContent = title;
       return;
     }
-    this.actionsSig = sig;
     this.spot = 0;
     const wrap = this.el.actions;
     // Kaydırılan şerit yeniden çizilirken (ör. altın değişince) yerini korur.

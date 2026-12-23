@@ -1335,7 +1335,9 @@ async function boot(): Promise<void> {
   game.events.on('questReady', (e) => {
     if (dialog.isOpen) return;
     sfx.heart();
-    hud.toast(`${ICONS.gift} İş bitti! Ödül için ${dative(nameOf(e.giver))} dön`, true);
+    fx().burst(player.position.clone().setY(2), { color: 0xffc93c, count: 12, speed: 2.4, up: 4, size: 0.09, life: 1 });
+    // Aynı cümle hem kartta hem bildirimde durmasın.
+    if (!hud.cheerCard(e.giver)) hud.toast(`${ICONS.gift} İş bitti! Ödül için ${dative(nameOf(e.giver))} dön`, true);
   });
   game.events.on('guestArrived', (e) => {
     spawnGuest(e.guest, true);
@@ -1807,7 +1809,12 @@ async function boot(): Promise<void> {
       return rawRoute(miss[0].id);
     };
     switch (goal.type) {
-      case 'plant': return { dest: empty >= 0 ? PLOT_POSITIONS[empty] : null, y: 2.4, in: 'out', tip: 'Tarlanın üstündeki butonla ek' };
+      case 'plant': {
+        if (empty >= 0) return { dest: PLOT_POSITIONS[empty], y: 2.4, in: 'out', tip: 'Boş tarlaya git, üstündeki butonla ek' };
+        // Boş tarla yok: önce olgunu topla, o da yoksa ilk olgunlaşacağı bekle.
+        const g = soonest();
+        return { dest: ripe >= 0 ? plotTarget : g ? PLOT_POSITIONS[g.i] : null, y: 2.4, in: 'out', tip: ripe >= 0 ? 'Olgun ekini hasat et, yerine yenisini ek' : g ? `Tarlalar dolu · ${g.text} sonra hasat et` : undefined };
+      }
       case 'earn': return money();
       case 'chop': case 'deliverWood': return { ...wood(), tip: 'Batıdaki koruda ağaçları baltayla kes' };
       case 'visit': {
@@ -2107,6 +2114,8 @@ async function boot(): Promise<void> {
     choose: (i: number) => dialog.choose(i),
     walkTo: (x: number, z: number) => { autoWalk = new THREE.Vector3(x, 0, z); },
     get walking() { return autoWalk !== null; },
+    /** Yeni oyuncuya o an gösterilen: ipucu yazısı ve okun hedefi (tests/e2e/ilk.mjs). */
+    get guide() { return { text: shownGuide.text, dest: shownGuide.dest && { x: shownGuide.dest.x, z: shownGuide.dest.z } }; },
     skip: (sec: number) => { skipTime(sec); save(); },
     get clock() { return now(); },
     plotLeft: (i: number) => { const ph = plotPhase(game.state, game.state.plots[i], now()); return ph.kind === 'growing' ? ph.secondsLeft : -1; },
@@ -2134,6 +2143,7 @@ async function boot(): Promise<void> {
   let time = 0;
   let fpsAcc = 0, fpsFrames = 0, fps = 0;
   let stepDt: number | null = null;
+  let shownGuide: Guide = NO_GUIDE;
   const move = new THREE.Vector3();
   const tmpArrow = new THREE.Vector3();
   const tmpFollow = new THREE.Vector3();
@@ -2475,7 +2485,7 @@ async function boot(): Promise<void> {
     freeFor = busyNow() ? 0 : freeFor + dt;
     if (cardQueue.length && freeFor > 0.5) { freeFor = 0; cardQueue.shift()!(); }
 
-    const gd = frozen ? NO_GUIDE : guide(plotPh, treePh, nowMs);
+    const gd = shownGuide = frozen ? NO_GUIDE : guide(plotPh, treePh, nowMs);
     hud.hint(gd.text);
     const destDist = gd.dest ? Math.hypot(gd.dest.x - p.x, gd.dest.z - p.z) : 0;
     if (gd.dest && gd.marker && gd.y > 0 && !(target && destDist < 2.2)) {

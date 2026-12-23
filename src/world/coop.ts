@@ -13,6 +13,8 @@ import type { Obstacle } from './environment';
 
 const EGG_COLORS = [0xfff1dc, 0xf6d2a6, 0xfff1dc, 0xffe6c8];
 
+/** Yuva: kümesin önünde, sol tarafta (kümese göre). */
+const NEST = new THREE.Vector3(-1.45, 0, 1.75);
 /** Bahçedeki yem ve su kabı (coop_yard modelinde de aynı yerdeler). */
 export const FEEDER = { x: YARD.maxX - 0.5, z: YARD.maxZ - 0.3 };
 export const TROUGH = { x: YARD.maxX - 0.4, z: YARD.minZ + 0.5 };
@@ -29,6 +31,10 @@ export class CoopView {
   private chickens: Chicken[] = [];
   private chickenLayer = new THREE.Group();
   private ring: THREE.Mesh;
+  /** Tavukların dolaştığı eşyalar: yem kabı, su kabı, yuva. */
+  private readonly keepOff = [
+    { x: FEEDER.x, z: FEEDER.z, r: 0.75 }, { x: TROUGH.x, z: TROUGH.z, r: 0.8 }, { x: COOP_POS.x + NEST.x, z: COOP_POS.z + NEST.z, r: 0.95 },
+  ];
   private level = -1;
   private eggsShown = -1;
 
@@ -42,8 +48,7 @@ export class CoopView {
     this.group.add(yard);
     this.group.add(...chickenGroups());
 
-    // Yuva: kümesin önünde, sol tarafta
-    this.nest.position.set(-1.45, 0, 1.75);
+    this.nest.position.copy(NEST);
     this.nest.add(worldMesh(modelGeo('nest')));
     // Yumurtalar tek sürü: renkleri kopya başına.
     const eggs = new Flock(modelGeo('egg'), toon(0xffffff, { vertexColors: true, rim: 0.25 }), { far: 34 });
@@ -67,10 +72,11 @@ export class CoopView {
     this.ring.visible = false;
     this.building.add(this.ring);
 
-    // Engeller: bina, bahçe çiti, yem ve su kabı (oyuncu bahçede tavukların arasında yürüyebilir).
+    // Engeller: bina, bahçe çiti, yem ve su kabı, yuva (oyuncu bahçede tavukların arasında yürüyebilir).
     this.obstacles.push({ x: COOP_POS.x, z: COOP_POS.z, r: 2.0 });
     for (let z = YARD.minZ - 1.6; z <= YARD.maxZ + 0.21; z += 0.5) this.obstacles.push({ x: YARD.maxX + 0.6, z, r: 0.25 });
     this.obstacles.push({ x: FEEDER.x, z: FEEDER.z, r: 0.4 }, { x: TROUGH.x, z: TROUGH.z, r: 0.45 });
+    this.obstacles.push({ x: COOP_POS.x + NEST.x, z: COOP_POS.z + NEST.z, r: 0.45 });
   }
 
   get position(): THREE.Vector3 {
@@ -131,6 +137,28 @@ export class CoopView {
     return this.nest.getWorldPosition(new THREE.Vector3()).setY(0.4);
   }
 
+  /** Tavuklar birbirinin, yuvanın, yem ve su kabının içinden geçmez: yakın düşen yumuşakça kenara itilir. */
+  private spread(dt: number): void {
+    const push = (p: THREE.Vector3, x: number, z: number, r: number, share: number) => {
+      const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz);
+      if (d >= r) return;
+      const k = ((r - d) / Math.max(d, 0.05)) * share * Math.min(1, dt * 7);
+      p.x += d > 0.01 ? dx * k : 0.02;
+      p.z += dz * k;
+    };
+    this.chickens.forEach((c, i) => {
+      const p = c.root.position;
+      for (let j = 0; j < i; j++) {
+        const q = this.chickens[j].root.position;
+        push(p, q.x, q.z, 0.85, 0.5);
+        push(q, p.x, p.z, 0.85, 0.5);
+      }
+      for (const o of this.keepOff) push(p, o.x, o.z, o.r, 1);
+      p.x = THREE.MathUtils.clamp(p.x, YARD.minX, YARD.maxX);
+      p.z = THREE.MathUtils.clamp(p.z, YARD.minZ, YARD.maxZ);
+    });
+  }
+
   update(phase: CoopPhase, time: number, dt: number, player: THREE.Vector3 | null): void {
     const n = phase.kind === 'ready' ? Math.min(8, phase.eggs) : 0;
     if (n !== this.eggsShown) {
@@ -147,5 +175,6 @@ export class CoopView {
     }
     for (let i = 0; i < n; i++) this.eggs[i].position.y = 0.26 + (i >= 5 ? 0.06 : 0) + Math.max(0, Math.sin(time * 3 + i)) * 0.02;
     for (const c of this.chickens) c.update(dt, player);
+    this.spread(dt);
   }
 }

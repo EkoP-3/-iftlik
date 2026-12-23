@@ -102,7 +102,7 @@ const FILM = {
   sag: { sv: 29, room: 'dairy', inek: 0, run: () => window.__farm.action(), n: 18, ms: 120 },
   sat: { sv: 16, at: 'market', run: () => document.querySelector('[data-action^="sell"]')?.click() ?? window.__farm.action(), n: 14, ms: 80 },
   seviye: { sv: 16, at: [0, 3, 0], run: () => window.__farm.game.gainXp(3000), n: 18, ms: 120 },
-  insa: { sv: 29, at: 'jam', pre: () => { const s = window.__farm.game.state; s.factories.jam.built = false; s.coins = 99999; s.wood = 99; s.level = Math.max(s.level, 34); window.__farm.game.touch(); }, run: () => window.__farm.action(), n: 24, ms: 120 },
+  insa: { sv: 29, at: 'jam', pre: () => { const s = window.__farm.game.state; s.factories.jam.built = false; s.coins = 99999; s.wood = 99; s.level = Math.max(s.level, 34); window.__farm.game.touch(); }, run: () => { window.__farm.action(); document.querySelector('[data-build]')?.click(); }, n: 24, ms: 120 },
   kumes: { sv: 16, at: 'coop', pre: () => { const s = window.__farm.game.state; s.coop.level = 2; s.coins = 99999; s.wood = 99; s.gems = 50; s.level = 30; window.__farm.game.touch(); }, run: () => { window.__farm.game.upgradeCoop?.(); }, n: 24, ms: 120 },
   otur: { sv: 16, at: [0, 3, 0], run: () => {}, n: 30, ms: 1000 },
   konus: { sv: 38, at: '@diken', dz: 1.4, run: () => window.__farm.action(), n: 14, ms: 160 },

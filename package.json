@@ -11,6 +11,7 @@
     "e2e": "flock /tmp/ciftlik-agir.lock node tests/e2e/play.mjs",
     "look": "node tests/e2e/look.mjs",
     "ekran": "flock /tmp/ciftlik-agir.lock node tests/e2e/ekran.mjs",
+    "ilk": "flock /tmp/ciftlik-agir.lock node tests/e2e/ilk.mjs",
     "gezi": "flock /tmp/ciftlik-agir.lock node tests/e2e/gezi.mjs",
     "sim": "vitest run --config tests/sim/vitest.config.ts",
     "models": "~/.blender-env/bin/python tools/blender/build.py"

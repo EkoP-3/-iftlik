@@ -38,6 +38,8 @@ export class Chicken {
   private readonly wings: THREE.Object3D[] = [];
   private readonly target = new THREE.Vector3();
   private wait = 0;
+  /** Bu hedefe kaç saniyedir yürüyor: yolu kapalıysa vazgeçer. */
+  private trek = 0;
   private peck = 0;
   private walkT = 0;
   private readonly r: () => number;
@@ -71,6 +73,7 @@ export class Chicken {
   }
 
   private pickTarget(): void {
+    this.trek = 0;
     const m = 0.3;
     this.target.set(
       YARD.minX + m + this.r() * (YARD.maxX - YARD.minX - 2 * m), 0,
@@ -92,6 +95,7 @@ export class Chicken {
       THREE.MathUtils.clamp(p.z + (dz / d) * 1.4, YARD.minZ, YARD.maxZ),
     );
     this.speed = 1.8;
+    this.trek = 0;
     this.wait = 0;
     this.flap = 1;
   }
@@ -137,7 +141,8 @@ export class Chicken {
     } else {
       const dx = this.target.x - p.x, dz = this.target.z - p.z;
       const d = Math.hypot(dx, dz);
-      if (d < 0.1) { this.wait = 1 + this.r() * 3; this.speed = 0.75; } else {
+      this.trek += dt;
+      if (d < 0.1 || this.trek > 7) { this.wait = 1 + this.r() * 3; this.speed = 0.75; } else {
         const sp = this.speed;
         p.x += (dx / d) * Math.min(d, sp * dt);
         p.z += (dz / d) * Math.min(d, sp * dt);
