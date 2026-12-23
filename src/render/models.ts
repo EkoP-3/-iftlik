@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { inflateSync } from 'three/addons/libs/fflate.module.js';
 import data from 'virtual:models';
-import { derive, setLevels } from './lod';
+import { setLevels } from './lod';
 
 /**
  * Blender'da yapılan modeller. Her `tools/blender/<modül>.py` kendi `<modül>.glb` dosyasını üretir; derlemede hepsi
@@ -80,31 +80,4 @@ export function modelGeo(name: string): THREE.BufferGeometry {
   const g = geos.get(name);
   if (!g) throw new Error(`model yok: ${name}`);
   return g;
-}
-
-/** Kış: yukarı bakan yüzlere kar örter (çatı, basamak, çalı); alt ve yan yüzler kendi renginde kalır. */
-export function snowOn(geo: THREE.BufferGeometry, minY = 0, amount = 0.92): THREE.BufferGeometry {
-  return derive(geo, (g) => {
-    const col = g.getAttribute('color'), nor = g.getAttribute('normal'), pos = g.getAttribute('position');
-    for (let i = 0; i < col.count; i++) {
-      if (pos.getY(i) < minY) continue;
-      const k = THREE.MathUtils.smoothstep(nor.getY(i), 0.5, 0.78) * amount;
-      col.setXYZ(i, col.getX(i) * (1 - k) + 0.9 * k, col.getY(i) * (1 - k) + 0.95 * k, col.getZ(i) * (1 - k) + k);
-    }
-  });
-}
-
-/** Açık tonlu yaprakları mevsim rengine boyar; kışın yukarı bakan yüzlere kar yağmış olur. */
-export function tintLeaves(geo: THREE.BufferGeometry, color: number, snow: boolean): THREE.BufferGeometry {
-  return derive(geo, (g) => {
-    const c = new THREE.Color(color);
-    const col = g.getAttribute('color');
-    const nor = g.getAttribute('normal');
-    for (let i = 0; i < col.count; i++) {
-      const shade = col.getX(i);
-      const k = snow ? THREE.MathUtils.smoothstep(nor.getY(i), 0.55, 0.9) * 0.9 : 0;
-      const mix = (base: number, white: number) => base * 1.12 * (1 - k) + white * Math.min(1, shade * 1.15) * k;
-      col.setXYZ(i, mix(shade * c.r, 0.93), mix(col.getY(i) * c.g, 0.97), mix(col.getZ(i) * c.b, 1));
-    }
-  });
 }

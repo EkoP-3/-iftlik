@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { derive, placed } from '../render/lod';
-import { modelGeo } from '../render/models';
+import { hasModel, modelGeo } from '../render/models';
 import { addOccluder } from '../render/peek';
 import { leafColors, seasonLook } from './season';
 import { ease, squash, tween, tweenOn } from '../core/tween';
@@ -49,15 +49,20 @@ function foliage(geo: THREE.BufferGeometry, color: number, mid: number, h: numbe
   });
 }
 
-/** Taç: 3 kalıptan biri, mevsim rengiyle; üstüne elma ya da çiçek. */
+/**
+ * Taç: 3 kalıptan biri, mevsim rengiyle. İlkbaharda çiçek (`t_crown<n>_bloom`), yazın ve sonbaharda meyve
+ * (`t_crown<n>_fruit`) taşır; kışın yalnız kar. Taca özel parça yoksa ortak `t_blossoms` / `t_apples` kullanılır.
+ */
 export function crownGeometry(r: () => number, fruit = true): THREE.BufferGeometry {
   const colors = leafColors();
-  const g = foliage(modelGeo(`t_crown${Math.floor(r() * 3)}`), colors[Math.floor(r() * colors.length)], 0.35, 1.25);
-  const kind = r() > 0.5 ? 't_apples' : 't_blossoms';
-  // Elma yazın ve sonbaharda, çiçek ilkbaharda ve yazın; kışın ağaç yalnız karlı.
+  const crown = `t_crown${Math.floor(r() * 3)}`;
+  const g = foliage(modelGeo(crown), colors[Math.floor(r() * colors.length)], 0.35, 1.25);
+  const late = r() > 0.35; // yazın bazı ağaçlar hâlâ çiçekte
   const s = seasonLook().id;
   if (!fruit || s === 'winter') return g;
-  return merge([g, modelGeo(s === 'spring' ? 't_blossoms' : s === 'autumn' ? 't_apples' : kind)]);
+  const bloom = s === 'spring' || (s === 'summer' && !late);
+  const own = `${crown}_${bloom ? 'bloom' : 'fruit'}`;
+  return merge([g, modelGeo(hasModel(own) ? own : bloom ? 't_blossoms' : 't_apples')]);
 }
 
 /** Süs ağacı: gövde + taç tek geometride. */

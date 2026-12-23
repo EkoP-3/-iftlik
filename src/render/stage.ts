@@ -78,7 +78,7 @@ export function installStage(renderer: THREE.WebGLRenderer): void {
     }
     // Ekranda bir birimin kaç piksel ettiği (büyük ekranda sınırlı: üçgen sayısı ekranla sınırsız büyümesin).
     const k = Math.min(1300, renderer.getDrawingBufferSize(size).y / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)));
-    pass.tol = (view.low ? 2.6 : 1.1) / k;
+    pass.tol = (view.low ? 1.9 : 1.1) / k;
     pass.eye.copy(view.eye);
     pass.frame++;
     for (const j of jobs) if (shownIn(j.root, scene)) j.fn(view);
