@@ -73,6 +73,14 @@ def box(color, pos, size, rot=(0, 0, 0), bevel=0.04, seg=2):
     return place(_obj(bm, color), pos, rot)
 
 
+def brick(color, pos, size, rot=(0, 0, 0)):
+    """Pahsız kutu (12 üçgen): çok küçük ayrıntılar için."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    bmesh.ops.scale(bm, vec=(size[0], size[2], size[1]), verts=bm.verts)
+    return place(_obj(bm, color), pos, rot)
+
+
 def lathe(color, prof, pos=(0, 0, 0), rot=(0, 0, 0), scale=1, seg=32, close=False):
     """Profil [(yarıçap, y)...] y ekseni çevresinde döner."""
     bm = bmesh.new()
@@ -422,10 +430,68 @@ def ao(objs, dist=1.2, strength=0.6, rays=28, ground=True, tint=(0.55, 0.38, 0.4
 
 def finish(o, angle=38):
     """Keskin kenarları belirler, geri kalanı yumuşak gölgeler. Nesnede `o['aci']` varsa eşik odur (yaprak, bez: 60-80)."""
+    if o.get('hazir'):  # `cull` normalleri zaten sabitledi
+        o.data.color_attributes.active_color = o.data.color_attributes['Col']
+        return o
     angle = o.get('aci', angle)
     o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
     o.data.set_sharp_from_angle(angle=math.radians(angle))
     o.data.color_attributes.active_color = o.data.color_attributes['Col']
+    return o
+
+
+SUN = Vector((9, 18, 7)).normalized()  # oyundaki güneş yönü (src/main.ts)
+
+
+def cull(o, blockers=(), yaw=42, pitch=(18, 76), sun=SUN, ground=True, small=.0025):
+    """Kameranın hiçbir zaman göremeyeceği üçgenleri siler (oyunda kamera hep güneyden bakar, dönmez).
+    Gölge haritası güneşe arka dönük yüzleri çizer: gölgeyi delecek olanlar (alanı `small` üstü) bırakılır. Kenar yumuşaklığı korunur.
+    Yalnız yönü sabit duran, dışarıdaki yapılarda kullan; en son çağır (ao'dan sonra)."""
+    finish(o)
+    me = o.data
+    vs = [v.co.copy() for v in me.vertices]
+    ps = [tuple(p.vertices) for p in me.polygons]
+    allv, allp = list(vs), list(ps)
+    for b in blockers:
+        k = len(allv); allv += [v.co.copy() for v in b.data.vertices]; allp += [tuple(i + k for i in p.vertices) for p in b.data.polygons]
+    tree = BVHTree.FromPolygons(allv, allp)
+    dirs = []
+    for a in np.linspace(-yaw, yaw, 5):
+        for e in np.linspace(pitch[0], pitch[1], 5):
+            y, q = math.radians(a), math.radians(e)
+            dirs.append(P((math.sin(y) * math.cos(q), math.sin(q), math.cos(y) * math.cos(q))))
+    keep = np.zeros(len(ps), bool)
+    s = P(sun)
+    info = []
+    for i, p in enumerate(me.polygons):
+        n, c = p.normal.copy(), p.center.copy()
+        info.append((n, c))
+        # Büyük yüzün küçük bir kısmı bile görünebilir: örnek sayısı boyla artar
+        m = min(max(int(max((vs[a] - vs[b]).length for a, b in zip(p.vertices, p.vertices[1:])) / .09), 1), 12)
+        tri = [vs[j] for j in p.vertices]
+        pts = [c] + [c.lerp(v, .9) for v in tri]
+        if m > 1:
+            for k in range(1, len(tri) - 1):
+                A, B_, C_ = tri[0], tri[k], tri[k + 1]
+                pts += [A.lerp(B_, .02 + .96 * u / m).lerp(A.lerp(C_, .02 + .96 * u / m), v / m) for u in range(1, m + 1) for v in range(m + 1)]
+        for d in dirs:
+            if n.dot(d) < .01: continue
+            if any(tree.ray_cast(q + n * .004, d)[0] is None for q in pts): keep[i] = True; break
+    back = [i for i in range(len(ps)) if keep[i] and info[i][0].dot(s) < 0]; seen = int(keep.sum())
+    st = BVHTree.FromPolygons(vs, [ps[i] for i in back]) if back else None
+    for i, (n, c) in enumerate(info):
+        if keep[i] or n.dot(s) >= 0: continue
+        if (ground and c.z < .02) or me.polygons[i].area < small: continue
+        if st is None or (st.ray_cast(c, s)[0] is None and st.ray_cast(c, -s)[0] is None): keep[i] = True
+    print(f'ayıklama {o.name}: {len(ps)} -> {int(keep.sum())} (yalnız gölge için {int(keep.sum()) - seen})')
+    nor = [tuple(x.vector) for x in me.corner_normals]
+    kept = [nor[l] for i, p in enumerate(me.polygons) if keep[i] for l in p.loop_indices]
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep[f.index]], context='FACES')
+    bm.to_mesh(me); bm.free()
+    assert len(me.loops) == len(kept)
+    me.normals_split_custom_set(kept)
+    o['hazir'] = 1
     return o
 
 

@@ -190,14 +190,14 @@ def trefoil(c0, c1, p, a, size, tilt=.25):
     return ps
 
 
-def berry(p, a, s, tip=.95):
+def berry(p, a, s, tip=.95, seeds=6):
     """İri çilek: ucu dışa ve aşağı, sarı çekirdekli, yeşil taçlı."""
     seg = 7
     b = lathe(0xf5314a, [(0, -.19), (.055, -.155), (.1, -.05), (.082, .035), (0, .055)], seg=seg)
     blend(b, 0xff7a6a, lambda g: np.clip((g[:, 1] + .02) / .08, 0, 1) * .55)
     ps = [b]
-    for k in range(6):
-        q = k * 2.4 + 2.2; y = -.125 + .125 * (k / 5); R = .066 + .036 * min(1, (y + .125) / .08)
+    for k in range(seeds):
+        q = k * 2.4 + 2.2; y = -.125 + .125 * (k / (seeds - 1)); R = .066 + .036 * min(1, (y + .125) / .08)
         c = pol(q, R + .004, y); t = Vector((-SI(q), 0, CO(q))) * .014; u = Vector((CO(q) * .3, .9, SI(q) * .3)) * .024
         ps.append(patch([[c - t - u * .4, c + t - u * .4], [c + u]], [[0xffe27a] * 2, [0xffe27a]], (CO(q), 0, SI(q))))
     o = []
@@ -381,8 +381,8 @@ def melon(R):
     return ps
 
 
-def gourd(R):
-    n = 8; seg = 24
+def gourd(R, seg=24):
+    n = 8
     prof = [(.3, -.62), (.82, -.5), (1.0, .0), (.84, .5), (.42, .66), (0, .5)]
     b = lathe(0xff8a1f, [(x * R, y * R) for x, y in prof], seg=seg)
     def rib(g):
