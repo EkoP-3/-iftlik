@@ -16,4 +16,5 @@ Bu dosya oyunda kullanılan, yapay zekâ ile üretilmiş görselleri ve nasıl i
 - Hiçbir görselde yazı, logo veya başka bir oyundan alınmış karakter yok.
 - Mağaza başvurularında (ör. Google Play) "yapay zekâ ile üretilmiş içerik" sorusu bu dosyaya göre yanıtlanır.
 - `src/assets/models/*.glb`: Blender 5.3 ile bu proje için sıfırdan modellendi; kaynağı `tools/blender/*.py`. Hazır model paketi ya da yapay zekâ ile üretilmiş 3D model içermez.
+- `src/assets/koyluler/*.webp` (sipariş panosundaki 8 köylü, 288×288, toplam ~90 KB): Blender 5.3 ile bu proje için sıfırdan modellendi (`tools/blender/villagers.py`), oyunun kendi portre stüdyosunda çekildi (`npm run koyluler`, `tools/portreler`). Yapay zekâ ile üretilmiş görsel değildir.
 - Geri kalan modeller ve şekiller kodla (Three.js ilkel şekilleri) üretilir.

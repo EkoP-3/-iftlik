@@ -8,7 +8,6 @@
  * - Günde DAILY_ORDER_GOAL sipariş tamamlanınca sandık ödülü verilir.
  */
 import { itemValue, ORDER_MULT, orderReward, taskXp, URGENT_MULT, WOOD_VALUE, XP_WEIGHT } from './rewards';
-import type { CritterLook } from './guests';
 import type { Reward } from './quests';
 
 export const BOARD_UNLOCK_LEVEL = 3;
@@ -40,21 +39,23 @@ export function chestReward(level: number): Reward {
   return { coins: 40 + level * 15, gems: 2, xp: taskXp(level, XP_WEIGHT.dailyChest) };
 }
 
+export type VillagerId = 'lale' | 'kemal' | 'pofuduk' | 'biyik' | 'papatya' | 'gagak' | 'zipzip' | 'fistik';
 export interface Customer {
+  /** Portresi: src/assets/koyluler/<id>.webp */
+  id: VillagerId;
   name: string;
-  look: CritterLook;
 }
 
-/** Siparişi veren köylüler (yalnızca portre olarak görünür). */
+/** Siparişi veren köylüler (yalnızca portre olarak görünür). Kayıt sıradaki yerlerini tutar: sıra değişmez, yenisi sona eklenir. */
 export const CUSTOMERS: Customer[] = [
-  { name: 'Fırıncı Lale', look: { body: 0xfff4ea, belly: 0xffffff, ear: 'long', snout: 'round', tail: 'puff', acc: 'apron', accColor: 0xffb35c, scale: 1, bg: '#fff1de' } },
-  { name: 'Değirmenci Kemal', look: { body: 0x8a6a5a, belly: 0xd9c2b0, ear: 'round', snout: 'round', tail: 'none', acc: 'glasses', accColor: 0x6b4fa0, scale: 1, bg: '#efe6ff' } },
-  { name: 'Aşçı Pofuduk', look: { body: 0xc98a5a, belly: 0xf3d9bd, ear: 'round', snout: 'round', tail: 'none', acc: 'apron', accColor: 0xffffff, scale: 1, bg: '#ffeede' } },
-  { name: 'Balıkçı Bıyık', look: { body: 0x9aa6b8, belly: 0xffffff, ear: 'pointy', snout: 'round', tail: 'long', acc: 'scarf', accColor: 0x5aa8ff, scale: 1, bg: '#e3f3ff' } },
-  { name: 'Çiçekçi Papatya', look: { body: 0xe8935a, belly: 0xffe6cc, ear: 'tuft', snout: 'round', tail: 'puff', acc: 'bow', accColor: 0xff8fc7, scale: 1, bg: '#ffe9f4' } },
-  { name: 'Marangoz Gagak', look: { body: 0xf7d34a, belly: 0xfff4c2, ear: 'none', snout: 'beak', tail: 'none', acc: 'postcap', accColor: 0xe8594f, scale: 1, bg: '#fff8d6' } },
-  { name: 'Öğretmen Zıpzıp', look: { body: 0x8fd16a, belly: 0xe8ffd0, ear: 'none', snout: 'wide', tail: 'none', acc: 'glasses', accColor: 0x5a3b28, scale: 1, bg: '#eaffdf' } },
-  { name: 'Pastacı Fıstık', look: { body: 0xf2c48a, belly: 0xffffff, ear: 'round', snout: 'round', tail: 'none', acc: 'tophat', accColor: 0xff6b8a, scale: 1, bg: '#fff0f4' } },
+  { id: 'lale', name: 'Fırıncı Lale' },
+  { id: 'kemal', name: 'Değirmenci Kemal' },
+  { id: 'pofuduk', name: 'Aşçı Pofuduk' },
+  { id: 'biyik', name: 'Balıkçı Bıyık' },
+  { id: 'papatya', name: 'Çiçekçi Papatya' },
+  { id: 'gagak', name: 'Marangoz Gagak' },
+  { id: 'zipzip', name: 'Öğretmen Zıpzıp' },
+  { id: 'fistik', name: 'Pastacı Fıstık' },
 ];
 
 /** Sipariş notları: türüne göre kısa bir istek cümlesi. */

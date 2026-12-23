@@ -19,6 +19,7 @@ import { BOOK_TABS, bookBody, loginCardHtml, seasonCardHtml, traderHtml, type Bo
 import { critterPortrait, ninePortrait } from './dialog';
 import { cropIcon, ICONS, type IconName } from './icons';
 import { GHOST_MS, TapGuard } from './tap';
+import { prefetchVillagers, villagerPortrait } from './villagers';
 
 const UP_ICONS: Record<string, IconName> = { speed: 'bolt', basket: 'basket', growth: 'sprout', yield: 'star' };
 
@@ -125,6 +126,7 @@ export class Hud {
 
   constructor(root: HTMLElement, private game: Game) {
     this.root = root;
+    setTimeout(prefetchVillagers, 5000);
     root.innerHTML = `
       <div class="top">
         <div class="left-col">
@@ -1089,7 +1091,7 @@ export class Hud {
         const urgent = o.until ? `<span class="ord-urgent">${ICONS.clock}<b data-at="${o.until}">${formatDuration(Math.max(0, (o.until - now()) / 1000))}</b></span>` : '';
         return `<div class="ord k-${o.kind} ${o.until ? 'urgent' : ''} ${ok ? 'ready' : ''}" data-slot="${i}">
           <div class="ord-head"><span class="ord-kind">${o.until ? 'Acil' : KIND_INFO[o.kind].name}</span>${urgent}</div>
-          <div class="ord-who"><div class="ord-face">${critterPortrait(c.look, ok ? 'love' : 'happy')}</div><div class="ord-txt"><div class="ord-name">${c.name}</div><div class="ord-note">${notes[o.note] ?? ''}</div></div></div>
+          <div class="ord-who"><div class="ord-face">${villagerPortrait(c.id)}</div>${ok ? `<span class="ord-heart">${ICONS.heart}</span>` : ''}<div class="ord-txt"><div class="ord-name">${c.name}</div><div class="ord-note">${notes[o.note] ?? ''}</div></div></div>
           <div class="ord-items">${items}</div>
           <div class="ord-reward">${ICONS.coin}<b>${o.coins}</b>${o.gems ? ` ${ICONS.gem}<b>${o.gems}</b>` : ''}<span>+${o.xp} XP</span></div>
           <div class="ord-btns">
