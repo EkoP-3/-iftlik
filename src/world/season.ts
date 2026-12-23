@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { SEASONS, type SeasonDef } from '../data/seasons';
+import { derive } from '../render/lod';
 import { timeUniform } from '../render/surfaces';
 import { setSnow } from '../render/toon';
 
@@ -15,6 +16,37 @@ export function setSeasonLook(def: SeasonDef): void {
 }
 export const seasonLook = (): SeasonDef => look;
 export const leafColors = (): number[] => look.leaves;
+
+/**
+ * Kışın karın kaydığı yer: `bare` 1 döndüren köşe açıkta kalır (tentenin ön yarısı, çatının etekleri). Böylece
+ * "kırmızı tenteli pazar" kışın da kırmızı tentelidir. Kış değilse model olduğu gibi döner.
+ */
+export function thaw(src: THREE.BufferGeometry, bare: (x: number, y: number, z: number) => number): THREE.BufferGeometry {
+  if (look.id !== 'winter') return src;
+  return derive(src, (g) => {
+    const p = g.getAttribute('position'), old = g.getAttribute('roof');
+    g.setAttribute('roof', new THREE.BufferAttribute(Float32Array.from({ length: p.count }, (_, i) => Math.max(old ? old.getX(i) : 0, bare(p.getX(i), p.getY(i), p.getZ(i)))), 1));
+  });
+}
+
+/** Pencereden görünen manzara (köşe renkleri): çayır ve ağaçlar kışın karlı, sonbaharda sarı; gök kışın soluk. */
+export function windowView(src: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (look.id !== 'winter' && look.id !== 'autumn') return src;
+  const winter = look.id === 'winter';
+  return derive(src, (g) => {
+    const at = g.getAttribute('color'), c = new THREE.Color(), h = { h: 0, s: 0, l: 0 };
+    for (let i = 0; i < at.count; i++) {
+      c.fromBufferAttribute(at, i).getHSL(h, THREE.SRGBColorSpace);
+      const leaf = h.h > 0.17 && h.h < 0.47 && h.s > 0.18, sky = h.h >= 0.47 && h.h < 0.66 && h.s > 0.18;
+      if (leaf) {
+        if (winter) c.setHSL(0.6, 0.45, 0.62 + 0.36 * h.l, THREE.SRGBColorSpace);
+        else c.setHSL(0.075 + 0.07 * h.l, Math.max(h.s, 0.62), h.l * 0.95, THREE.SRGBColorSpace);
+      } else if (sky && winter) c.setHSL(0.58, 0.5, Math.min(0.94, h.l + 0.06), THREE.SRGBColorSpace);
+      else continue;
+      at.setXYZ(i, c.r, c.g, c.b);
+    }
+  });
+}
 
 /**
  * Oyuncunun çevresinde yavaşça yağan parçacıklar (kış: yumuşak kar tanesi, sonbahar: dönen yaprak, ilkbahar: çiçek

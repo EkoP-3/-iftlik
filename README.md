@@ -17,6 +17,9 @@ Oynanış testi (bot oyunu oynar, `build/screens/` altına ekran görüntüsü k
 npm run build
 npm run e2e        # oynanış testi; ONLY=mobile|desktop PART=temel,ciftlik,vadi,mevsim,dostluk,gecis
 npm run ekran      # ekran denetimi: her panel dört ekran boyunda (build/ekran)
+npm run gezi       # her köşenin görüntüsü: -- seviye=1,16,40 mevsim=winter ekran=m390 [saat=20] [fest] [tuccar] (build/gezi)
+npm run gezi -- film=hepsi   # hareketler kare kare: yürüme, ekme, kesme, sağma, inşaat... (build/gezi/film)
+npm run ilk        # hiçbir şey bilmeyen oyuncu: yalnız oku izler, öne çıkan düğmeye basar (build/ilk/…/gunluk.txt)
 npm run sim        # ilerleme benzetimi: seviye 1–40, dört oyuncu tipi (build/sim)
 ```
 

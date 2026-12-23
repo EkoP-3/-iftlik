@@ -563,6 +563,10 @@ async function run(name, part) {
       await page.waitForTimeout(400);
       s = await state();
       if (!s.factories.mill.built) throw new Error('değirmen kurulmadı');
+      // Kurunca panel kapanır, bina görünür; düğmeyle yeniden açılır.
+      if (await f(() => window.__farm.panel)) throw new Error('kurulumdan sonra panel açık kaldı');
+      await page.locator('[data-action="workshop"]').click();
+      await page.waitForFunction(() => window.__farm.panel === 'workshop:mill', null, { timeout: SURE });
       const wheat = s.basket.wheat ?? 0;
       if (wheat < 6) throw new Error(`un için buğday yok: ${wheat}`);
       await page.locator('[data-start="flour"]').click();

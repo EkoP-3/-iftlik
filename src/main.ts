@@ -276,7 +276,7 @@ async function boot(): Promise<void> {
   /** Odaların kadrajı: dik telefonda iki yandaki inekler, isim tahtaları, köşedeki kişiler de görünür. */
   const ROOM_FRAME: Record<Exclude<Where, 'out'>, RoomFrame> = {
     house: { half: 4.9, walk: ROOM_WALK_R, mid: -0.8, near: 14.5 },
-    dairy: { half: 6, walk: AISLE.maxX, mid: -0.8, near: 14.5 },
+    dairy: { half: 6, walk: AISLE.maxX, mid: -0.8, near: 14.5, far: 24.5 },
     basement: { half: 5, walk: BASEMENT_WALK_R, mid: -0.6, near: 13 },
   };
   const sceneOf = (w: Where) => (w === 'house' ? interior.scene : w === 'dairy' ? dairy.scene : w === 'basement' ? basement.scene : scene);
@@ -741,6 +741,8 @@ async function boot(): Promise<void> {
   const buildWorkshop = (id: FactoryId) => {
     const r = game.buildFactory(id);
     if (!r.ok) return fail(r.reason);
+    // Panel kapanır: bina gözünün önünde yükselsin.
+    hud.closeShop();
     const d = FACTORY_BY_ID[id];
     workshops[id].setBuilt(true, true);
     sfx.levelUp();
@@ -1333,7 +1335,8 @@ async function boot(): Promise<void> {
     setTimeout(() => hud.floater(s.x + 30, s.y, `+${e.amount} XP`), 250);
   });
   game.events.on('questReady', (e) => {
-    if (dialog.isOpen) return;
+    // Teslim ederken zaten onunla konuşuluyor: "dön" demek saçma olur.
+    if (dialog.isOpen || talking) return;
     sfx.heart();
     fx().burst(player.position.clone().setY(2), { color: 0xffc93c, count: 12, speed: 2.4, up: 4, size: 0.09, life: 1 });
     // Aynı cümle hem kartta hem bildirimde durmasın.
@@ -1542,10 +1545,17 @@ async function boot(): Promise<void> {
     if (p.distanceTo(DOOR_FRONT) < 1.6) return { kind: 'door' };
     if (p.distanceTo(DAIRY_FRONT) < 1.7) return { kind: 'dairy' };
     if (p.distanceTo(COOP_FRONT) < 2.0) return { kind: 'coop' };
-    if (p.distanceTo(BOARD_FRONT) < 1.7 && p.distanceTo(BOARD_FRONT) <= p.distanceTo(MARKET_FRONT)) return { kind: 'board' };
-    if (p.distanceTo(MARKET_FRONT) < 2.4) return { kind: 'market' };
-    if (p.distanceTo(SHOP_FRONT) < 2.4) return { kind: 'shop' };
-    for (const d of FACTORIES) if (p.distanceTo(factoryFront(d.id)) < 2.2) return { kind: 'factory', id: d.id };
+    // Tezgâh, pano ve atölye: önünden de arkasından da kullanılır (tarladan gelen oyuncu arkalarına varır).
+    let stand: Target = null, near = 1;
+    const reach = (t: Target, front: THREE.Vector3, r: number, at: THREE.Vector3, around: number) => {
+      const d = Math.min(p.distanceTo(front) / r, p.distanceTo(at) / around);
+      if (d < near) { near = d; stand = t; }
+    };
+    reach({ kind: 'board' }, BOARD_FRONT, 1.7, BOARD_POS, 2.2);
+    reach({ kind: 'market' }, MARKET_FRONT, 2.4, MARKET_POS, 2.9);
+    reach({ kind: 'shop' }, SHOP_FRONT, 2.4, SHOP_POS, 2.9);
+    for (const d of FACTORIES) reach({ kind: 'factory', id: d.id }, factoryFront(d.id), 2.2, FACTORY_POS[d.id], 3.2);
+    if (stand) return stand;
     if (!game.bridgeOpen() && p.distanceTo(BRIDGE_FRONT) < 2.0) return { kind: 'bridge' };
     return null;
   };
@@ -1631,7 +1641,7 @@ async function boot(): Promise<void> {
       case 'dexit':
         return { title: '', actions: [{ id: 'exit', icon: ICONS.exit, label: 'Dışarı çık', style: 'blue', run: exitDairy }] };
       case 'trapdoor':
-        return { title: 'Bodrum kapağı', actions: [{ id: 'cellar', icon: ICONS.root, label: 'Bodruma in', style: 'pink', run: enterBasement }] };
+        return { title: 'Bodrum kapağı', actions: [{ id: 'cellar', icon: ICONS.cellar, label: 'Bodruma in', style: 'pink', run: enterBasement }] };
       case 'bexit':
         return { title: '', actions: [{ id: 'exit', icon: ICONS.exit, label: 'Yukarı çık', style: 'blue', run: exitBasement }] };
       case 'heart': {
@@ -2193,7 +2203,7 @@ async function boot(): Promise<void> {
     const inp = input.consume();
     if (inp.zoom !== 1) rig.zoom(inp.zoom);
     const frozen = hud.shopOpen || dialog.isOpen || switching || talkWalk;
-    if (!frozen) hud.setNearMarket(where === 'out' && player.position.distanceTo(MARKET_FRONT) < 3.2);
+    if (!frozen) hud.setNearMarket(where === 'out' && Math.min(player.position.distanceTo(MARKET_FRONT), player.position.distanceTo(MARKET_POS)) < 3.2);
     // Sepet ilk kez dolunca bir kez: dükkândaki Büyük Sepet'i hatırlat (seviyesi yetiyorsa).
     if (!toldFull && basketCount(game.state) >= basketCapacity(game.state)) {
       toldFull = true;
@@ -2493,7 +2503,7 @@ async function boot(): Promise<void> {
     } else labels.remove('arrow');
     // Karakterin yanındaki yön oku: yeni oyuncu tüm yerleri öğrenene kadar.
     if (compass.group.parent !== activeScene()) activeScene().add(compass.group);
-    compass.update(dt, time, p, gd.dest, !game.knowsAllPlaces() && !frozen && destDist > (where !== 'out' ? 1.6 : 2.6));
+    compass.update(dt, time, p, gd.dest, !game.knowsAllPlaces() && !frozen && destDist > (where !== 'out' ? 1.6 : 3.2));
 
     updateTweens(dt);
     particlesOut.update(dt);

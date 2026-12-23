@@ -8,6 +8,7 @@ import { toon } from '../render/toon';
 import type { Obstacle } from './environment';
 import { HEMI } from './mushroomHouse';
 import { Nine } from './nine';
+import { windowView } from './season';
 
 /**
  * Mantar evin içi: yuvarlak oda, kamera tarafı (güney) alçak "kesit" duvar. Oda ve eşya tek modeldir (in_room), ışık saçan
@@ -86,7 +87,7 @@ export function buildInterior(): Interior {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x2c2233);
   const r = seeded(31);
-  scene.add(roomMesh(modelGeo('in_room')), glowMesh(modelGeo('in_glow')));
+  scene.add(roomMesh(modelGeo('in_room')), glowMesh(windowView(modelGeo('in_glow'))));
 
   // Dedeyle Nine'nin fotoğrafı (çerçevesi modelde)
   const photoA = 0.68 * Math.PI;

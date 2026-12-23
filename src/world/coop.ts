@@ -10,6 +10,7 @@ import { toon } from '../render/toon';
 import { Chicken, chickenGroups } from './chicken';
 import { COOP_POS, YARD } from './layout';
 import type { Obstacle } from './environment';
+import { thaw } from './season';
 
 const EGG_COLORS = [0xfff1dc, 0xf6d2a6, 0xfff1dc, 0xffe6c8];
 
@@ -96,7 +97,7 @@ export class CoopView {
       this.houseMesh = null;
     }
     if (level > 0) {
-      this.houseMesh = worldMesh(modelGeo(`coop_${level}`), { hides: true, open: true });
+      this.houseMesh = worldMesh(thaw(modelGeo(`coop_${level}`), (_x, y) => (y > 1.8 ? 1 - THREE.MathUtils.smoothstep(y, 2.05, 3.1) : 0)), { hides: true, open: true });
       this.building.add(this.houseMesh);
       if (animate) {
         if (prev <= 0) {

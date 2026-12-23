@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 
-/** İç mekânın kadrajı: görünmesi gereken yarı genişlik, oyuncunun gidebildiği yarı genişlik, odanın orta z'si ve en yakın uzaklık. */
-export interface RoomFrame { half: number; walk: number; mid: number; near: number }
+/**
+ * İç mekânın kadrajı: görünmesi gereken yarı genişlik, oyuncunun gidebildiği yarı genişlik, odanın orta z'si, en yakın ve
+ * en uzak uzaklık (verilmezse ROOM_FAR).
+ */
+export interface RoomFrame { half: number; walk: number; mid: number; near: number; far?: number }
 /** Dar ekranda oda ekrana sığana kadar geri çekilinir; bundan uzağı karakterleri küçültür. */
 const ROOM_FAR = 22.5;
 
@@ -53,7 +56,7 @@ export class CameraRig {
   /** İç mekâna girince (ya da ekran dönünce): oda dar ekranda da kenarlarıyla görünsün. */
   frameRoom(room: RoomFrame | null): void {
     this.room = room;
-    if (room) this.distance = THREE.MathUtils.clamp(room.half / this.halfWidth(1), room.near, ROOM_FAR);
+    if (room) this.distance = THREE.MathUtils.clamp(room.half / this.halfWidth(1), room.near, room.far ?? ROOM_FAR);
   }
 
   zoom(factor: number): void {
