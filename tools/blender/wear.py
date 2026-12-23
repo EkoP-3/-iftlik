@@ -55,7 +55,8 @@ def scarf(ad, govdeler, y=.715, r=.066, x0=-.115, uc=.37, egim=.06, en_cok=9):
             i = round(v * 8); w = en * (1 + .22 * v); kn = u < .01 or u > .99
             return (xs + dx * v + (u - .5) * w, yb - (yb - uz) * v + (u - .5) * dx * .5, zs[i] + (.004 if kn else .034 + .008 * s) + .006 * s)
         def rk(u, v): return ATKI_2 if round(v * 8) in (5, 7) else (ATKI_K if round(v * 8) == 0 else ATKI)
-        parts.append(izgara(0, uc_, [0, .05, .5, .95, 1], 8, False, rk))
+        t = izgara(0, uc_, [0, .05, .5, .95, 1], 8, False, rk); parts.append(t)
+        if sum(f.normal.y * f.area for f in t.data.polygons) > 0: t.data.flip_normals()   # açık yüzey: önü oyuncuya (Blender'da -y) baksın
         for k in range(5):                                                      # püskül
             t = (k + .5) / 5; p = Vector(uc_(t, 1)); parts.append(boru(ATKI_2 if k % 2 else ATKI, [p + Vector((0, .015, -.008)), p + Vector((dx * .06, -.050, -.004))], [.0125, .010], 4, 1))
     parts.append(ball(ATKI_K, (x0 + .02, y - egim, R[0] + r * .55), (.062, .058, .045)))      # düğüm
