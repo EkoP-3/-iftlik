@@ -5,7 +5,7 @@ import { setOutlineResolution } from './render/outline';
 import { lockQuality, watchQuality } from './render/quality';
 import { BUILD_ID, RESET_ON_UPDATE } from './config';
 import { clearSave, clockOffsetFor, getSlot, loadState, resetIfNewBuild, saveState, setSlot, type Slot } from './core/save';
-import { sfx, unlockAudio } from './core/sfx';
+import { harvestStep, isMuted, resumeAudio, setMuted, sfx, unlockAudio } from './core/sfx';
 import { formatDuration, getOffset, now, setOffset, skipTime } from './core/time';
 import { numLoc } from './core/tr';
 import { activeTweenCount, ease, tween, updateTweens } from './core/tween';
@@ -30,17 +30,21 @@ import {
 } from './data/quests';
 import type { Mood } from './data/quests';
 import { HATS } from './data/seasons';
-import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_LEVELS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES } from './data/upgrades';
+import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_LEVELS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason, type GiverId } from './game/game';
 import {
-  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, factorySlots, factoryStatus, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, sellPrice, treePhase, upgradeLevelNeed,
-  upgradeCost, type CoopPhase, type CowPhase, type PlotPhase, type TreePhase,
+  basketCapacity, basketCount, cheapestUpgrade, CHOP_HITS, coopPhase, cowPhase, dayKey, factorySlots, factoryStatus, harvestYield, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, seedCost, sellPrice, treePhase, upgradeLevelNeed,
+  type CoopPhase, type CowPhase, type PlotPhase, type TreePhase,
 } from './game/rules';
 import { G, vcMesh } from './render/build';
 import { Particles } from './render/particles';
 import { toon } from './render/toon';
+import { addDaylight } from './render/daylight';
+import { watchPeek } from './render/peek';
+import { installStage } from './render/stage';
 import { Dialog, portraitState, type Choice } from './ui/dialog';
-import { WEAR_LINES, wearableOf, type Wearable } from './data/wearables';
+import { capFirst, dayPart, voiceOf } from './data/voices';
+import { wearableOf, type Wearable } from './data/wearables';
 import { Hud, type Action } from './ui/hud';
 import { chooseSlot } from './ui/start';
 import { itemIcon, type BookTab } from './ui/book';
@@ -55,8 +59,8 @@ import { cropFruitColor } from './world/crops3d';
 import { BASEMENT_ENTRY, BASEMENT_EXIT, BASEMENT_WALK_R, buildBasement, buildTrapdoor, HEART_FRONT, HEART_POS, TRAPDOOR_POS } from './world/basement';
 import { AISLE, buildDairy, COW_FRONT, COW_SPOTS, DAIRY_ENTRY, DAIRY_EXIT } from './world/dairy';
 import { BoardView, type NoteState } from './world/board';
-import { buildEnvironment } from './world/environment';
-import { bendNear, buildAmbient } from './world/ambient';
+import { buildEnvironment, flowerField } from './world/environment';
+import { buildAmbient } from './world/ambient';
 import { buildFestivalTent } from './world/festival';
 import { setSeasonLook, Weather } from './world/season';
 import { buildInterior, EXIT_POS, INTERIOR_ENTRY, NINE_POS, ROOM_WALK_R, TALK_SPOT } from './world/interior';
@@ -99,15 +103,15 @@ const NO_GUIDE: Guide = { text: '', dest: null, marker: false, y: 0 };
 const FAIL_TEXT: Record<FailReason, string> = {
   no_coins: 'Yeterli altının yok',
   no_gems: 'Yeterli elmasın yok',
-  basket_full: 'Sepetin dolu! Pazarda sat',
+  basket_full: 'Sepetin dolu! Önce pazarda sat',
   locked: 'Bu henüz kilitli',
   not_ready: 'Henüz hazır değil',
-  busy: 'Burası dolu',
+  busy: 'Burada yer yok, biraz bekle',
   max_level: 'En yüksek seviyede',
-  empty: 'Satacak ürün yok',
-  not_enough: 'Yeterince yok',
+  empty: 'Burada bir şey kalmamış',
+  not_enough: 'Gerekenler sepetinde yok',
   no_wood: 'Yeterli odunun yok, ağaç kes',
-  need_level: 'Seviyen henüz yetmiyor',
+  need_level: 'Biraz daha seviye atlaman gerek',
 };
 
 const coinChip = (n: number) => `${ICONS.coin}${n}`;
@@ -127,16 +131,22 @@ async function boot(): Promise<void> {
   const forced = params.get('slot');
   const pick = forced === 'main' || forced === 'test' ? { slot: forced as Slot, fresh: false } : await chooseSlot(uiRoot, testReset);
   setSlot(pick.slot);
-  if (params.has('reset') || pick.fresh) clearSave();
+  /**
+   * Test araçları (admin paneli, "Yarına atla", FPS göstergesi, ?reset) yalnız Test kaydında vardır;
+   * "Oyunum"da hiçbir yoldan açılmaz.
+   */
+  const testSlot = pick.slot === 'test';
+  if (testSlot && (params.has('reset') || pick.fresh)) clearSave();
   const wasReset = pick.slot === 'test' && testReset;
-  const debug = params.has('debug');
-  if (pick.slot === 'test') uiRoot.insertAdjacentHTML('beforeend', '<div class="slot-tag">TEST</div>');
+  const debug = testSlot && params.has('debug');
+  if (testSlot) uiRoot.insertAdjacentHTML('beforeend', '<div class="slot-tag">TEST</div>');
 
   const labelLayer = document.createElement('div');
   const hudRoot = document.createElement('div');
   uiRoot.append(labelLayer, hudRoot);
 
   const loaded = loadState(now());
+  if (!testSlot) admin.clearOverrides(loaded); // eskiden asıl kayıtta da admin vardı: zorlanmış mevsim vb. takılı kalmasın
   // İleri sarılmış oyun saati kayıtla gelir: oyundan çıkıp girince bekleme süreleri geri gitmez.
   setOffset(clockOffsetFor(loaded, Date.now()));
   const game = new Game(loaded);
@@ -145,6 +155,8 @@ async function boot(): Promise<void> {
   setSeasonLook(season);
   document.body.style.background = `linear-gradient(${season.sky[0]} 0%, ${season.sky[1]} 70%)`;
   const noPopups = params.has('nopop');
+  /** Yerel saat (0–24); ?saat= ile denenebilir. */
+  const localHour = () => (params.has('saat') ? Number(params.get('saat')) : new Date(now()).getHours());
 
   await loadModels();
 
@@ -155,23 +167,14 @@ async function boot(): Promise<void> {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  installStage(renderer);
 
   // Dış dünya
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(season.fog, 38, 85);
   const weather = season.fall ? new Weather(season.fall) : null;
   if (weather) scene.add(weather.points);
-  scene.add(new THREE.HemisphereLight(0xe4f6ff, 0xa5d67c, 1.5));
-  // Biraz daha sıcak, öğleden sonra güneşi; gölge kenarları yumuşak.
-  const sun = new THREE.DirectionalLight(0xffecd0, 1.75);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.radius = 3;
-  const sc = sun.shadow.camera;
-  sc.left = -16; sc.right = 16; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 60;
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.03;
-  scene.add(sun, sun.target);
+  const sun = addDaylight(scene, season.id);
 
   const env = buildEnvironment();
   scene.add(env.group);
@@ -213,14 +216,16 @@ async function boot(): Promise<void> {
   ];
 
   // Çevre canlılığı: kuş, kelebek, böcek, balık, toz, yaprak. Ekin, çimen ve çiçek oyuncudan yana eğilir.
-  bendNear(toon(0xffffff, { vertexColors: true, sway: 0.1 })); // ekinler (plots.ts ile aynı malzeme)
-  bendNear(toon(0xffffff, { vertexColors: true, rim: 0, sway: 0.9 }), 0.5, 0.75, 0.3); // çimen öbekleri
-  bendNear(toon(0xffffff, { vertexColors: true, rim: 0 }), 0.3, 0.7, 0.25); // çiçekler
   const ambient = buildAmbient({
-    flowers: env.group.children.find((o): o is THREE.InstancedMesh => (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).count === 140) ?? null,
+    flowers: flowerField(),
+    perches: env.perches,
     obstacles: outsideObstacles,
     treeUp: (i) => treePhase(game.state, game.state.trees[i], now()).kind === 'standing',
-    hour: params.has('saat') ? () => Number(params.get('saat')) : undefined,
+    hour: params.has('saat') ? localHour : undefined,
+    onSound: (kind, at) => {
+      const near = 1 - Math.hypot(at.x - player.position.x, at.z - player.position.z) / 16;
+      if (near > 0) sfx[kind](near);
+    },
   });
   scene.add(ambient.group);
 
@@ -246,6 +251,8 @@ async function boot(): Promise<void> {
   player.facing = Math.PI; // eve (kuzeye) bakar
   player.root.rotation.y = Math.PI;
   scene.add(player.root);
+  // Bina ya da ağaç oyuncunun önünü kapatınca noktalı açıklık belirir.
+  watchPeek(scene, player.position);
 
   const rig = new CameraRig(window.innerWidth / window.innerHeight);
   // Hareket azaltma tercihi olanlarda kamera sarsıntısı kapalı.
@@ -327,6 +334,7 @@ async function boot(): Promise<void> {
   let lastCrop = 'wheat';
 
   const plant = (i: number, cropId: string) => {
+    const cost = seedCost(game.state, cropId);
     const r = game.plant(i, cropId);
     if (!r.ok) return fail(r.reason);
     lastCrop = cropId;
@@ -336,7 +344,7 @@ async function boot(): Promise<void> {
     sfx.plant();
     feedback('small');
     const s = toScreen(PLOT_POSITIONS[i].clone().setY(1));
-    hud.floater(s.x, s.y, `-${CROP_BY_ID[cropId].seedCost} ${ICONS.coin}`);
+    hud.floater(s.x, s.y, cost ? `-${cost} ${ICONS.coin}` : 'Nine\'den tohum');
   };
 
   /** Sepet dolu uyarısı oturumda bir kez; sıradaki Büyük Sepet kademesi seviyeyle açıldıysa dükkânı hatırlatır. */
@@ -357,7 +365,7 @@ async function boot(): Promise<void> {
       refreshBasket();
       player.bounceBasket();
     });
-    sfx.harvest();
+    sfx.harvest(harvestStep(performance.now())); // art arda tarlalarda perde yükselir
     feedback('medium');
     const s = toScreen(PLOT_POSITIONS[i].clone().setY(1.4));
     hud.floater(s.x, s.y, `+${r.amount} ${cropIcon(r.cropId)}`);
@@ -383,9 +391,13 @@ async function boot(): Promise<void> {
     });
   };
   const sell = () => {
-    const colors = Object.entries(game.state.basket).flatMap(([id, n]) => Array(Math.min(n, 4)).fill(cropFruitColor(id)));
-    const r = game.sellAll();
-    if (!r.ok) return fail(r.reason);
+    const keep = game.promised();
+    const colors = Object.entries(game.state.basket).flatMap(([id, n]) => Array(Math.max(0, Math.min(n - (keep[id] ?? 0), 4))).fill(cropFruitColor(id)));
+    const r = game.sellSurplus();
+    if (!r.ok) {
+      sfx.error();
+      return hud.toast(basketCount(game.state) ? 'Hepsi ricalara ayrıldı. Yine de satmak için <b>Seç</b>' : 'Satacak ürün yok');
+    }
     sellFx(colors, r.coins);
   };
   const sellOne = (id: string, n?: number) => {
@@ -801,6 +813,10 @@ async function boot(): Promise<void> {
 
   // --- Konuşmalar ve görevler (Nane Nine + misafirler) ---
   let talking: GiverId | null = null;
+  /** Konuşma kutusu karakterleri örtmesin diye kameranın aşağı kayması (dünya birimi). */
+  let talkShift = 0;
+  /** Sıradaki cırcır böceğine kalan saniye. */
+  let cricketIn = 4;
   const dlgOpts = (g: GiverId) => ({
     hearts: g === 'nine' ? game.state.hearts : 0,
     friend: isFriend(g) ? { who: g as string, hearts: friends.friendHearts(game.state, g) } : undefined,
@@ -824,20 +840,20 @@ async function boot(): Promise<void> {
     r.wood ? `+${r.wood} ${ICONS.wood}` : '', r.xp ? `+${r.xp} XP` : '', heart ? `+1 ${ICONS.heart}` : '',
   ].filter(Boolean).join(' ');
 
-  const rewardFx = (g: GiverId, rw: Reward, early: boolean, bonus = false) => {
+  const rewardFx = (g: GiverId, rw: Reward, early: boolean, bonus = false, head = early ? 'Erken bitti!' : bonus ? 'Tam zamanında!' : 'Görev tamam!') => {
     sfx.reward();
     feedback('medium');
     npcOf(g)?.emote('love');
     player.celebrate();
-    const head = npcHead(g);
+    const at = npcHead(g);
     for (let k = 0; k < 3; k++) {
-      fx().burst(head, { color: [0xff6b8a, 0xffc93c, 0xffb3c7][k], count: 8, speed: 2, up: 4, size: 0.1, gravity: 3, life: 1.3 });
+      fx().burst(at, { color: [0xff6b8a, 0xffc93c, 0xffb3c7][k], count: 8, speed: 2, up: 4, size: 0.1, gravity: 3, life: 1.3 });
     }
-    const s = toScreen(head);
+    const s = toScreen(at);
     if (rw.coins) hud.flyToPill('coins', s.x, s.y, Math.min(6, Math.ceil(rw.coins / 20)));
     if (rw.gems) hud.flyToPill('gems', s.x, s.y, rw.gems);
     if (rw.wood) hud.flyToPill('wood', s.x, s.y, Math.min(5, rw.wood));
-    hud.toast(`<b>${early ? 'Erken bitti!' : bonus ? 'Tam zamanında!' : 'Görev tamam!'}</b> ${rewardText(rw, g === 'nine')}`, true);
+    hud.toast(`<b>${head}</b> ${rewardText(rw, g === 'nine')}`, true);
   };
 
   const claimReward = (g: GiverId) => {
@@ -850,7 +866,7 @@ async function boot(): Promise<void> {
     const goal = q.goal;
     if (q.riddle) return `Bilmecemi hatırla: ${q.riddle.text} İpucu: ${q.riddle.hint}`;
     switch (goal.type) {
-      case 'visit': return `${goal.gift} ${dative(giverName(goal.who))} gidecek. Onu bul, konuş; sonra bana dön.`;
+      case 'visit': return `${capFirst(goal.gift)} ${dative(giverName(goal.who))} gidecek. Onu bul, konuş; sonra bana dön.`;
       case 'orders': return 'Pazarın yanındaki panoya bak. İstenenleri topla, "Teslim et"e dokun.';
       case 'plant': return 'Tarlanın üstündeki butona dokunup ekebilirsin.';
       case 'earn': return 'Sepetini doldur, pazara götür, sat!';
@@ -884,8 +900,7 @@ async function boot(): Promise<void> {
   /** Görev verilmeden önce zaten yapılmış günlük rica için tek, kısa cümle (ödül doğrudan verilir). */
   const earlyLine = (g: GiverId, q: QuestDef): Line => {
     const goal = q.goal;
-    const nineTalk = g === 'nine';
-    const take = nineTalk ? 'Alıyorum evladım, ödülün benden!' : 'Alıyorum, ödülün benden!';
+    const { take, bravo } = voiceOf(g);
     let text: string;
     if (goal.type === 'deliver') {
       const pick = game.deliveryPick(g) ?? { crop: goal.crop, count: goal.count };
@@ -895,7 +910,7 @@ async function boot(): Promise<void> {
     } else if (goal.type === 'deliverWood') {
       text = `${goal.count} odunun hazır, tam sobalık! ${take}`;
     } else {
-      text = `Senden "${q.title}" isteyecektim ama çoktan yapmışsın! ${nineTalk ? 'Aferin evladım,' : 'Harikasın,'} ödülün hemen geliyor.`;
+      text = `Senden "${q.title}" isteyecektim ama çoktan yapmışsın! ${bravo}`;
     }
     return { who: g, mood: 'surprised', text };
   };
@@ -910,16 +925,16 @@ async function boot(): Promise<void> {
 
   const restLine = async (g: GiverId) => {
     if (g !== 'nine') {
-      await dialog.play([{ who: g, mood: 'wink', text: 'Bugünlük ricam yok, sağ ol! Yarın yine uğra, belki yine bir isteğim olur.' }], dlgOpts(g));
+      await dialog.play([{ who: g, mood: 'wink', text: voiceOf(g).rest }], dlgOpts(g));
       return;
     }
     const busy = game.arrivedGuests().some((id) => game.giverStatus(id) !== 'resting');
     const wait = game.pendingStory();
     const line: Line = {
       who: 'nine', mood: 'happy',
-      text: `Bugünlük ricam bu kadar, ellerine sağlık! ${busy ? 'Misafirlerimize de bir uğra. ' : ''}${wait?.minLevel ? `Seviye ${wait.minLevel} olunca sana anlatacağım bir şey var. ` : 'Yarın yine gel! '}Şimdilik ek, biç, keyfine bak.`,
+      text: `${voiceOf('nine').rest} ${busy ? 'Misafirlerimize de bir uğra. ' : ''}${wait?.minLevel ? `Seviye ${wait.minLevel} olunca sana anlatacağım bir şey var. ` : 'Yarın yine gel! '}Şimdilik ek, biç, keyfine bak.`,
     };
-    const choices: Choice[] | undefined = RESET_ON_UPDATE
+    const choices: Choice[] | undefined = testSlot
       ? [{ label: 'Tamam Nine', say: 'Tamam Nine, yarın görüşürüz!', icon: ICONS.heart, style: 'green' }, { label: 'Yarına atla (test)', say: null, icon: ICONS.moon, style: 'ghost' }]
       : undefined;
     const pick = await dialog.play([line], { ...dlgOpts(g), choices });
@@ -969,7 +984,7 @@ async function boot(): Promise<void> {
         npcOf(g)?.emote('happy');
         hud.toast(q.bonus ? `${ICONS.clock} Yeni görev: <b>${q.title}</b> · ${durationWords(q.bonus.seconds)}` : `Yeni görev: <b>${q.title}</b>`);
       } else {
-        await dialog.play([{ who: g, mood: 'neutral', text: g === 'nine' ? 'Tamam evladım, acele yok. Hazır olunca gel.' : 'Tamam, acele yok. Hazır olunca gel!' }], dlgOpts(g));
+        await dialog.play([{ who: g, mood: 'neutral', text: voiceOf(g).later }], dlgOpts(g));
       }
       return;
     }
@@ -1027,8 +1042,8 @@ async function boot(): Promise<void> {
     friends.checkHearts(game, g);
     const d = friends.talkDaily(game, g);
     if (d?.gift) {
-      await dialog.play([{ who: g, mood: 'happy', text: `Seni görmek ne güzel! Al, bugünkü ${FRIENDS[g].dailyText}.` }], dlgOpts(g));
-      rewardFx(g, d.gift, false);
+      await dialog.play([{ who: g, mood: 'happy', text: voiceOf(g).daily(Math.floor(now() / 86400000)) }], dlgOpts(g));
+      rewardFx(g, d.gift, false, false, 'Günlük hediye!');
     }
     await playHearts();
   };
@@ -1060,7 +1075,7 @@ async function boot(): Promise<void> {
   const giftPick = async (g: FriendId) => {
     const s = game.state;
     if (friends.giftedToday(s, g)) {
-      await dialog.play([{ who: g, mood: 'wink', text: 'Bugün zaten hediye verdin, çok tatlısın! Yarın yine gel.' }], dlgOpts(g));
+      await dialog.play([{ who: g, mood: 'wink', text: voiceOf(g).gifted }], dlgOpts(g));
       return;
     }
     const known = s.friends[g]?.known ?? [];
@@ -1091,8 +1106,19 @@ async function boot(): Promise<void> {
       { who: 'you', mood: 'happy', text: `Buyur, sana ${itemLabel(item)}!`, auto: true },
       { who: g, mood: tasteMood[r.taste], text: FRIENDS[g].react[r.taste] },
     ], dlgOpts(g));
-    if (r.first) hud.toast(`${ICONS.book} Not düştün: ${nameOf(g)} ${itemLabel(item)}${r.taste === 'loved' ? ' için bayılır' : r.taste === 'liked' ? ' sever' : r.taste === 'disliked' ? ' sevmez' : ' için fark etmez der'}`, true);
+    if (r.first) hud.toast(`${ICONS.book} Deftere yazdın · <b>${capFirst(itemLabel(item))}</b>: ${nameOf(g)} ${{ loved: 'buna bayılır', liked: 'bunu sever', neutral: 'bunu ne sever ne sevmez', disliked: 'bunu sevmez' }[r.taste]}`, true);
     await playHearts();
+  };
+
+  /** Saate göre selam: her karakter sabah, akşam ve gece birer kez selam verir (kendiliğinden geçen satır). */
+  const greeted = new Map<GiverId, string>();
+  const greeting = (g: GiverId): Line | null => {
+    const part = dayPart(localHour());
+    const key = `${dayKey(now())}:${part}`;
+    // İlk iki görevde Nine'nin tanışma konuşması bölünmesin.
+    if (!part || greeted.get(g) === key || (g === 'nine' && game.questState('nine').index < 2)) return null;
+    greeted.set(g, key);
+    return { who: g, mood: 'happy', text: voiceOf(g).greet[part], auto: true };
   };
 
   const talk = async (g: GiverId, mode: 'talk' | 'gift' = 'talk') => {
@@ -1114,6 +1140,10 @@ async function boot(): Promise<void> {
         await dialog.play([...GUEST_BY_ID[g].hello, { who: 'you', mood: 'happy', text: 'Hoş geldin! Ben de buranın çiftçisiyim, tanıştığımıza çok sevindim.' }], dlgOpts(g));
         game.meet(g);
       }
+      else if (mode === 'talk') {
+        const hi = greeting(g);
+        if (hi) await dialog.play([hi], dlgOpts(g));
+      }
       if (isFriend(g)) await dailyChat(g);
       if (mode === 'gift' && isFriend(g)) {
         await giftPick(g);
@@ -1126,6 +1156,7 @@ async function boot(): Promise<void> {
         if (vq.goal.type !== 'visit') continue;
         const hand = vq.handover ?? [];
         const wear = wearableOf(vq.goal.gift);
+        const had = !!wear && !!game.state.worn[g]?.includes(wear);
         // Giyilen hediye: önce şaşırır, sonra takar (portre ve 3B figür değişir), takınca söyler.
         await dialog.play([{ who: 'you', mood: 'happy', text: `${nameOf(from)} sana ${vq.goal.gift} gönderdi!` }, ...(wear ? hand.slice(0, 1) : hand)], dlgOpts(g));
         if (game.completeVisit(from).ok) {
@@ -1134,12 +1165,12 @@ async function boot(): Promise<void> {
           fx().burst(npcHead(g), { color: 0xff8fb8, count: 10, speed: 2, up: 3.5, size: 0.1, life: 1.2 });
           if (wear) {
             await dialog.play([
-              { who: g, mood: 'love', text: WEAR_LINES[wear] },
+              { who: g, mood: 'love', text: had ? voiceOf(g).again : voiceOf(g).wear[wear] ?? voiceOf(g).again },
               ...hand.slice(1),
-              { who: 'you', mood: 'love', text: 'Çok yakıştı!', auto: true },
+              ...(had ? [] : [{ who: 'you', mood: 'love' as const, text: 'Çok yakıştı!', auto: true }]),
             ], dlgOpts(g));
           }
-          hud.toast(`${ICONS.gift} ${vq.goal.gift} teslim edildi! Ödül için ${dative(nameOf(from))} dön`, true);
+          hud.toast(`${ICONS.gift} ${capFirst(vq.goal.gift)} teslim edildi! Ödül için ${dative(nameOf(from))} dön`, true);
         }
       }
       if (senders.length && !game.needsVisit(g)) return;
@@ -1157,7 +1188,7 @@ async function boot(): Promise<void> {
           const what = wood ? `${give.count} odun` : `${give.count} ${itemLabel(give.crop)}`;
           const text = q.riddle
             ? `${what}! Evet, evet, bilmecemin cevabı tam da bu! Verir misin?`
-            : g === 'nine' ? `Aa, ${what} mı getirdin? Ver bakalım evladım!` : `Vay, ${what} getirmişsin! Verir misin?`;
+            : voiceOf(g).deliver(what);
           const pick = await dialog.play([{ who: g, mood: 'surprised', text }], {
             ...dlgOpts(g),
             choices: [
@@ -1188,12 +1219,18 @@ async function boot(): Promise<void> {
     }
   };
 
+  /** Ekranda konuşma, panel ya da sahne geçişi var mı? Kartlar araya girmez, bitmesini bekler. */
+  const busyNow = () => hud.shopOpen || dialog.isOpen || !!talking || talkWalk || switching;
+  let freeFor = 0;
+  const cardQueue: (() => void)[] = [];
+  const whenFree = (show: () => void) => { cardQueue.push(show); };
+
   // --- Oyun olayları ---
   // Seviye atlayınca tek kart: açılanlar kısa satırlar olarak altında (misafir gelişi de eklenir).
   // Aynı anda birden çok seviye atlanırsa (admin) tek kart; bölüm başlarsa büyük bölüm kartı.
   type CardLine = { icon: string; text: string; major?: boolean };
   let levelCardLines: CardLine[] | null = null;
-  let pendingLevel: { level: number; chapter: ChapterDef | null } | null = null;
+  let pendingLevel: { level: number; ups: number; chapter: ChapterDef | null } | null = null;
   game.events.on('levelUp', (e) => {
     sfx.levelUp();
     feedback('large');
@@ -1211,10 +1248,11 @@ async function boot(): Promise<void> {
     const ch = chapterStartingAt(e.level);
     if (pendingLevel && levelCardLines) {
       pendingLevel.level = e.level;
+      pendingLevel.ups += 1;
       if (ch) pendingLevel.chapter = ch;
       levelCardLines.push(...lines);
     } else {
-      pendingLevel = { level: e.level, chapter: ch };
+      pendingLevel = { level: e.level, ups: 1, chapter: ch };
       levelCardLines = lines;
       setTimeout(() => {
         const p = pendingLevel!;
@@ -1225,14 +1263,15 @@ async function boot(): Promise<void> {
         // Büyük yenilikler önce; fazlası için Defter'deki Yol sekmesine yönlendir.
         const sorted = [...all].sort((a, b) => Number(!!b.major) - Number(!!a.major));
         const shown = sorted.length > 4 ? [...sorted.slice(0, 3), { icon: ICONS.book, text: `+${sorted.length - 3} yenilik daha · Defter'de <b>Yol</b>` }] : sorted;
-        hud.levelCard(p.level, shown, p.chapter ? 9000 : 4200);
+        hud.levelCard(p.level, shown, p.chapter ? 9000 : 4200, p.ups);
         if (p.chapter) {
           const chap = p.chapter;
-          setTimeout(() => {
+          // Konuşma ya da panel açıksa bitmesini bekler: kart cümlenin ortasına girmesin.
+          whenFree(() => {
             sfx.reward();
             for (let k = 0; k < 4; k++) fx().burst(player.position.clone().setY(2.4), { color: [0xff6b8a, 0xffc93c, 0x5aa8ff, 0x7be07c][k], count: 12, speed: 3.5, up: 7, size: 0.1, life: 1.5 });
             hud.chapterCard(chap, () => sfx.tap());
-          }, dialog.isOpen ? 0 : 500);
+          });
         }
       }, 0);
     }
@@ -1275,7 +1314,7 @@ async function boot(): Promise<void> {
   game.events.on('questReady', (e) => {
     if (dialog.isOpen) return;
     sfx.heart();
-    hud.toast(`${ICONS.gift} Görev tamam! ${dative(nameOf(e.giver))} dön`, true);
+    hud.toast(`${ICONS.gift} İş bitti! Ödül için ${dative(nameOf(e.giver))} dön`, true);
   });
   game.events.on('guestArrived', (e) => {
     spawnGuest(e.guest, true);
@@ -1371,6 +1410,8 @@ async function boot(): Promise<void> {
       hat: (id) => { meta.wearHat(game, id); },
     }, tab);
   };
+  hud.muted = isMuted();
+  hud.onMute = (m) => { setMuted(m); if (!m) sfx.tap(); };
   hud.onBook = () => openBook(meta.festival(game) ? 'fest' : 'road');
   const openTrader = () => {
     sfx.tap();
@@ -1386,7 +1427,7 @@ async function boot(): Promise<void> {
   /** Açılış kartları: önce giriş takvimi, sonra yeni mevsim. Ekranda başka bir şey yokken. */
   let popupBusy = false;
   const autoPopups = (force = false) => {
-    if (popupBusy || hud.shopOpen || dialog.isOpen || levelCardLines) return;
+    if (popupBusy || busyNow() || levelCardLines) return;
     if (!force && game.state.level < meta.LOGIN_LEVEL) return;
     if (meta.loginReady(game)) {
       popupBusy = true;
@@ -1510,9 +1551,9 @@ async function boot(): Promise<void> {
     }
     const next = game.nextCow();
     if (i !== next) return { title: next >= 0 ? `Önce ${COWS[next].name} bölmesini doldur` : '', actions: [] };
-    if (s.level < def.minLevel) return { title: `${def.name} · Seviye ${numLoc(def.minLevel)}`, actions: [] };
+    if (s.level < def.minLevel) return { title: `${def.name} · Seviye ${numLoc(def.minLevel)} gelir`, actions: [] };
     return {
-      title: `${def.name} · inek başına ödeme`,
+      title: `Boş bölme · ${def.name} gelsin mi?`,
       actions: [{ id: 'buy-cow', icon: ICONS.cow, label: 'İnek al', sub: coinChip(def.price), style: 'pink', disabled: s.coins < def.price, run: buyCow }],
     };
   };
@@ -1534,19 +1575,21 @@ async function boot(): Promise<void> {
     if (!t) return { title: '', actions: [] };
     switch (t.kind) {
       case 'market': {
-        const value = Object.entries(s.basket).reduce((a, [id, n]) => a + n * sellPrice(s, id), 0);
+        const keep = game.promised();
+        const kept = Object.values(keep).reduce((a, n) => a + n, 0);
+        const value = Object.entries(s.basket).reduce((a, [id, n]) => a + (n - (keep[id] ?? 0)) * sellPrice(s, id), 0);
         return {
-          title: `Pazar · ${basketCount(s)} ürün`,
+          title: kept ? `${kept} ürün ricalara ayrıldı` : basketCount(s) ? `Pazar · ${basketCount(s)} ürün` : 'Pazar · sepetin boş',
           actions: [
-            { id: 'bag', icon: ICONS.bag, label: 'Seç', style: 'green', disabled: value === 0, run: openBag },
-            { id: 'sell', icon: ICONS.coin, label: 'Hepsini sat', sub: value ? `+${value}` : undefined, style: 'gold', disabled: value === 0, run: sell },
+            { id: 'bag', icon: ICONS.bag, label: 'Seç', style: 'green', disabled: basketCount(s) === 0, run: openBag },
+            { id: 'sell', icon: ICONS.coin, label: kept ? 'Fazlasını sat' : 'Hepsini sat', sub: value ? `+${value.toLocaleString('tr-TR')}` : undefined, style: 'gold', disabled: value === 0, run: sell },
           ],
         };
       }
       case 'coop':
         return coopActions(coopPh);
       case 'shop':
-        return { title: 'Güçlendirme Dükkanı', actions: [{ id: 'shop', icon: ICONS.shop, label: 'Dükkanı aç', style: 'blue', run: openShop }] };
+        return { title: 'Güçlendirme Dükkânı', actions: [{ id: 'shop', icon: ICONS.shop, label: 'Dükkânı aç', style: 'blue', run: openShop }] };
       case 'board': {
         if (!game.boardUnlocked()) return { title: `Sipariş Panosu · Seviye ${numLoc(BOARD_UNLOCK_LEVEL)} açılır`, actions: [] };
         const ready = game.readyOrders();
@@ -1638,8 +1681,8 @@ async function boot(): Promise<void> {
         return {
           title: '',
           actions: crops.map((c) => ({
-            id: `plant-${c.id}`, icon: cropIcon(c.id), label: `${c.name} ek`, name: c.name, sub: coinChip(c.seedCost),
-            disabled: s.coins < c.seedCost, run: () => plant(i, c.id),
+            id: `plant-${c.id}`, icon: cropIcon(c.id), label: `${c.name} ek`, name: c.name, sub: seedCost(s, c.id) ? coinChip(c.seedCost) : 'Bedava',
+            disabled: s.coins < seedCost(s, c.id), run: () => plant(i, c.id),
           })),
         };
       }
@@ -1647,7 +1690,7 @@ async function boot(): Promise<void> {
         const c = CROP_BY_ID[phase.cropId];
         return {
           title: `${c.name} · ${formatDuration(phase.secondsLeft)}`,
-          actions: [{ id: `speed${i}`, icon: ICONS.bolt, label: 'Hızlandır', sub: gemChip(SPEED_UP_GEMS), style: 'blue', disabled: s.gems < SPEED_UP_GEMS, run: () => speedUp(i) }],
+          actions: [{ id: `speed${i}`, icon: ICONS.bolt, label: 'Hızlandır', sub: gemChip(SPEED_UP_GEMS), style: 'blue', costly: true, disabled: s.gems < SPEED_UP_GEMS, run: () => speedUp(i) }],
         };
       }
       case 'ripe':
@@ -1687,20 +1730,34 @@ async function boot(): Promise<void> {
   const goalDest = (q: QuestDef, plotPh: PlotPhase[], treePh: TreePhase[], nowMs: number): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
     const s = game.state;
     const goal = q.goal;
-    /** İstenen ekinin tarlası: önce olgun (hasat), sonra büyüyen (bekle), yoksa boş tarla (ek). */
-    const cropPlot = (crop: string) => {
+    /** İlk olgunlaşacak tarla (crop verilirse yalnız o ekin). */
+    const soonest = (crop?: string) => {
+      let best = -1, left = Infinity;
+      plotPh.forEach((p, i) => { if (p.kind === 'growing' && (!crop || p.cropId === crop) && p.secondsLeft < left) { best = i; left = p.secondsLeft; } });
+      return best < 0 ? null : { i: best, text: formatDuration(left) };
+    };
+    /** İstenen ekinin tarlası: önce olgun (hasat); ekili olan yetmeyecekse boş tarla (ek); yetecekse büyüyen (bekle). */
+    const cropPlot = (crop: string, need = 0) => {
       const name = CROP_BY_ID[crop]?.name ?? itemLabel(crop);
       const r = plotPh.findIndex((p) => p.kind === 'ripe' && p.cropId === crop);
       if (r >= 0) return { dest: PLOT_POSITIONS[r], y: 2.4, in: 'out' as Where, tip: `${name} hasat et, sepette biriktir` };
-      const g = plotPh.findIndex((p) => p.kind === 'growing' && p.cropId === crop);
-      if (g >= 0) return { dest: PLOT_POSITIONS[g], y: 2.4, in: 'out' as Where, tip: `${name} büyüyor, biraz bekle` };
+      const g = soonest(crop);
+      const coming = plotPh.filter((p) => p.kind === 'growing' && p.cropId === crop).length * (CROP_BY_ID[crop] ? harvestYield(s, crop) : 0);
+      const enough = (s.basket[crop] ?? 0) + coming >= need;
+      if (g && (enough || empty < 0)) return { dest: PLOT_POSITIONS[g.i], y: 2.4, in: 'out' as Where, tip: `${name} büyüyor · ${g.text} sonra hasat et` };
       if (empty >= 0) return { dest: PLOT_POSITIONS[empty], y: 2.4, in: 'out' as Where, tip: `Boş tarlaya ${name.toLocaleLowerCase('tr')} ek` };
       return { dest: plotTarget, y: 2.4, in: 'out' as Where };
     };
     const ripe = plotPh.findIndex((p) => p.kind === 'ripe');
     const empty = plotPh.findIndex((p) => p.kind === 'empty');
     const plotTarget = ripe >= 0 ? PLOT_POSITIONS[ripe] : empty >= 0 ? PLOT_POSITIONS[empty] : null;
-    const money = () => (basketCount(s) > 0 && ripe < 0 ? { dest: MARKET_POS, y: 4.6, in: 'out' as Where } : { dest: plotTarget, y: 2.4, in: 'out' as Where });
+    const money = (): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+      if (basketCount(s) > 0 && ripe < 0) return { dest: MARKET_POS, y: 4.6, in: 'out', tip: 'Kırmızı tenteli pazara git, ürünlerini sat' };
+      if (ripe >= 0) return { dest: plotTarget, y: 2.4, in: 'out', tip: 'Olgun ekinleri hasat et, sonra pazarda sat' };
+      if (empty >= 0) return { dest: plotTarget, y: 2.4, in: 'out', tip: 'Boş tarlalara tohum ek' };
+      const g = soonest();
+      return { dest: g ? PLOT_POSITIONS[g.i] : null, y: 2.4, in: 'out', tip: g ? `Ekinler büyüyor · ${g.text} sonra hasat et` : undefined };
+    };
     const wood = () => ({ dest: nearestTree(treePh), y: 3.9, in: 'out' as Where });
     const atFactory = (id: FactoryId) => ({ dest: FACTORY_POS[id], y: 5.2, in: 'out' as Where });
     /** Ham ürünün kaynağı: yumurta kümeste, süt mandırada, ekin tarlada. */
@@ -1758,7 +1815,7 @@ async function boot(): Promise<void> {
         }
         const rc = recipeFor(crop);
         if (rc) return craftRoute(rc.id);
-        return cropPlot(crop);
+        return cropPlot(crop, crop === goal.crop ? goal.count : goal.alt?.count ?? 0);
       }
       case 'unlock': {
         const n = game.nextLockedPlot();
@@ -1782,8 +1839,8 @@ async function boot(): Promise<void> {
         return { dest: DAIRY_FRONT, y: 5.8, in: 'out' };
       }
       case 'upgrade': {
-        const cheapest = Math.min(...UPGRADES.map((u) => upgradeCost(u.id, s.upgrades[u.id])));
-        return s.coins >= cheapest ? { dest: SHOP_POS, y: 4.6, in: 'out', tip: 'Mavi tenteli dükkâna git, bir güçlendirme al' } : { ...money(), tip: 'Biraz altın biriktir: ek, hasat et, pazarda sat' };
+        const cheapest = cheapestUpgrade(s);
+        return cheapest !== null && s.coins >= cheapest ? { dest: SHOP_POS, y: 4.6, in: 'out', tip: 'Mavi tenteli dükkâna git, bir güçlendirme al' } : money();
       }
       case 'offer': return heartRoute();
       case 'workshop': {
@@ -1840,7 +1897,9 @@ async function boot(): Promise<void> {
       if (s.stats.milk === 0 && ready >= 0) return { text: 'İneğin yanına git, süt sağ', dest: cowTop(ready, 0), marker: true, y: 2.9 };
     }
     // Ziyaret bekleyen biri: önce bu sahnedeki, sonra Nine, sonra misafirler.
-    const visit = needs.find((g) => giverHome(g) === where) ?? (needs.includes('nine') ? 'nine' : needs[0]);
+    // Oyuncu görev kartından birini seçtiyse rehber onu izler.
+    const picked = hud.pickedGiver;
+    const visit = picked ? needs.find((g) => g === picked) : needs.find((g) => giverHome(g) === where) ?? (needs.includes('nine') ? 'nine' : needs[0]);
     if (visit) {
       const { dest, y } = giverDest(visit);
       const first = visit === 'nine' && idx === 0 && st.status === 'new';
@@ -1860,7 +1919,8 @@ async function boot(): Promise<void> {
       return { text: 'Pazarın yanında sipariş panosu açıldı!', dest: BOARD_POS, marker: true, y: 3.6 };
     }
     // Aktif görev: önce Nine'ninki, sonra misafirlerinki.
-    const focus = givers.find((g) => game.questState(g).status === 'active');
+    const active = givers.filter((g) => game.questState(g).status === 'active');
+    const focus = picked && active.includes(picked) ? picked : active[0];
     if (!focus) return NO_GUIDE;
     const gd = goalDest(game.quest(focus), plotPh, treePh, nowMs);
     const story = focus === 'nine' && game.inStory() && idx < 6;
@@ -1884,7 +1944,8 @@ async function boot(): Promise<void> {
     clearTimeout(saveTimer);
     saveTimer = window.setTimeout(save, 1000);
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else resumeAudio(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hud.escape(); });
   window.addEventListener('pagehide', save);
 
   // --- Debug / test kancaları ---
@@ -1901,7 +1962,7 @@ async function boot(): Promise<void> {
   };
   setFps(debug);
 
-  // --- Admin paneli (iki kayıtta da) ---
+  // --- Admin paneli (yalnız Test kaydında) ---
   const reloadTo = (q: string) => {
     const ps = new URLSearchParams(q);
     if (debug) ps.set('debug', '');
@@ -1953,7 +2014,8 @@ async function boot(): Promise<void> {
       wear: () => admin.wearNext(game),
     });
   };
-  hud.onAdmin = openAdmin;
+  if (testSlot) hud.onAdmin = openAdmin;
+  else hud.removeAdmin();
   (window as unknown as { __farm: unknown }).__farm = {
     game,
     gfx: { scene, sun, surf: surfUniforms, renderer },
@@ -2135,13 +2197,22 @@ async function boot(): Promise<void> {
     }
 
     // Kamerayı önce güncelle: ekrana bağlı butonlar aynı karede doğru yerde dursun.
-    rig.lookAhead = where !== 'out' ? 0 : window.innerWidth > window.innerHeight ? 2.4 : 0.8;
+    const chatting = !!talking && (dialog.isOpen || talkWalk);
+    rig.lookAhead = where !== 'out' || chatting ? 0 : window.innerWidth > window.innerHeight ? 2.4 : 0.8;
     // Konuşurken kamera oyuncu ile konuşulanın ortasına bakar.
+    // Konuşma kutusu onları örtüyorsa kamera biraz aşağı kayar, ikisi de kutunun üstünde kalır.
     let follow = p;
-    if (talking && (dialog.isOpen || talkWalk)) {
-      const np = npcPos(talking);
-      follow = tmpFollow.copy(p).lerp(np, 0.5).setZ(Math.max(p.z, np.z) + 0.6);
-    }
+    if (chatting) {
+      const np = npcPos(talking!);
+      const front = p.z > np.z ? p : np, back = p.z > np.z ? np : p;
+      if (dialog.isOpen) {
+        const feet = toScreen(tmpArrow.copy(front).setY(0)).y, head = toScreen(tmpArrow.copy(back).setY(1.8)).y;
+        const room = dialog.top() - feet;
+        if (room < 6 && head > 24) talkShift = Math.min(6, talkShift + dt * 5);
+        else if (room > 90) talkShift = Math.max(0, talkShift - dt * 3);
+      }
+      follow = tmpFollow.copy(p).lerp(np, 0.5).setZ(Math.max(p.z, np.z) + 0.6 + talkShift);
+    } else talkShift = 0;
     rig.update(dt, follow);
     rig.camera.updateMatrixWorld();
 
@@ -2199,8 +2270,9 @@ async function boot(): Promise<void> {
       else if (!game.boardUnlocked()) labels.set('board', BOARD_POS.clone().setY(2.0).setZ(BOARD_POS.z + 0.4), `<div class="bubble">${ICONS.lock}Sv ${BOARD_UNLOCK_LEVEL}</div>`, 'lock');
       else if (readyOrd) labels.set('board', BOARD_POS.clone().setY(3.7), `<div class="bubble">${ICONS.board}✓${readyOrd}</div>`, 'ripe');
       else labels.remove('board');
-      // Dükkân: alınabilecek bir güçlendirme varsa balon (ilk aşamalarda öne çıksın).
-      const affordable = UPGRADES.some((u) => s.upgrades[u.id] < u.maxLevel && s.coins >= upgradeCost(u.id, s.upgrades[u.id]));
+      // Dükkân: alınabilecek bir güçlendirme varsa balon (ilk aşamalarda öne çıksın). İlk rica bitmeden çıkmaz:
+      // başlangıç altını tohum içindir, balon oyuncuyu onu dükkânda harcamaya çağırmasın.
+      const affordable = game.questState('nine').index > 0 && s.coins >= (cheapestUpgrade(s) ?? Infinity);
       if (target?.kind === 'shop' || !affordable) labels.remove('shop');
       else labels.set('shop', SHOP_POS.clone().setY(4.3), `<div class="bubble icon-bubble shop-bubble">${ICONS.shop}<b>↑</b></div>`, s.learned.includes('shop') ? 'timer' : 'ripe');
       // Arka Vadi: köprü kilidi, vadi tarlaları, atölyeler
@@ -2300,7 +2372,16 @@ async function boot(): Promise<void> {
       labels.set('tent', FEST_POS.clone().setY(4.3), `<div class="bubble">${ICONS.token}${ready ? `✓${ready}` : game.state.fest.tokens}</div>`, ready ? 'ripe' : 'timer');
     } else labels.remove('tent');
     if (weather && where === 'out') weather.update(dt, p, time);
-    if (where === 'out') ambient.update(time, dt, p);
+    if (where === 'out') {
+      ambient.update(time, dt, p);
+      // Akşam ve gece uzaktan cırcır böceği (kışın susar).
+      cricketIn -= dt;
+      if (cricketIn <= 0) {
+        cricketIn = 3 + Math.random() * 7;
+        const h = localHour();
+        if ((h >= 19 || h < 5) && season.id !== 'winter') sfx.cricket(0.5 + Math.random() * 0.5);
+      }
+    }
 
     // Misafirler: yakındaysa oyuncuya bakar; bir isteği varsa başında balon
     for (const [id, c] of critters) {
@@ -2347,15 +2428,20 @@ async function boot(): Promise<void> {
         case 'tent': anchor = FEST_POS.clone().setY(4.4); break;
       }
       const a = toScreen(anchor);
-      hud.placeActions(a.x, a.y);
+      const head = toScreen(tmpArrow.copy(p).setY(1.75)), foot = toScreen(tmpArrow.copy(p).setY(-0.1));
+      const half = Math.max(16, (foot.y - head.y) * 0.3);
+      hud.placeActions(a.x, a.y, { left: head.x - half, right: head.x + half, top: head.y, bottom: foot.y });
     }
     if (inp.action) {
       if (dialog.isOpen) {
-        if (dialog.hasChoices) dialog.choose(0);
+        if (dialog.hasChoices) dialog.tapChoice(0);
         else dialog.advance();
-      } else if (!frozen) hud.runPrimary();
+      } else if (!frozen) hud.pressPrimary();
     }
     if (!frozen) watchDeliveries();
+    // Bekleyen kart: ortalık yarım saniye sakinse açılır.
+    freeFor = busyNow() ? 0 : freeFor + dt;
+    if (cardQueue.length && freeFor > 0.5) { freeFor = 0; cardQueue.shift()!(); }
 
     const gd = frozen ? NO_GUIDE : guide(plotPh, treePh, nowMs);
     hud.hint(gd.text);
@@ -2366,12 +2452,6 @@ async function boot(): Promise<void> {
     // Karakterin yanındaki yön oku: yeni oyuncu tüm yerleri öğrenene kadar.
     if (compass.group.parent !== activeScene()) activeScene().add(compass.group);
     compass.update(dt, time, p, gd.dest, !game.knowsAllPlaces() && !frozen && destDist > (where !== 'out' ? 1.6 : 2.6));
-
-    // Işık oyuncuyu takip eder (gölge haritası küçük kalır).
-    if (where === 'out') {
-      sun.position.set(p.x + 9, 18, p.z + 7);
-      sun.target.position.set(p.x, 0, p.z);
-    }
 
     updateTweens(dt);
     particlesOut.update(dt);
@@ -2388,7 +2468,7 @@ async function boot(): Promise<void> {
     }
     hud.update();
     renderer.render(activeScene(), rig.camera);
-    labels.update(rig.camera, window.innerWidth, window.innerHeight);
+    labels.update(rig.camera, window.innerWidth, window.innerHeight, hud.blocks());
 
     fpsAcc += dt; fpsFrames++;
     if (fpsAcc >= 0.5) { fps = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }

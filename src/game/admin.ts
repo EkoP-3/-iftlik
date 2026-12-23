@@ -1,5 +1,5 @@
 /**
- * Admin paneli işlemleri (iki kayıtta da açık): seviye, kaynak, görev kısayolları.
+ * Admin paneli işlemleri (yalnız Test kaydında): seviye, kaynak, görev kısayolları.
  * Saat ileri sarma main.ts'te (kayda yazılan ofsetle) yapılır.
  */
 import { now } from '../core/time';
@@ -8,6 +8,7 @@ import { STORY_QUESTS } from '../data/quests';
 import type { SeasonId } from '../data/seasons';
 import { WEARABLE_IDS } from '../data/wearables';
 import type { Game, GiverId } from './game';
+import type { GameState } from './state';
 import { festival, festTasks, week } from './meta';
 import { xpToNext } from './rules';
 
@@ -171,4 +172,15 @@ export function festDone(g: Game): boolean {
   f.tokens += 20;
   g.touch();
   return true;
+}
+
+/**
+ * Admin'in kalıcı ayarlarını geri alır (zorlanmış mevsim / festival, garantili nadir eşya, çağrılmış tüccar).
+ * Asıl kayıtta admin paneli yoktur; önceden açılmış bir ayar orada kapatılamadan kalmasın. İlerlemeye dokunmaz.
+ */
+export function clearOverrides(s: GameState): void {
+  s.luck = false;
+  s.cal.season = null;
+  s.cal.fest = null;
+  s.trader.until = 0;
 }

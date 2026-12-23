@@ -48,11 +48,26 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       this.firstTouch();
       const k = e.key.toLowerCase();
-      if ((k === 'e' || k === ' ' || k === 'enter') && !e.repeat) this.actionPressed = true;
+      // Klavyeyle bir düğme seçiliyse Boşluk / Enter ona aittir; oyundaki eylem de çalışmasın.
+      const onButton = k !== 'e' && document.activeElement instanceof HTMLButtonElement;
+      if ((k === 'e' || k === ' ' || k === 'enter') && !e.repeat && !onButton) this.actionPressed = true;
       this.keys.add(k);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
-    window.addEventListener('blur', () => this.keys.clear());
+    // Fareyle basılan düğme seçili kalmasın: sonraki Boşluk onu yeniden açıyordu.
+    window.addEventListener('click', (e) => { if (e.detail > 0 && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur(); });
+    window.addEventListener('blur', () => this.release());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); });
+  }
+
+  /** Pencere kapandı ya da sekme gizlendi: parmak / tuş bırakılmış sayılır (yoksa dönünce karakter kendi yürüyordu). */
+  private release(): void {
+    this.keys.clear();
+    this.pinchPointers.clear();
+    this.pinchDist = 0;
+    this.joyId = null;
+    this.joyVec = { x: 0, y: 0 };
+    this.rest();
   }
 
   /** Joystick bölgesinin üst sınırı (px). */

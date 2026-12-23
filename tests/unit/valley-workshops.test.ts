@@ -31,9 +31,11 @@ function awaken(g: Game) {
   g.state.basket = {};
 }
 
-/** Köprüsü açık, verilen atölyeleri kurulu bir oyun. */
+/** Köprüsü açık, kümesi ve bir ineği olan, verilen atölyeleri kurulu bir oyun. */
 function withShops(level: number, ids: FactoryId[]) {
   const g = game(level);
+  g.state.coop.level = 1;
+  expect(g.buyCow().ok).toBe(true);
   awaken(g);
   for (const id of ids) expect(g.buildFactory(id), id).toEqual({ ok: true });
   return g;

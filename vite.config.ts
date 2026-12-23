@@ -1,9 +1,11 @@
 import { defineConfig } from 'vite';
+import { modelPack } from './tools/models/pack.mjs';
 
 export default defineConfig({
   // Göreli yollar: build hem web sunucusunda hem Capacitor (APK) içinde çalışır.
   base: './',
-  assetsInclude: ['**/*.glb'],
+  // Blender modelleri derlemede sadeleştirilip tek pakete konur (uzak ve gölge sürümleriyle).
+  plugins: [modelPack('src/assets/models')],
   // Her build'e ayrı kimlik: test döneminde yeni sürüm gelince kayıt sıfırlanır (src/config.ts).
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
   build: {

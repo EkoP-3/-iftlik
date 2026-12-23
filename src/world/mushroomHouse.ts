@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { ease, tweenOn } from '../core/tween';
-import { G, part, vcMesh } from '../render/build';
-import { seasonLook } from './season';
-import { modelGeo, snowOn } from '../render/models';
-import { toon } from '../render/toon';
+import { G, merge, part, worldMesh } from '../render/build';
+import { modelGeo } from '../render/models';
+import { peekable } from '../render/peek';
+import { Smoke } from '../render/smoke';
 import type { Obstacle } from './environment';
 import { HOUSE_POS } from './layout';
 
@@ -63,35 +63,24 @@ export function buildMushroomHouse(): MushroomHouse {
   const group = new THREE.Group();
   group.position.copy(HOUSE_POS);
   const dz = 1.92; // kapı yüzeyi (tools/blender/house.py ile aynı)
-  group.add(vcMesh(seasonLook().id === 'winter' ? snowOn(modelGeo('house'), 0.3) : modelGeo('house'), toon(0xffffff, { vertexColors: true, rim: 0.2 })));
+  group.name = 'ev';
+  group.add(worldMesh(modelGeo('house'), { hides: true }));
 
   // Kapı kanadı (açılabilir)
   const doorPivot = new THREE.Group();
   doorPivot.position.set(-0.625, 0.06, dz + 0.04);
-  const door = vcMesh(modelGeo('h_door'), toon(0xffffff, { vertexColors: true }));
+  const door = worldMesh(modelGeo('h_door'));
   doorPivot.add(door);
   group.add(doorPivot);
 
-  // Fener camları: hafif parlayan
-  const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe08a });
-  const lanterns: THREE.Mesh[] = [];
-  for (const x of [-1.45, 1.45]) {
-    const l = new THREE.Mesh(G.sphereLow, glowMat);
-    l.scale.set(0.1, 0.13, 0.1);
-    l.position.set(x * 0.793, 1.53, dz + 1.0);
-    group.add(l);
-    lanterns.push(l);
-  }
+  // Fener camları: hafif parlayan, titrek alev (iki cam tek çizim)
+  const glow = new THREE.Color(0xffe08a);
+  const glowMat = peekable(new THREE.MeshBasicMaterial({ color: glow }));
+  const glass = new THREE.Mesh(merge([-1.45, 1.45].map((x) => part(G.sphereLow, 0xffffff, [x * 0.793, 1.53, dz + 1.0], [0, 0, 0], [0.1, 0.13, 0.1]))), glowMat);
+  group.add(glass);
 
-  // Duman bulutçukları
-  const smokeMat = toon(0xffffff, { rim: 0.6, transparent: true, opacity: 0.85 });
-  const puffs: { m: THREE.Mesh; t: number }[] = [];
-  for (let i = 0; i < 5; i++) {
-    const m = new THREE.Mesh(G.sphereLow, smokeMat);
-    group.add(m);
-    puffs.push({ m, t: i / 5 });
-  }
-  const chimneyTop = new THREE.Vector3(1.44, 5.75, -0.62);
+  const smoke = new Smoke([1.44, 5.7, -0.62], { rise: 2.1, size: 0.46, count: 5, speed: 0.13 });
+  group.add(smoke.mesh);
 
   return {
     group,
@@ -102,14 +91,8 @@ export function buildMushroomHouse(): MushroomHouse {
       { x: HOUSE_POS.x + 2.4, z: HOUSE_POS.z + 2.6, r: 0.25 },
     ],
     update(time: number, dt: number) {
-      for (const p of puffs) {
-        p.t = (p.t + dt * 0.22) % 1;
-        const k = p.t;
-        p.m.position.set(chimneyTop.x + Math.sin(k * 6 + time) * 0.25 + k * 0.6, chimneyTop.y + k * 2.4, chimneyTop.z - k * 0.3);
-        p.m.scale.setScalar(0.18 + k * 0.45 * (1 - k * 0.6) + (k > 0.85 ? -(k - 0.85) * 3 : 0));
-      }
-      const f = 1 + Math.sin(time * 7) * 0.05 + Math.sin(time * 13) * 0.03;
-      for (const l of lanterns) l.scale.set(0.1 * f, 0.13 * f, 0.1 * f);
+      smoke.update(true, dt);
+      glowMat.color.copy(glow).multiplyScalar(0.94 + Math.sin(time * 7) * 0.04 + Math.sin(time * 13) * 0.03);
     },
     openDoor() {
       tweenOn(doorPivot, 0.9, (v) => { doorPivot.rotation.y = -Math.sin(v * Math.PI) * 1.4; }, { ease: ease.linear });
