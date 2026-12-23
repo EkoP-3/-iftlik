@@ -77,12 +77,12 @@ const DEFS: Record<FigureId, Def> = {
   findik: guest('findik', {
     arm: [0.365, 0.60, 0.02], rest: 0.34, ear: [0.26, 0.17, -0.02], tail: [0, 0.27, -0.37], foot: 0.66,
     t: { tempo: 0.68, breath: 0.036, sway: 0.05, turn: 2.8, idle: [4, 8], talk: 0.75, hop: 0.14, tail: [1.6, 0.1], own: 'kasin' },
-    wear: { scarf: 'w_findik_scarf', mitten: { model: 'w_mitten', at: [0.002, 0, -0.003], s: 1.2 }, bootie: { x: 0.17, z: 0.07, yaw: 0.16, s: 1.16 } },
+    wear: { scarf: 'w_findik_scarf', beanie: 'w_beanie', mitten: { model: 'w_mitten', at: [0.002, 0, -0.003], s: 1.2 }, bootie: { x: 0.17, z: 0.07, yaw: 0.16, s: 1.16 } },
   }),
   bilge: guest('bilge', {
     arm: [0.335, 0.60, 0], rest: 0.20,
     t: { tempo: 0.72, breath: 0.018, sway: 0.008, turn: 3.2, idle: [5, 10], talk: 0.45, hop: 0.1, tail: [0, 0], own: 'esne' },
-    wear: { scarf: 'w_bilge_scarf', mitten: { model: 'w_bilge_mitten', at: [0, 0, 0], s: 1 }, bootie: { x: 0.165, z: 0.085, yaw: 0.1, s: 1 } },
+    wear: { scarf: 'w_bilge_scarf', beanie: 'w_beanie', mitten: { model: 'w_bilge_mitten', at: [0, 0, 0], s: 1 }, bootie: { x: 0.165, z: 0.085, yaw: 0.1, s: 1 } },
   }),
   mirnav: guest('mirnav', { ear: [0.225, 0.20, -0.01], tail: [0, 0.25, -0.27], t: { tempo: 1.3, breath: 0.024, sway: 0.045, turn: 9, idle: [0.9, 2.6], talk: 1.25, hop: 0.36, tail: [2.6, 0.26], own: 'yala' } }),
   cingil: guest('cingil', {
