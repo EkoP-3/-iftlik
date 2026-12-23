@@ -311,3 +311,232 @@ def sign_board(z=.66, y=3.55, w=2.46, h=.92, legs=.85, y0=2.75, c=OAK_D, rim=OAK
         ps.append(post(TIMBER, s * legs, z - .1, y0, y + h * .28, .05, seg=7))
         ps += [lathe(BRASS, [(.032, 0), (.03, .016), (0, .026)], (s * (w / 2 - .075), y + q * (h / 2 - .075), z + .012), (math.pi / 2, 0, 0), seg=6) for q in (-1, 1)]
     return ps
+
+
+# ---------------------------------------------------------------- bina parçaları
+
+GLASS, GLASS_L, STONES = 0xffd97a, 0xfff3c4, (0xe3d6c2, 0xd8cbb8, 0xc6b7a4)
+
+
+def gableF(w, D, y1, h, side=1, flare=.25, sway=.12, x0=0., z0=0., axis='x', wav=.012):
+    """Beşik çatının bir yamacı: F(u, t) -> nokta. u: mahya boyunca 0..1, t: mahyadan saçağa 0..1.
+    flare: saçağa doğru yatıklaşma, sway: mahyanın iki ucu yukarı. axis='z': mahya kameraya doğru uzanır, side=+1 sağ yamaç."""
+    def F(u, t):
+        a = (u - .5) * w; b = side * D * t
+        y = y1 - h * ((1 + flare) * t - flare * t * t) + sway * ((2 * u - 1) ** 2) * (1 - .35 * t) + wav * math.sin(a * 4.3 + 1) * t
+        return Vector((x0 + a, y, z0 + b)) if axis == 'x' else Vector((x0 + b, y, z0 + a))
+    return F
+
+
+def coneF(prof, x0=0., z0=0., y0=0., lean=(0, 0), wav=.02, k=5):
+    """Koni/soğan çatı: prof tepeden saçağa (yarıçap, y); u açı (0.25 = +z)."""
+    m = len(prof) - 1
+    def F(u, t):
+        i = min(max(int(t * m), 0), m - 1); f = t * m - i
+        r = prof[i][0] + (prof[i + 1][0] - prof[i][0]) * f; y = prof[i][1] + (prof[i + 1][1] - prof[i][1]) * f
+        a = u * TAU; q = max(0, 1 - t)
+        return Vector((x0 + r * math.cos(a) + lean[0] * q * q, y0 + y + wav * math.sin(a * k) * t * t, z0 + r * math.sin(a) + lean[1] * q * q))
+    return F
+
+
+def _nrm(F, u, t):
+    a = F(u + .01, t) - F(u - .01, t); b = F(u, min(t + .02, 1)) - F(u, min(t + .02, 1) - .04)
+    n = b.cross(a)
+    if n.y < 0: n = -n
+    return n.normalized() if n.length > 1e-9 else Vector((0, 1, 0))
+
+
+def shingles(F, rows, n, ca, cb, seed=1, closed=False, lift=.03, thick=.045, arc=None, tip=1.18):
+    """Üst üste binen yuvarlak kiremit (18 üçgen). n: sıradaki sayı ya da fn(sıra). closed: koni (uçlar birleşir).
+    arc=(u0,u1): yalnız bu açı aralığı örülür (arkası hiç görünmeyen koni)."""
+    r = random.Random(seed); ps = []
+    for j in range(rows):
+        m = n(j) if callable(n) else n
+        for i in range(m + (0 if closed else j % 2)):
+            uc = (i + .5 - .5 * (j % 2)) / m; hw = .54 / m
+            if arc and not (arc[0] <= uc % 1 <= arc[1]): continue
+            q = r.random(); c = mix(ca, cb, r.random()) * (r.uniform(.96, 1.04) if q > .13 else r.choice((.88, 1.09)))
+            slip = r.uniform(-.02, .05) if q < .1 else 0; rows_, cols_ = [], []
+            for dt, dk, sc, h, sh in ((-.08, 0, 1, 0, .84), (.80, 0, .98, .8, 1.0), (tip, .15, .86, 1.0, 1.08)):
+                row = []
+                for v in (-1, -.45, .45, 1):
+                    u = uc + v * hw * sc; t = (j + dt - dk * (abs(v) == 1) + slip) / rows
+                    if not closed: u = min(max(u, -.004), 1.004)
+                    row.append(F(u, t) + _nrm(F, u, min(t, 1)) * (lift * h + .026 * (1 - v * v) + .010))
+                rows_.append(row); cols_.append([c * sh * (1.05 - .09 * t)] * 4)
+            nr = _nrm(F, uc, min((j + .8) / rows, 1))
+            rows_.append([p - nr * thick - (rows_[-1][0] - rows_[-2][0]).normalized() * .012 for p in rows_[-1]]); cols_.append([c * .60] * 4)
+            ps.append(patch(rows_, cols_, nr))
+    return ps
+
+
+def slab(F, c=0xc79a72, off=.09, nu=6, nt=4, u0=0., u1=1., edge=None, deck=None):
+    """Çatının altı ve saçak alnı (kiremitlerin altında kalın levha)."""
+    us, ts = np.linspace(u0, u1, nu), np.linspace(0, 1, nt)
+    G = [[F(u, t) - _nrm(F, u, t) * off for u in us] for t in ts]
+    T = [F(u, 1.0) + _nrm(F, u, 1.) * .01 for u in us]
+    nr = _nrm(F, (u0 + u1) / 2, .5); out = (F((u0 + u1) / 2, 1) - F((u0 + u1) / 2, .9)).normalized()
+    top = [patch([[F(u, t) for u in us] for t in ts], [[_rgb(deck) * .72] * nu] * nt, nr)] if deck is not None else []  # kiremit aralarından çimen görünmesin
+    return top + [patch(G, [[_rgb(c) * .8] * nu] * nt, -nr), patch([T, G[-1]], [[_rgb(edge or c)] * nu, [_rgb(edge or c) * .85] * nu], out)]
+
+
+def beam(c, pts, w, h, side, cap=True, tone=.05):
+    """Nokta dizisi boyunca dikdörtgen kesitli kiriş/pervaz. side: genişlik (w) yönü; h ona dik."""
+    pts = [Vector(p) for p in pts]; s = Vector(side).normalized(); bm = bmesh.new(); rg = []; cs = []
+    for i, p in enumerate(pts):
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized(); v = d.cross(s).normalized(); s2 = v.cross(d).normalized()
+        rg.append([bm.verts.new(P(p + s2 * a * w / 2 + v * b * h / 2)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        cs += [_rgb(c) * (1 + tone * math.sin(i * 2.1 + q)) for q in range(4)]
+    for a, b in zip(rg, rg[1:]):
+        for k in range(4): bm.faces.new((a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]))
+    if cap: bm.faces.new(rg[0][::-1]); bm.faces.new(rg[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    from lib import _obj
+    return _obj(bm, np.array(cs))
+
+
+def ridge(pts, c, r=.11, seg=7, k=.12):
+    """Mahya: birbirine binen yarım boru kiremitler."""
+    pts = [Vector(p) for p in pts]; q, rr = [], []
+    for a, b in zip(pts, pts[1:]): q += [a, b - (b - a) * .02]; rr += [r * (1 + k), r * (1 - k)]
+    o = stem(c, q + [pts[-1]], rr + [r * .9], seg)
+    return [shade(o, lambda g: .94 + .08 * np.sin(g[:, 0] * 19 + g[:, 2] * 17))] + [ball(c, p, r * 1.22, detail=1) for p in (pts[0], pts[-1])]
+
+
+def stone_(p, s, seed=0., c=None, seg=9, rows=4, moss=False, ry=0.):
+    """Yastık gibi taş; p: merkezi."""
+    from props import pebble
+    o = pebble(s, STONES[int(seed * 7) % 3] if c is None else c, seg, .74, seed, moss, rows, .06)
+    return shade(place(o, p, (0, ry or seed, 0)), lambda g: np.full(len(g), .94 + .12 * ((seed * 3.7) % 1)))
+
+
+def stones_line(pts, n, s=(.2, .16, .15), seed=0, skip=None, jit=.25, moss=False):
+    """Bir çizgi boyunca temel taşları (yere gömülü)."""
+    r = random.Random(seed); pts = [Vector(p) for p in pts]; L = [0]
+    for a, b in zip(pts, pts[1:]): L.append(L[-1] + (b - a).length)
+    ps = []
+    for i in range(n):
+        d = (i + .5) / n * L[-1]; k = max(j for j in range(len(L)) if L[j] <= d); k = min(k, len(pts) - 2)
+        p = pts[k].lerp(pts[k + 1], (d - L[k]) / (L[k + 1] - L[k])); e = pts[k + 1] - pts[k]
+        if skip and skip(p): continue
+        q = 1 + r.uniform(-jit, jit); h = s[1] * r.uniform(.8, 1.2)
+        ps.append(stone_((p.x, p.y + h * .55, p.z), (s[0] * q, h, s[2] * r.uniform(.85, 1.15)), r.random() * 9, seg=8, rows=3, moss=moss, ry=math.atan2(-e.z, e.x) + r.uniform(-.12, .12)))
+    return ps
+
+
+def pane(outline, z=0., c0=GLASS, c1=GLASS_L):
+    """Sıcak cam: üstte açık, altta koyu bal rengi; ortası parlak."""
+    ys = [p[1] for p in outline]; lo, hi = min(ys), max(ys); cx = sum(p[0] for p in outline) / len(outline)
+    return fan((cx, (lo + hi) / 2, z), [(x, y, z) for x, y in outline], mix(c0, c1, .75), [mix(0xf6b95a, c1, (y - lo) / (hi - lo)) for x, y in outline], (0, 0, 1))
+
+
+def arch_pts(w, h, n=8, y0=0.):
+    """Kemer ana hattı: (sol alt, ... tepe ..., sağ alt), iç ölçü; h tepe yüksekliği."""
+    r = w / 2; return [(-r, y0)] + [(-r * math.cos(math.pi * i / n), y0 + h - r + r * math.sin(math.pi * i / n)) for i in range(n + 1)] + [(r, y0)]
+
+
+def window_(kind='arch', w=.5, h=.7, frame=OAK_L, bars=True, sill=OAK_D, z=0., t=.085):
+    """Pencere; ön yüzü z yönünde, orijin alt orta (yuvarlakta merkez). Cam hep sıcak sarı."""
+    if kind == 'round':
+        o = [(w / 2 * math.cos(k * TAU / 14), w / 2 * math.sin(k * TAU / 14)) for k in range(14)]
+        ps = [pane(o, z + .01), ring(frame, (0, 0, z + .03), w / 2, t / 2 + .012, (math.pi / 2, 0, 0), seg=16, tube=6)]; cy, b, q = 0, w * .5, -w / 2
+    else:
+        o = arch_pts(w, h, 8) if kind == 'arch' else [(-w / 2, 0), (-w / 2, h), (w / 2, h), (w / 2, 0)]
+        ps = [pane(o, z + .01)]
+        ps.append(beam(frame, [(x * 1.05, y + (.02 if y > 0 else 0), z + .035) for x, y in o], .09, t, (0, 0, 1))); cy, b, q = h * .5, h, 0
+    if bars:
+        ps.append(brick(frame, (0, cy, z + .03), (.035, b * .98, .04))); ps.append(brick(frame, (0, cy + (0 if kind == 'round' else h * .03), z + .03), (w, .035, .04)))
+    if sill and kind != 'round': ps.append(plank(sill, (0, q - .035, z + .07), (w + .22, .075, .17), seed=w, bevel=.018))
+    return ps
+
+
+def flower_box(w, cs, seed=0, c=OAK_D, n=None, z=0.):
+    """Pencere önü çiçekliği; orijin üst kenarın ortası (duvar yüzü z=0)."""
+    r = random.Random(seed); n = n or max(3, int(w / .15)); ps = [plank(c, (0, -.09, z + .11), (w, .17, .20), seed=seed, bevel=.025)]
+    for i in range(n + 3): ps.append(leaf(LEAFS[i % 3], ((i / (n + 2) - .5) * w * 1.02, .03 + r.uniform(0, .03), z + .12 + r.uniform(-.04, .09)), (r.uniform(-.5, .5), .8, .7), .2, .62, .3, r.random() * 6))
+    for i in range(n): ps += blossom(((i / max(n - 1, 1) - .5) * w * .9, .09 + r.uniform(0, .05), z + .13 + r.uniform(-.03, .07)), .078, cs[i % len(cs)], 0xffcf3a, (r.uniform(-.3, .3), .7, .8))
+    return ps
+
+
+def door_(w=.95, h=1.55, cs=(OAK, 0xc58a56, 0xd9a066), n=5, frame=OAK_D, z=0., knob=1, peep=True, hinge=0x6b4a3a, t=.12):
+    """Kemerli tahta kapı (hareketsiz), orijin alt orta, yüzü +z."""
+    ps = []; r = w / 2
+    for i in range(n):
+        x0, x1 = -r + w * i / n, -r + w * (i + 1) / n; f = lambda x: h - r + math.sqrt(max(r * r - x * x, 0))
+        a, b = x0 + .008, x1 - .008; c = _rgb(cs[i % len(cs)]) * (1 + .04 * math.sin(i * 2.7))
+        xs = np.linspace(a, b, 3); q = .02
+        ps.append(patch([[(x, .02, z + (0 if k != 1 else q)) for k, x in enumerate(xs)], [(x, h * .55, z + (0 if k != 1 else q)) for k, x in enumerate(xs)], [(x, f(x), z + (0 if k != 1 else q)) for k, x in enumerate(xs)]], [[c * .8] * 3, [c] * 3, [c * 1.05] * 3], (0, 0, 1)))
+    ps.append(patch([[(-r, 0, z - .015), (r, 0, z - .015)], [(-r, h - r * .4, z - .015), (r, h - r * .4, z - .015)]], [[_rgb(DARK)] * 2] * 2, (0, 0, 1)))
+    if frame is not None: ps.append(beam(frame, [(x * 1.07, y + (.03 if y > 0 else 0), z + .03) for x, y in arch_pts(w, h, 8)], .15, t, (0, 0, 1)))
+    for y in (h * .2, h * .62): ps.append(plank(hinge, (-knob * w * .14, y, z + .035), (w * .62, .07, .03), seed=y, bevel=.012)); ps.append(spindle(hinge, (knob * w * .14, y, z + .035), (knob * w * .27, y, z + .035), .045, 4, .4))
+    if peep: ps += [disc_((0, h * .80, z + .03), (0, 0, 1), .1, GLASS_L, GLASS), ring(frame or OAK_D, (0, h * .80, z + .035), .105, .026, (math.pi / 2, 0, 0), seg=10, tube=4)]
+    ps.append(ball(BRASS, (knob * w * .33, h * .42, z + .07), .05, detail=1))
+    return ps
+
+
+def disc_(p, u, R, c0, c1, n=9, puff=.5, lift=.0):
+    from props import disc
+    return disc(p, u, R, n, c0, c1, puff, lift)
+
+
+def straw(p, R, n, seed=0, c=(0xf6d36b, 0xe8b94f, 0xffe08a), L=.22, up=.25, sq=1.):
+    """Dağınık saman sapları."""
+    r = random.Random(seed); p = Vector(p); ps = []
+    for i in range(n):
+        a = i * 2.4; q = R * math.sqrt((i + .5) / n); b = r.random() * TAU; m = p + Vector((q * CO(a), .015 + r.uniform(0, .02), q * SI(a) * sq))
+        d = Vector((CO(b), r.uniform(-.02, up), SI(b))) * L * r.uniform(.7, 1.2) / 2
+        ps.append(spindle(c[i % 3], m - d + Vector((0, abs(d.y), 0)), m + d + Vector((0, abs(d.y), 0)), .022, 3, .5))
+    return ps
+
+
+def bunting(a, b, n, cs, sag=.25, s=.2, rope=ROPE):
+    """İp üstünde üçgen flamalar."""
+    a, b = Vector(a), Vector(b); f = lambda t: a.lerp(b, t) - Vector((0, sag * 4 * t * (1 - t), 0)); ps = [stem(rope, [f(k / 8) for k in range(9)], .014, 3)]
+    for i in range(n):
+        t = (i + .5) / n; p, q = f(t - .36 / n), f(t + .36 / n); m = (p + q) / 2 + Vector((0, -s * 1.15, .03 * math.sin(i * 2)))
+        nr = (q - p).cross(Vector((0, 1, 0))); nr = -nr if nr.z < 0 else nr; c = _rgb(cs[i % len(cs)])
+        ps.append(patch([[p, q], [p.lerp(m, .55) + nr.normalized() * .02, q.lerp(m, .55) + nr.normalized() * .02], [m]], [[c * .92] * 2, [c * 1.04] * 2, [c]], nr, both=True))
+    return ps
+
+
+def flag(p, c, h=.5, w=.34, pole=TIMBER, r=.022, a=0.):
+    """Direkte dalgalanan çatal uçlu bayrak."""
+    x, y, z = p; q = lambda u, v: (x + u * w * math.cos(a), y + h - .03 - v * w * .55 - .05 * u + .03 * math.sin(u * 5), z + u * w * math.sin(a) + .035 * math.sin(u * 5.5))
+    c = _rgb(c)
+    return [stem(pole, [(x, y - .1, z), (x, y + h, z)], r, 5, True), ball(BRASS, (x, y + h + .02, z), r * 2, detail=1),
+            patch([[q(u, 0) for u in (0, .33, .66, 1)], [q(u, 1) for u in (0, .33, .62, .8)]], [[c * 1.06, c, c * .92, c * 1.04], [c * .94, c * .9, c * .84, c * .95]], (0, 0, 1), both=True)]
+
+
+def egg_(c, H, R=None, seg=16, rows=9, freck=None, n=7, seed=0):
+    """Yumurta, orijin merkez. freck: benek rengi (yüzeye yapışık kabarık yuvarlaklar)."""
+    R = R or H * .39; r = random.Random(seed); f = lambda a: (R * math.sin(a) * (1 + .15 * math.cos(a)), -H / 2 * math.cos(a))
+    o = lathe(c, [f(math.pi * i / rows) for i in range(rows)] + [(0, H / 2)], seg=seg); shade(o, lambda g: .90 + .14 * (g[:, 1] / H + .5)); ps = [o]
+    for i in range(n if freck is not None else 0):
+        a = math.pi * (.30 + .55 * ((i * .618 + .1) % 1)); b = i * 2.4 + 1.1; q, y = f(a); u = Vector((CO(b) * math.sin(a), -math.cos(a) * .8, SI(b) * math.sin(a)))
+        ps.append(disc_(pol(b, q * .99, y), u, H * r.uniform(.055, .1), freck, freck, 7, .8, H * .012))
+    return ps
+
+
+def chimney(x, z, y0, y1, r=.24, seed=0, c=STONES, cap=0xb7a896, n=6):
+    """Taş örgü baca; ağzı y1'de."""
+    ps = []; rows = max(2, int((y1 - y0) / .24)); h = (y1 - y0) / rows; rr = random.Random(seed)
+    for k in range(rows):
+        for j in range(n):
+            a = TAU * (j + .5 * (k % 2)) / n; ps.append(stone_((x + r * CO(a), y0 + (k + .5) * h, z + r * SI(a)), (r * .62, h * .60, r * .42), rr.random() * 9, c[rr.randrange(3)], 8, 4, ry=-a + math.pi / 2))
+    ps += [lathe(cap, [(r * .75, y1 - .02), (r * 1.32, y1 - .02), (r * 1.38, y1 + .05), (r * 1.26, y1 + .11), (r * .8, y1 + .11), (r * .74, y1 - .02)], (x, 0, z), seg=12), fan((x, y1 + .03, z), [(x + r * .8 * CO(-k * TAU / 8), y1 + .03, z + r * .8 * SI(-k * TAU / 8)) for k in range(8)], 0x3f2c28, 0x54382c, (0, 1, 0))]
+    return ps
+
+
+def footing(o, h=.4, c=0xe2c79a, k=.5, grass=.12):
+    """Yere yakın kısmı toprağa ve çime karıştırır (temas)."""
+    blend(o, c, lambda g: k * np.clip(1 - g[:, 1] / h, 0, 1)); return blend(o, 0x86b257, lambda g: .5 * np.clip(1 - g[:, 1] / grass, 0, 1))
+
+
+def gable_wall(w, y0, F0, F1, z, c0, c1, n=8, seed=0, d=.05, skip=None):
+    """Dik tahtalı cephe: altı y0, üstü çatı yamacına kadar. top(x) = F0/F1 fonksiyonu yerine tek fonksiyon da olur."""
+    top = F0 if F1 is None else lambda x: (F0 if x < 0 else F1)(abs(x)); ps = []; r = random.Random(seed)
+    for i in range(n):
+        x0, x1 = -w / 2 + w * i / n + .009, -w / 2 + w * (i + 1) / n - .009; xm = (x0 + x1) / 2; c = mix(c0, c1, r.random()) * r.uniform(.97, 1.03); q = r.uniform(0, .012)
+        f = lambda x, y, e: (x, y, z + d * e + q)
+        ps.append(patch([[f(x0, y0, 0), f(x0 + .02, y0, 1), f(x1 - .02, y0, 1), f(x1, y0, 0)], [f(x0, (y0 + top(xm)) / 2, 0), f(x0 + .02, (y0 + top(xm)) / 2, 1), f(x1 - .02, (y0 + top(xm)) / 2, 1), f(x1, (y0 + top(xm)) / 2, 0)], [f(x0, top(x0), 0), f(x0 + .02, top(x0), 1), f(x1 - .02, top(x1), 1), f(x1, top(x1), 0)]], [[c * .86] * 4, [c] * 4, [c * 1.03] * 4], (0, 0, 1)))
+    return ps
