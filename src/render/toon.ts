@@ -41,6 +41,8 @@ export interface ToonOpts {
   snow?: number;
   /** Kopya rengi (InstancedMesh) yalnız beyaz köşeleri boyar: çiçeğin yaprağı boyanır, sapı kendi renginde kalır. */
   tintWhite?: boolean;
+  /** Modelin kameraya bakmayan arka yüzleri silinmiş: gölgesi iki yüzüyle çizilir (build.ts `worldMesh`). */
+  open?: boolean;
 }
 
 /** Kış mı: dünya nesnelerinin üst yüzlerine kar örter. Dünya kurulmadan önce `setSnow` ile seçilir. */
@@ -167,7 +169,7 @@ export function toon(color: number, opts: ToonOpts = {}): THREE.MeshToonMaterial
     surf: opts.surf ? String(SURF[opts.surf]) : opts.vertexColors ? 'attr' : 'off',
     world, snow: world && snowy ? opts.snow ?? 1 : 0, tintWhite: !!opts.tintWhite,
   };
-  const key = `${color}|${opts.vertexColors ? 1 : 0}|${opts.opacity ?? 1}|${JSON.stringify(o)}`;
+  const key = `${color}|${opts.vertexColors ? 1 : 0}|${opts.opacity ?? 1}|${opts.open ? 'acik' : ''}|${JSON.stringify(o)}`;
   let m = cache.get(key);
   if (!m) {
     m = new THREE.MeshToonMaterial({
@@ -177,6 +179,7 @@ export function toon(color: number, opts: ToonOpts = {}): THREE.MeshToonMaterial
       transparent: !!opts.transparent || (opts.opacity ?? 1) < 1,
       opacity: opts.opacity ?? 1,
     });
+    if (opts.open) m.shadowSide = THREE.DoubleSide;
     extend(m, o);
     cache.set(key, m);
   }
