@@ -3,25 +3,24 @@ import { buildBeach } from './water';
 import { tagWood } from '../render/surfaces';
 import { seasonLook } from './season';
 import { ease, tween } from '../core/tween';
-import { G, merge, part, seeded, worldMesh } from '../render/build';
+import { seeded, worldMesh } from '../render/build';
 import { outdoorContact } from '../render/contact';
 import { Flock } from '../render/flock';
-import { hasModel, modelGeo } from '../render/models';
+import { modelGeo } from '../render/models';
+import { CloudBank } from '../render/smoke';
 import { toon, worldToon } from '../render/toon';
 import { fallenLeaves, fenceGeometry, flowerFlocks, grassTufts, islandTop, pathMesh, scatterExtras, sign, type Obstacle } from './environment';
 import {
-  BRIDGE_FRONT, BRIDGE_HALF_W, BRIDGE_X, BRIDGE_Z0, BRIDGE_Z1, isValleyReserved, VALLEY_CENTER, VALLEY_FIELD_BOUNDS, VALLEY_PLOTS,
-  VALLEY_RADIUS, VALLEY_SIDE_PATH_Z,
+  BRIDGE_FRONT, BRIDGE_X, BRIDGE_Z0, BRIDGE_Z1, isValleyReserved, VALLEY_CENTER, VALLEY_FIELD_BOUNDS, VALLEY_PLOTS,
+  VALLEY_DECOR, VALLEY_RADIUS, VALLEY_SIDE_PATH_Z,
 } from './layout';
 import { bushGeometry, decorTree } from './trees';
 
 /**
  * Arka Vadi: ana adanın kuzeyinde, köprüyle bağlanan ikinci küçük ada.
- * Kalp uyanana kadar köprü kırıktır ve vadinin üstünde sis durur; uyanınca köprü
- * kök ve çiçeklerle onarılır, sis dağılır.
+ * Kalp uyanana kadar köprü kırıktır ve vadinin üstünü bulutlar örter; uyanınca köprü
+ * kök ve çiçeklerle onarılır, bulutlar iki yana süzülüp dağılır.
  */
-const PLANK = 0xd9a066, PLANK_DARK = 0xa8703f, ROPE = 0xe8c48a, ROOT = 0x9a6440;
-
 function islandMeshes(): THREE.Object3D[] {
   const R = VALLEY_RADIUS;
   const grass = islandTop(R, 48, seasonLook().valleyGrass, true);
@@ -32,50 +31,6 @@ function islandMeshes(): THREE.Object3D[] {
   const beach = buildBeach(R);
   for (const m of [grass, dirt, beach]) m.position.x = VALLEY_CENTER.x, m.position.z = VALLEY_CENTER.z;
   return [grass, dirt, beach];
-}
-
-/** Köprü: tahta döşeme, iki yanda halat korkuluk. broken: ortası kopuk, tahtalar eğri. */
-function bridge(broken: boolean, r: () => number): THREE.BufferGeometry {
-  const p: THREE.BufferGeometry[] = [];
-  const len = BRIDGE_Z0 - BRIDGE_Z1;
-  const n = 13;
-  for (let i = 0; i < n; i++) {
-    const z = BRIDGE_Z0 - (i + 0.5) * (len / n);
-    const mid = i >= 4 && i <= 8;
-    if (broken && mid && i !== 6) continue;
-    const sag = Math.sin(((i + 0.5) / n) * Math.PI) * -0.18;
-    const tilt = broken && mid ? 0.5 : (r() - 0.5) * 0.06;
-    const y = broken && mid ? -0.9 : 0.16 + sag;
-    p.push(part(G.rboxSoft, i % 2 ? PLANK : 0xe8b47a, [BRIDGE_X + (r() - 0.5) * 0.08, y, z], [tilt, (r() - 0.5) * 0.06, 0], [BRIDGE_HALF_W * 2 + 0.2, 0.14, len / n - 0.08]));
-  }
-  // Direkler ve halatlar
-  for (const s of [-1, 1]) {
-    const x = BRIDGE_X + s * (BRIDGE_HALF_W + 0.15);
-    for (const z of [BRIDGE_Z0 + 0.2, BRIDGE_Z1 - 0.2]) {
-      p.push(part(G.cylinderLow, PLANK_DARK, [x, 0.55, z], [0, 0, 0], [0.11, 1.1, 0.11]));
-      p.push(part(G.sphereLow, 0xe8b47a, [x, 1.12, z], [0, 0, 0], 0.14));
-    }
-    if (broken) {
-      // Kopuk halat uçları sarkar
-      p.push(part(G.cylinderLow, ROPE, [x, 0.55, BRIDGE_Z0 - 0.9], [0.9, 0, 0], [0.04, 1.6, 0.04]));
-      p.push(part(G.cylinderLow, ROPE, [x, 0.55, BRIDGE_Z1 + 0.9], [-0.9, 0, 0], [0.04, 1.6, 0.04]));
-    } else {
-      p.push(part(G.cylinderLow, ROPE, [x, 0.85, (BRIDGE_Z0 + BRIDGE_Z1) / 2], [Math.PI / 2, 0, 0], [0.045, len + 0.4, 0.045]));
-    }
-  }
-  if (!broken) {
-    // Kalbin onardığı köprü: korkuluklara sarılı kökler ve çiçekler
-    for (const s of [-1, 1]) {
-      const x = BRIDGE_X + s * (BRIDGE_HALF_W + 0.15);
-      for (let i = 0; i < 9; i++) {
-        const z = BRIDGE_Z0 - 0.2 - (i / 8) * (len - 0.4);
-        p.push(part(G.sphereLow, ROOT, [x, 0.85 + Math.sin(i * 1.7) * 0.08, z], [0, 0, 0], [0.09, 0.09, 0.32]));
-        if (i % 2 === 0) p.push(part(G.sphereLow, [0xff9ec7, 0xffffff, 0xffd45c][i % 3], [x + s * 0.06, 0.98, z], [0, 0, 0], 0.11));
-        if (i % 3 === 1) p.push(part(G.sphereLow, 0x6cc65a, [x, 0.95, z + 0.15], [0.4, 0, 0], [0.12, 0.05, 0.2]));
-      }
-    }
-  }
-  return merge(p);
 }
 
 /** Vadi tarlalarının çiti: alçak, yuvarlak direkli (çiftlikteki gibi). */
@@ -92,16 +47,16 @@ export class ValleyView {
   readonly obstacles: Obstacle[] = [];
   private broken: THREE.Mesh;
   private fixed: THREE.Mesh;
-  private mist: THREE.Mesh[] = [];
-  private mistMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, depthWrite: false });
+  private mist: CloudBank;
   private closedSign: THREE.Group;
   private open = false;
 
   constructor() {
     const r = seeded(7070);
     this.group.add(...islandMeshes());
-    this.broken = worldMesh(hasModel('bridge_broken') ? modelGeo('bridge_broken') : tagWood(bridge(true, seeded(5))));
-    this.fixed = worldMesh(hasModel('bridge') ? modelGeo('bridge') : tagWood(bridge(false, seeded(5))));
+    // Köprü modelleri dünya koordinatında: mesh başlangıç noktasında durur.
+    this.broken = worldMesh(modelGeo('bridge_broken'));
+    this.fixed = worldMesh(modelGeo('bridge'));
     this.fixed.visible = false;
     this.group.add(this.broken, this.fixed);
 
@@ -119,6 +74,15 @@ export class ValleyView {
     this.group.add(pathMesh(stones, r));
     this.group.add(worldMesh(tagWood(fieldFence(this.obstacles))));
     const contact = outdoorContact();
+    for (const [name, x, y, z, turn, size, round] of VALLEY_DECOR) {
+      const m = worldMesh(modelGeo(name));
+      m.position.set(x, y, z);
+      m.rotation.y = turn;
+      this.group.add(m);
+      if (!round) continue;
+      contact.add(x, z, size, size * 0.8, turn, 0.65);
+      this.obstacles.push({ x, z, r: round });
+    }
     for (const p of VALLEY_PLOTS) contact.add(p.x, p.z, 1.95, 1.95, 1, 0.55);
 
     // Kenarlarda ağaçlar ve çalılar
@@ -170,21 +134,18 @@ export class ValleyView {
     fallenLeaves(this.group, spots, r);
     scatterExtras(this.group, 5, spots, (pad) => place(pad, 3), r);
 
-    // Sis: vadinin üstünde yumuşak bulut kümeleri (kalp uyanınca dağılır)
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const d = i === 0 ? 0 : 4 + r() * 4;
-      const m = new THREE.Mesh(G.sphereLow, this.mistMat);
-      m.position.set(VALLEY_CENTER.x + Math.cos(a) * d, 1.6 + r() * 1.2, VALLEY_CENTER.z + Math.sin(a) * d);
-      m.scale.set(4 + r() * 2, 2 + r(), 4 + r() * 2);
-      m.renderOrder = 2;
-      this.mist.push(m);
-      this.group.add(m);
-    }
+    // Vadiyi örten kabarık bulutlar: kenarda alçak bir halka, ortada yüksek bir küme.
+    const puffs = Array.from({ length: 40 }, (_, i) => {
+      const outer = i < 22;
+      const a = ((outer ? i / 22 : i / 7) + r() * 0.04) * Math.PI * 2, d = outer ? 8.4 + r() * 1.8 : 2 + r() * 4.6;
+      return { x: Math.cos(a) * d, y: outer ? 0.7 + r() * 0.7 : 1.5 + r() * 1.3, z: Math.sin(a) * d, size: (outer ? 1.6 : 2.2) + r() * 0.8 };
+    });
+    this.mist = new CloudBank(VALLEY_CENTER, puffs);
+    this.group.add(this.mist.mesh);
 
     // Köprü başında tabela
     this.closedSign = new THREE.Group();
-    const post = worldMesh(tagWood(merge([part(G.cylinderLow, PLANK_DARK, [0, 0.6, 0], [0, 0, 0], [0.1, 1.2, 0.1])])));
+    const post = worldMesh(modelGeo('closed_sign'));
     const s = sign('KAPALI', '#a8703f');
     s.scale.setScalar(0.55);
     s.position.set(0, 1.3, 0.06);
@@ -202,37 +163,17 @@ export class ValleyView {
     if (open === this.open) return;
     this.open = open;
     this.closedSign.visible = !open;
-    if (!open) {
-      this.broken.visible = true;
-      this.fixed.visible = false;
-      this.mistMat.opacity = 0.88;
-      for (const m of this.mist) m.visible = true;
-      return;
-    }
-    if (!animate) {
-      this.broken.visible = false;
-      this.fixed.visible = true;
-      for (const m of this.mist) m.visible = false;
-      return;
-    }
-    // Köprü ortadan yanlara doğru "büyür", sis yavaşça dağılır.
-    this.fixed.visible = true;
+    this.broken.visible = !open || animate;
+    this.fixed.visible = open;
+    this.mist.set(open && !animate ? 1 : 0);
+    if (!open || !animate) return;
+    // Köprü ortadan yanlara doğru "büyür", bulutlar sırayla dağılır.
     this.fixed.scale.set(1, 1, 0.01);
     this.fixed.position.z = (BRIDGE_Z0 + BRIDGE_Z1) / 2 * 0.99;
     tween(1.4, (v) => {
       this.fixed.scale.set(1, 1, Math.max(0.01, v));
       this.fixed.position.z = ((BRIDGE_Z0 + BRIDGE_Z1) / 2) * (1 - v);
     }, { ease: ease.outBack, done: () => { this.broken.visible = false; } });
-    tween(2.6, (v) => {
-      this.mistMat.opacity = 0.88 * (1 - v);
-      for (const m of this.mist) m.position.y += 0.01;
-    }, { ease: ease.inOutSine, done: () => { for (const m of this.mist) m.visible = false; } });
-  }
-
-  update(time: number): void {
-    if (this.open) return;
-    this.mist.forEach((m, i) => {
-      m.position.x += Math.sin(time * 0.3 + i) * 0.003;
-    });
+    tween(3.2, (v) => this.mist.set(v), { ease: ease.linear });
   }
 }

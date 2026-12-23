@@ -1,7 +1,7 @@
 """Pazar tezgâhı, dükkân, sipariş panosu ve pano notu.
 
 Yerler eski kodla aynı (environment.ts `stall`, board.ts):
-  stall_market / stall_shop: ortası (0,0,0), önü +z. Tabela tahtası boş ve düzdür: yazı düzlemi (0, 3.55, .75), 2.2 x .69.
+  stall_market / stall_shop: ortası (0,0,0), önü +z. Tabela tahtası boş ve düzdür: yazı düzlemi (0, 3.30, .75), ölçek .77 (1.69 x .53).
      Kamera arkasını görmediği için arka yüzler silinmiştir (`cull`): döndürülmez.
      Çarpışma: ortadaki r=1.7 kalır. Yandaki eşya dairenin dışına biraz taşar (|x|<=2.1, z<=1.45); şu daireler eklenmeli (tezgâha göre x, z, r):
        pazar (-1.80, .62, .30) ve (1.33, 1.02, .30); dükkân (1.72, .74, .34) ve (-1.45, .98, .42).
@@ -12,6 +12,7 @@ from kit import *
 from lib import _rgb
 
 r0 = random.Random(9)
+SIGN = dict(y=3.30, w=1.90, h=.70, legs=.64, y0=2.75)  # tabela tahtası: tezgâhın yarısı kadar
 
 
 def counter(front, top=OAK_L, tones=(OAK, 0xc98b57, 0xd8a06a), w=3.0, trim=TIMBER, planks=10):
@@ -62,9 +63,9 @@ def berry_ornament(y, z):
 
 def market():
     ps = counter('planks', planks=9) + frame()
-    ps += awning(3.5, 9, 0xff6257, CREAM, [(-.86, 2.98), (-.6, 3.03), (-.2, 3.03), (.25, 2.95), (.65, 2.825), (.98, 2.68)], sag=.08)
-    ps += sign_board()
-    ps += berry_ornament(4.0, .66)
+    ps += awning(3.5, 7, 0xff6b6b, 0xfff6e6, [(-.86, 2.98), (-.6, 3.03), (-.2, 3.03), (.25, 2.95), (.65, 2.825), (.98, 2.68)], sag=.08)
+    ps += sign_board(**SIGN)
+    ps += berry_ornament(3.70, .66)
     # Üst sıra: öne eğik kasalar
     ps += at(produce_crate('corn', seed=1), (-1.02, 1.17, .42), (.33, .03, 0))
     ps += at(produce_crate('carrot', seed=2), (-.06, 1.17, .42), (.33, -.02, 0))
@@ -106,7 +107,7 @@ def sunflowers(p):
 
 
 def shop():
-    BLUE, BLUE_D, TEAL = 0x4f9ff2, 0x3f7fc9, 0x7db8e8
+    BLUE, BLUE_D, TEAL = 0x5aa8ff, 0x3f7fc9, 0x7db8e8
     ps = counter('drawers', 0xe2b077, (TEAL, 0x73addd, 0x88c1ee))
     # Önü çekmece dolu dolap: tohum, çivi, ip... hırdavatçı
     ps.append(plank(0x5b93cc, (0, .5, .47), (3.0, .92, .06), seed=1, bevel=.015))
@@ -118,11 +119,11 @@ def shop():
     ps.append(plank(BLUE_D, (0, .06, .53), (3.06, .1, .08), seed=1, bevel=.015))
     ps += frame(0x7a4e33, 2.60)
     arch = lambda x: .34 * (1 - (x / 1.75) ** 2)
-    ps += awning(3.5, 9, BLUE, CREAM, [(-.86, 2.58), (-.6, 2.64), (-.15, 2.66), (.35, 2.63), (.7, 2.565), (.98, 2.48)], sag=0., arch=arch, drop=.22)
-    ps += sign_board(rim=0xe2b077, c=0x8a5a3a)
+    ps += awning(3.5, 7, BLUE, 0xfff6e6, [(-.86, 2.58), (-.6, 2.64), (-.15, 2.66), (.35, 2.63), (.7, 2.565), (.98, 2.48)], sag=0., arch=arch, drop=.22)
+    ps += sign_board(rim=0xe2b077, c=0x8a5a3a, **SIGN)
     # Tabela tepesi: nal ve iki yaprak
-    ps.append(tube(0x9aa3b5, [(-.1, 4.0, .66), (-.155, 4.12, .66), (-.10, 4.25, .66), (0, 4.29, .66), (.10, 4.25, .66), (.155, 4.12, .66), (.1, 4.0, .66)], [.028, .036, .04, .042, .04, .036, .028], 5))
-    for s in (-1, 1): ps += [leaf(LEAFS[0], (s * .34, 4.05, .66), (0, .25, 1), .28, .6, .25, 0 if s > 0 else math.pi), leaf(LEAFS[1], (s * .27, 4.14, .65), (0, .25, 1), .22, .6, .25, .7 if s > 0 else 2.4)]
+    ps.append(tube(0x9aa3b5, [(-.1, 3.68, .66), (-.155, 3.80, .66), (-.10, 3.93, .66), (0, 3.97, .66), (.10, 3.93, .66), (.155, 3.80, .66), (.1, 3.68, .66)], [.028, .036, .04, .042, .04, .036, .028], 5))
+    for s in (-1, 1): ps += [leaf(LEAFS[0], (s * .34, 3.73, .66), (0, .25, 1), .28, .6, .25, 0 if s > 0 else math.pi), leaf(LEAFS[1], (s * .27, 3.82, .65), (0, .25, 1), .22, .6, .25, .7 if s > 0 else 2.4)]
     # Tezgâh üstü: sulama kabı, tohum paketleri, saksı, zil
     ps += at(watering_can(0xff8a5c, 0xffe08a), (-1.02, 1.11, .38), (0, .5, 0), 1.25)
     ps += seed_box((-.18, 1.11, .42))

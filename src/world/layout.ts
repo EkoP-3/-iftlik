@@ -133,6 +133,16 @@ export const VALLEY_FIELD_BOUNDS = { minX: -5.6, maxX: 5.6, minZ: -43.2, maxZ: -
 export const PLOT_POSITIONS: THREE.Vector3[] = [...FARM_PLOTS, ...VALLEY_PLOTS];
 export const FARM_PLOT_COUNT = FARM_PLOTS.length;
 
+/** Vadinin süsleri: model, x, y, z, dönüş, temas gölgesinin yarıçapı, çarpışma yarıçapı (0: yok). */
+export const VALLEY_DECOR: [name: string, x: number, y: number, z: number, turn: number, size: number, round: number][] = [
+  ['valley_lamp', 2.35, 0, -25.4, Math.PI, 0.45, 0.25],
+  ['valley_lamp', -1.55, 0, -28.9, 0, 0.45, 0.25],
+  ['valley_bench', -3.1, 0, -26.9, 0.55, 1.0, 0.6],
+  ['heart_stone', 3.35, 0, -27.0, -0.35, 0.85, 0.6],
+  ['reeds', -1.4, -1.95, -21.9, 0, 0, 0],
+  ['reeds', 3.2, -1.95, -21.6, 1.9, 0, 0],
+];
+
 /** Vadide mi? */
 export const inValley = (z: number) => z < -21.5;
 
@@ -176,6 +186,7 @@ export function isValleyReserved(x: number, z: number, pad = 0): boolean {
     const fr = factoryFront(id);
     if (Math.hypot(x - fr.x, z - fr.z) < 1.3 + pad) return true;
   }
+  for (const [, dx, , dz, , size] of VALLEY_DECOR) if (Math.hypot(x - dx, z - dz) < size + 0.3 + pad) return true;
   if (Math.abs(x - BRIDGE_X) < 2 + pad && z > -27 - pad) return true; // köprüden gelen yol
   if (Math.abs(x) < 1.6 + pad && z > -36 && z < -24) return true; // vadi patikası
   if (Math.abs(x) < 8.6 + pad && Math.abs(z - VALLEY_SIDE_PATH_Z) < 0.9 + pad) return true; // yan patikalar

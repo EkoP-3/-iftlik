@@ -518,10 +518,11 @@ def finish(o, angle=38):
 SUN = Vector((9, 18, 7)).normalized()  # oyundaki güneş yönü (src/main.ts)
 
 
-def cull(o, blockers=(), yaw=42, pitch=(18, 76), sun=SUN, ground=True, small=.0025):
+def cull(o, blockers=(), yaw=42, pitch=(18, 76), sun=SUN, ground=True, small=.0025, tut=None):
     """Kameranın hiçbir zaman göremeyeceği üçgenleri siler (oyunda kamera hep güneyden bakar, dönmez).
     Gölge haritası güneşe arka dönük yüzleri çizer: gölgeyi delecek olanlar (alanı `small` üstü) bırakılır. Kenar yumuşaklığı korunur.
-    Yalnız yönü sabit duran, dışarıdaki yapılarda kullan; en son çağır (ao'dan sonra)."""
+    tut(merkez) -> bool: aralardan incecik görünen yüzleri (döşeme derzi gibi) her durumda bırakır.
+    Yalnız yönü sabit duran yapılarda kullan; en son çağır (ao'dan sonra)."""
     finish(o)
     me = o.data
     vs = [v.co.copy() for v in me.vertices]
@@ -541,6 +542,7 @@ def cull(o, blockers=(), yaw=42, pitch=(18, 76), sun=SUN, ground=True, small=.00
     for i, p in enumerate(me.polygons):
         n, c = p.normal.copy(), p.center.copy()
         info.append((n, c))
+        if tut and tut(Vector((c.x, c.z, -c.y))): keep[i] = True; continue
         # Büyük yüzün küçük bir kısmı bile görünebilir: örnek sayısı boyla artar
         m = min(max(int(max((vs[a] - vs[b]).length for a, b in zip(p.vertices, p.vertices[1:])) / .09), 1), 12)
         tri = [vs[j] for j in p.vertices]

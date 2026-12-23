@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pass } from './lod';
+import { smoothShadows } from './shadow';
 import { isLowGraphics } from './surfaces';
 
 /**
@@ -51,6 +52,7 @@ const MAX_RATIO = 1.5;
 
 /** Oyunun çizicisine bir kez takılır. Takılmayan çizicilerde (portre vb.) modeller hep en ayrıntılı hâliyle çizilir. */
 export function installStage(renderer: THREE.WebGLRenderer): void {
+  smoothShadows();
   const draw = renderer.render.bind(renderer);
   const shadow = renderer.shadowMap.render.bind(renderer.shadowMap);
   renderer.shadowMap.render = (lights, scene, camera) => {

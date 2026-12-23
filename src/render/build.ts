@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { autoLevel, clusterShadow, levelsOf, mergeLevels } from './lod';
 import { addOccluder } from './peek';
-import { worldToon } from './toon';
+import { toon } from './toon';
 
 /**
  * Yer tutucu modelleri ilkel şekillerden kurmak için yardımcılar.
@@ -100,11 +100,28 @@ export function vcMesh(geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Me
 }
 
 /**
+ * Arka yüzü silinmiş binanın gölge materyali. three.js gölgeyi arka yüzlerden çizer; bunlarda arka yüz yoktur, ön yüzler de
+ * çizilir. Sade gölge şekli duvarın birkaç santim önüne taşabildiği için derinlik ışıktan biraz uzağa itilir.
+ */
+let openDepth: THREE.MeshDepthMaterial | null = null;
+function openShadow(): THREE.MeshDepthMaterial {
+  if (openDepth) return openDepth;
+  openDepth = new THREE.MeshDepthMaterial();
+  openDepth.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z -= projectionMatrix[2][2] * 0.12;');
+  };
+  openDepth.customProgramCacheKey = () => 'acik-golge';
+  return openDepth;
+}
+
+/**
  * Dış dünyanın durağan parçası (bina, çit, köprü): kışın karlanır, gölgesi sade sürümle çizilir.
  * hides: oyuncunun önünü kapatacak kadar büyük; oyuncu arkasına geçince noktalı açıklık belirir.
+ * open: modelin arka yüzleri silinmiş. tint: beyaz modellenmiş parçanın rengi.
  */
-export function worldMesh(geo: THREE.BufferGeometry, o: { rim?: number; hides?: boolean } = {}): THREE.Mesh {
-  const m = vcMesh(clusterShadow(geo, 0.09), worldToon({ rim: o.rim ?? 0.2 }));
+export function worldMesh(geo: THREE.BufferGeometry, o: { rim?: number; hides?: boolean; open?: boolean; tint?: number } = {}): THREE.Mesh {
+  const m = vcMesh(clusterShadow(geo, 0.09), toon(o.tint ?? 0xffffff, { vertexColors: true, rim: o.rim ?? 0.2, world: true, open: o.open }));
+  if (o.open) m.customDepthMaterial = openShadow();
   if (o.hides) addOccluder(m);
   return m;
 }

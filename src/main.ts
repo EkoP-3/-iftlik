@@ -2468,7 +2468,6 @@ async function boot(): Promise<void> {
     else {
       env.update(time, dt);
       house.update(time, dt);
-      valley.update(time);
     }
     hud.update();
     renderer.render(activeScene(), rig.camera);
