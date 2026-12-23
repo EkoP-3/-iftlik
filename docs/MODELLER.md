@@ -12,6 +12,9 @@ npm run build && npm run look -- models=crop_wheat_3,crop_corn_3        # oyunun
 - Modül `build()` ile **adlandırılmış** nesneler döndürür; isteğe bağlı `pose(objs)` yalnızca önizleme dizilişidir.
 - Yeni modül `build.py` içindeki `MODULES` listesine eklenir. Her modülün GLB'si ayrıdır; iki kişi aynı GLB'ye dokunmaz.
 - Yardımcılar `lib.py` içinde: `lathe` (yumuşak dönel gövde), `fuse` (parçaları kil gibi tek yüzeyde kaynaştırır), `tube`, `leaf`, `blend` / `shade` (renk geçişi), `wobble` (el yapımı hava), `ao` (temas gölgesi). Önce bunlara, sonra `house.py` ve `player.py` örneklerine bak.
+- Az üçgenli parçalar da `lib.py` içinde: `patch` (renkli ızgara yüzey), `blade` (kıvrık yaprak), `stem` (dal, ip), `spindle` (tane, yaprakçık), `fan` (yassı yaprak ya da kapak), `brick` (pahsız kutu). `o['aci'] = 60` nesnenin keskin kenar eşiğini değiştirir (varsayılan 38).
+- `cull(o)`: kameranın hiç göremeyeceği üçgenleri siler, gölgesini korur (tezgâhlarda yaklaşık dörtte bir kazanç). Yalnız dış dünyada **yönü sabit duran** nesnelerde, en son adım olarak kullan; böyle nesne oyunda döndürülmez.
+- Ortak yapı takımı `kit.py` içinde: tahta, direk, tente, kiremit çatı, kasa, sepet, fıçı, çuval, fener, terazi, aletler, ürünler, sarmaşık, çiçek kümesi. Yeni bina ve iç mekânlar önce buradan alır.
 
 ## Ölçü ve yön
 - Koordinat oyunundur: +x sağ, +y yukarı, +z öne (kameraya). 1 birim ≈ 1 metre. Oyuncu 1,9 birim boyundadır.
