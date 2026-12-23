@@ -23,8 +23,9 @@ export function addDaylight(scene: THREE.Scene, season: SeasonId): THREE.Directi
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.radius = 2.6;
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.03;
+  // Gölge sürümleri asıl yüzeyden birkaç santim taşabilir: pay o kadar.
+  sun.shadow.bias = -0.0012;
+  sun.shadow.normalBias = 0.045;
   // Gölge kutusunun kenarları dünya eksenlerine yakın dursun (kamera kuzeye bakar): boşa giden alan azalır.
   sun.shadow.camera.up.set(0, 0, -1);
   scene.add(sun, sun.target);
@@ -56,6 +57,7 @@ function fit(sun: THREE.DirectionalLight, v: View): void {
     corner.y += 4;
     add(corner);
   }
+  sun.shadow.radius = v.low ? 1.5 : 2.6; // 2'nin altı: 4 okumalı ucuz süzgeç (shadow.ts)
   const w = quant(x1 - x0), h = quant(y1 - y0);
   const size = sun.shadow.mapSize;
   // Harita pikseline yapıştır: yürürken gölge kenarı titremesin.
