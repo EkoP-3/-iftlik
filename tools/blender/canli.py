@@ -1,0 +1,242 @@
+"""Canlı varlıklar (karakter ve hayvan) için ortak yardımcılar. lib.py'nin üstüne yazılır, onu değiştirmez.
+
+Yüz işleme kuralı: göz, ağız, kaş yüzeye ışın atılarak oturtulur (Yuzey), böylece hiçbiri havada durmaz ya da
+içeri gömülmez. Göz, ağız ve yanak ölçüleri docs/STIL.md §4'teki oranlara göre verilir.
+"""
+from lib import *
+from lib import _obj
+
+GOZ, GOZ_ALT, YANAK, AGIZ = 0x3a2430, 0x7a4a3c, 0xff9a8f, 0xa8453f
+
+
+# --- Eğriler --------------------------------------------------------------------------------
+
+def egri(pts, alt=3):
+    """Noktalardan geçen Catmull-Rom eğrisi (boyut serbest: 1B, 2B, 3B); her aralık `alt` parçaya bölünür."""
+    q = np.array(pts, float)
+    if q.ndim == 1: q = q[:, None]
+    out = []
+    for i in range(len(q) - 1):
+        p0, p1, p2, p3 = q[max(i - 1, 0)], q[i], q[i + 1], q[min(i + 2, len(q) - 1)]
+        for k in range(alt):
+            t = k / alt
+            out.append(.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    out.append(q[-1])
+    return np.array(out)
+
+
+def profil(pts, alt=3):
+    """lathe için yumuşatılmış profil."""
+    return [(max(float(r), 0), float(y)) for r, y in egri(pts, alt)]
+
+
+def boru(color, pts, radii, seg=6, alt=2, yassi=1.0, up=(0.123, 0.95, 0.31), uc=.6):
+    """Az üçgenli yumuşak boru. radii tek sayı ya da nokta başına; yassi: kalınlığı bir yönde ezer."""
+    n = len(pts)
+    if isinstance(radii, (int, float)): radii = [radii] * n
+    q = egri([[*p, r] for p, r in zip(pts, radii)], alt)
+    fine, rad = [Vector(p[:3]) for p in q], [max(p[3], 1e-4) for p in q]
+    bm = bmesh.new()
+    rings, u = [], Vector(up).normalized()
+    m = len(fine)
+    for i, p in enumerate(fine):
+        d = (fine[min(i + 1, m - 1)] - fine[max(i - 1, 0)]).normalized()
+        a = d.cross(u)
+        a = (a if a.length > 1e-3 else d.cross(Vector((1, 0, 0)))).normalized()
+        u = a.cross(d).normalized()
+        rings.append([bm.verts.new(P(p + (a * math.cos(2 * math.pi * k / seg) + u * math.sin(2 * math.pi * k / seg) * yassi) * rad[i])) for k in range(seg)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(seg): bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
+    for rg, i, s in ((rings[0], 0, -1), (rings[-1], m - 1, 1)):
+        d = (fine[min(i + 1, m - 1)] - fine[max(i - 1, 0)]).normalized() * s
+        tip = bm.verts.new(P(fine[i] + d * rad[i] * uc))
+        for k in range(seg): bm.faces.new((rg[k], rg[(k + 1) % seg], tip))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj(bm, color)
+
+
+def izgara(color, f, nu, nv, kapali_u=False, renk=None):
+    """f(u,v) -> (x,y,z), u,v 0..1: düzgün yüzey. kapali_u: u yönünde halka.
+    renk(u,v) -> 0xRRGGBB: örgü şeridi gibi desenler köşe sırasına tam oturur."""
+    bm = bmesh.new()
+    cu = nu if kapali_u else nu + 1
+    g = [[bm.verts.new(P(f(i / nu, j / nv))) for i in range(cu)] for j in range(nv + 1)]
+    if renk is not None: color = np.array([lin(renk(i / nu, j / nv)) for j in range(nv + 1) for i in range(cu)])
+    for j in range(nv):
+        for i in range(nu):
+            k = (i + 1) % cu
+            q = [g[j][i], g[j][k], g[j + 1][k], g[j + 1][i]]
+            try: bm.faces.new(q)
+            except ValueError: pass
+    if renk is None: bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj(bm, color)
+
+
+# --- Yüzeye oturtma -------------------------------------------------------------------------
+
+def _g(v): return Vector((v[0], v[2], -v[1]))
+
+
+def eksen(o, pos, n, roll=0.0, scale=1):
+    """Nesneyi +z yönü n'ye bakacak biçimde koyar; roll n çevresinde döndürür."""
+    z = Vector(n).normalized()
+    x = Vector((0, 1, 0)).cross(z)
+    x = (x if x.length > 1e-3 else Vector((1, 0, 0))).normalized()
+    y = z.cross(x)
+    R = Matrix((x, y, z)).transposed().to_4x4() @ Matrix.Rotation(roll, 4, 'Z')
+    s = (scale,) * 3 if isinstance(scale, (int, float)) else scale
+    B4 = B.to_4x4()
+    o.data.transform(B4 @ (Matrix.Translation(Vector(pos)) @ R @ Matrix.Diagonal((*s, 1))) @ B4.inverted())
+    return o
+
+
+class Yuzey:
+    """Kaynaşmış bir yüzeye önden (ya da verilen yönden) ışın atıp nokta ve normal verir."""
+    def __init__(self, *objs):
+        vs, ps = [], []
+        for o in objs:
+            k = len(vs)
+            vs += [v.co.copy() for v in o.data.vertices]
+            ps += [tuple(i + k for i in p.vertices) for p in o.data.polygons]
+        self.t = BVHTree.FromPolygons(vs, ps)
+
+    def on(self, x, y, lift=0.0, yon=(0, 0, -1), uzak=3):
+        """(x,y) noktasının önündeki yüzey: (konum, normal)."""
+        d = Vector(yon).normalized()
+        h = self.t.ray_cast(P(Vector((x, y, 0)) - d * uzak), P(d))
+        if h[0] is None:
+            h = self.t.find_nearest(P((x, y, 0)))
+        n = _g(h[1])
+        if n.dot(d) > 0: n = -n
+        # Üçgen normali yerine çevre ortalaması: iki göz aynı eğimde dursun
+        m = Vector(n)
+        for dx, dy in ((.03, 0), (-.03, 0), (0, .03), (0, -.03)):
+            k = self.t.ray_cast(P(Vector((x + dx, y + dy, 0)) - d * uzak), P(d))
+            if k[1] is not None:
+                q = _g(k[1]); m += q if q.dot(d) < 0 else -q
+        m.normalize()
+        return _g(h[0]) + m * lift, m
+
+
+def kubbe(color, seg=16, rings=3, etek=.3):
+    """Öne (+z) bakan yarım küre, arkası açık (yüzeye gömülür). Göz, burun, benek için az üçgenli parça."""
+    prof = ([(.96, -etek)] if etek else []) + [(1, 0)] + [(math.cos(a), math.sin(a)) for a in [math.pi / 2 * k / rings for k in range(1, rings)]] + [(0, 1)]
+    o = lathe(color, prof, seg=seg)
+    return place(o, rot=(math.pi / 2, 0, 0))
+
+
+def goz(yz, x, y, w, h, derin=.03, renk=GOZ, one=.35, roll=0.0, isik=1.0, seg=18, alt=GOZ_ALT, gomme=.25):
+    """Parlak göz: koyu damla + altı sıcak kahve + iki ışık (iki gözde de aynı yönde). w,h: yarı ölçüler."""
+    p, n = yz.on(x, y)
+    n = (n * (1 - one) + Vector((0, 0, 1)) * one).normalized()
+    b = kubbe(renk, seg, 3)
+    if alt is not None: blend(b, alt, lambda g: .75 * np.clip((-g[:, 1] - .15) / .7, 0, 1) * (g[:, 2] > .2))
+    parts = [eksen(b, p - n * derin * gomme, n, roll, (w, h, derin))]
+    for lx, ly, r in ((.30, .36, .33), (-.30, -.42, .17)):
+        r *= isik
+        lz = math.sqrt(max(0, 1 - lx * lx - ly * ly))
+        q = eksen(kubbe(0xffffff, 8, 2, 0), (0, 0, 0), (lx * derin / w, ly * derin / h, lz), 0, (w * r * 1.15, w * r * 1.25, derin * .22))
+        parts.append(eksen(place(q, (lx * w, ly * h, lz * derin * .97)), p - n * derin * gomme, n, 0))
+    return parts
+
+
+def cizgi(yz, color, pts, r, alt=3, seg=5, lift=0.0, yassi=1.0):
+    """Yüzeyin üstüne çizilen kalın çizgi (ağız, kaş, kapalı göz). pts: (x,y); r tek ya da nokta başına."""
+    if isinstance(r, (int, float)): r = [r * .55] + [r] * (len(pts) - 2) + [r * .55]
+    q = egri([[*p, k] for p, k in zip(pts, r)], alt)
+    P3 = [yz.on(a, b, lift + k * .25)[0] for a, b, k in q]
+    return boru(color, P3, [float(k) for k in q[:, 2]], seg, 1, yassi)
+
+
+def yanak(o, x, y, r, z=None, guc=.8, renk=YANAK, oran=.72):
+    """İki yanağa yumuşak pembelik boyar."""
+    for sx in (-1, 1):
+        def f(g, sx=sx):
+            q = ((g[:, 0] - sx * x) / r) ** 2 + ((g[:, 1] - y) / (r * oran)) ** 2
+            return guc * np.exp(-q ** 1.4 * .9) * (g[:, 2] > (0 if z is None else z))
+        blend(o, renk, f)
+    return o
+
+
+def leke(o, renk, merkez, olcu, kenar=.25, guc=1.0):
+    """Yumuşak ama belli kenarlı elips leke (karın, kontrast yüz, benek)."""
+    m, s = np.array(merkez, float), np.array(olcu, float)
+    def f(g):
+        d = np.sqrt((((g - m) / s) ** 2).sum(1))
+        return guc * np.clip((1 + kenar / 2 - d) / kenar, 0, 1)
+    return blend(o, renk, f)
+
+
+def yonelt(o, pos, yon, dis=(0, 0, 1)):
+    """Nesnenin +y'sini yon'a, +z'sini (yassı yüzünü) olabildiğince dis'e çevirip pos'a koyar."""
+    y = Vector(yon).normalized(); x = y.cross(Vector(dis))
+    x = (x if x.length > 1e-3 else y.cross(Vector((1, 0, 0)))).normalized()
+    R = Matrix((x, y, x.cross(y))).transposed().to_4x4()
+    B4 = B.to_4x4()
+    o.data.transform(B4 @ (Matrix.Translation(Vector(pos)) @ R) @ B4.inverted())
+    return o
+
+
+def yaprakcik(color, pos, yon, boy, en, kalin=.25, dis=(0, 0, 1), seg=8, damar=None):
+    """İki yüzü dolu sivri uçlu yaprak (ya da tüy, diken); dibi pos'ta, yon'a uzanır, yassı yüzü dis'e bakar."""
+    o = lathe(color, [(0, 0), (.66, .2), (1, .45), (.74, .76), (0, 1)], seg=seg)
+    if damar is not None: blend(o, damar, lambda g: .8 * (np.abs(g[:, 0]) < .1))
+    deform(o, lambda g: g * np.array([en, boy, en * kalin]))
+    return yonelt(o, pos, yon, dis)
+
+
+def serit(color, pos, yon, boy, en, dis=(0, 0, 1), kalin=.03, uc=1.25, renk2=None):
+    """Kurdele / atkı ucu: aşağı doğru açılan yassı şerit, dibi pos'ta; renk2 verilirse uca yakın iki çizgi."""
+    o = box(color, (0, .5, 0), (1, 1, 1), bevel=.16, seg=1)
+    if renk2 is not None:
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        for k in (.62, .70, .78, .86):
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=P((0, k, 0)), plane_no=P((0, 1, 0)))
+        bm.to_mesh(o.data); bm.free()
+        blend(o, renk2, lambda g: 1.0 * ((g[:, 1] > .69) & (g[:, 1] < .79)))
+    deform(o, lambda g: np.stack([g[:, 0] * en * (1 + (uc - 1) * g[:, 1]), g[:, 1] * boy, g[:, 2] * kalin], 1))
+    return yonelt(o, pos, yon, dis)
+
+
+def degrade(o, alt=.86, ust=1.06, y0=None, y1=None):
+    """Alttan üste ışık geçişi."""
+    g = coords(o)
+    a, b = (g[:, 1].min() if y0 is None else y0), (g[:, 1].max() if y1 is None else y1)
+    return shade(o, lambda q: alt + (ust - alt) * np.clip((q[:, 1] - a) / max(b - a, 1e-6), 0, 1))
+
+
+def eklem(o, p):
+    """Dünya konumunda kurulmuş parçayı eklemi (0,0,0) olacak biçimde kaydırır."""
+    return place(o, (-p[0], -p[1], -p[2]))
+
+
+# --- Önizleme: parçaları eklemlerinde birleştirir ---------------------------------------------
+
+def kopya(o, pos=(0, 0, 0), rot=(0, 0, 0), scale=1):
+    c = o.copy(); c.data = o.data.copy()
+    bpy.context.collection.objects.link(c)
+    c.hide_render = False
+    return place(c, pos, rot, scale)
+
+
+def dizilis(d, y, kol=None, kafa=(0, 0, 0), sapka=True, takili=(), kuyruk=0.0):
+    """y: {'govde','kafa':(ad,konum),'sapka','kol':(ad,konum,durus),'kuyruk':(ad,konum,dönüş)}. Tek nesne döndürür.
+    takili: [(ad, 'govde'|'kafa'|'kol'), ...] giyilenler."""
+    out = [kopya(d[y['govde']])]
+    n, p = y['kafa']
+    kp = [n] + ([y['sapka']] if sapka and y.get('sapka') else []) + [a for a, yer in takili if yer == 'kafa']
+    out += [kopya(d[a], p, kafa) for a in kp]
+    n, p, dur = y['kol']
+    a = dur if kol is None else kol
+    for ad in [n] + [a_ for a_, yer in takili if yer == 'kol']:
+        out.append(kopya(d[ad], p, (0, 0, a)))
+        out.append(kopya(kopya(d[ad], (0, 0, 0), (0, 0, a)), (-p[0], p[1], p[2]), (0, 0, 0), (-1, 1, 1)))
+    if y.get('kuyruk'):
+        n, p, r = y['kuyruk']
+        out.append(kopya(d[n], p, (r[0], r[1], r[2] + kuyruk)))
+    out += [kopya(d[a_]) for a_, yer in takili if yer == 'govde']
+    for c in list(bpy.context.collection.objects):
+        if c not in out and c.name not in d and not c.get('grup'): bpy.data.objects.remove(c)
+    g = join(out, 'grup'); g['grup'] = 1
+    return g
