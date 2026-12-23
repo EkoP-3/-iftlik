@@ -235,6 +235,27 @@ export function grassTufts(grass: number, count: number, place: () => [number, n
   return f.group;
 }
 
+/** Ağaç diplerine dökülenler: sonbaharda yapraklar, ilkbaharda taç yaprakları. Yere yatık, tek çizim. */
+export function fallenLeaves(group: THREE.Object3D, trees: [number, number][], r: () => number): void {
+  const s = seasonLook();
+  if (s.id !== 'autumn' && s.id !== 'spring') return;
+  const petal = s.id === 'spring';
+  // Badem biçimli, ortası hafif kalkık tek yaprak (4 üçgen).
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -1, 0.5, 0.22, 0, 0, 0.1, 0, -0.5, 0.22, 0, 0, 0, 1], 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 0.82, 0.82, 0.82, 1, 1, 1, 1, 1, 1], 3));
+  g.setIndex([0, 2, 1, 0, 3, 2, 1, 2, 4, 2, 3, 4]);
+  g.computeVertexNormals();
+  const f = new Flock(g, toon(0xffffff, { vertexColors: true, rim: 0 }), { cast: false, far: 26, lowShare: 0.4 });
+  const colors = petal ? [0xffc4dc, 0xffd9e8, 0xffffff] : [...s.leaves, 0xd9803a];
+  const size = petal ? 0.075 : 0.125;
+  for (const [x, z] of trees) for (let i = 0; i < (petal ? 10 : 15); i++) {
+    const a = r() * Math.PI * 2, d = 0.5 + Math.sqrt(r()) * 2.1;
+    f.at(x + Math.cos(a) * d, 0.02, z + Math.sin(a) * d, r() * 6.28, size * (0.7 + r() * 0.6), colors[Math.floor(r() * colors.length)]);
+  }
+  group.add(f.group);
+}
+
 /** Taş ve mantarlar (Blender modelleri varsa): taşlar boş çimene, mantarlar ağaç diplerine. */
 export function scatterExtras(group: THREE.Object3D, count: number, trees: [number, number][], place: (pad: number) => [number, number] | null, r: () => number): void {
   const flock = new Map<string, Flock>();
@@ -429,6 +450,7 @@ export function buildEnvironment(): Environment {
 
   scatterExtras(group, 13, spots, (pad) => ring(8, 11, pad, 0.9)(), r);
 
+  fallenLeaves(group, [...spots, ...TREE_SPOTS.map((t): [number, number] => [t.x, t.z])], r);
   const snow = snowy ? buildSnowDetails(group, spots) : null;
   const clouds = buildClouds(group, r);
 

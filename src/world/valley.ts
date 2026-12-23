@@ -8,7 +8,7 @@ import { outdoorContact } from '../render/contact';
 import { Flock } from '../render/flock';
 import { hasModel, modelGeo } from '../render/models';
 import { toon, worldToon } from '../render/toon';
-import { fenceGeometry, flowerFlocks, grassTufts, islandTop, pathMesh, scatterExtras, sign, type Obstacle } from './environment';
+import { fallenLeaves, fenceGeometry, flowerFlocks, grassTufts, islandTop, pathMesh, scatterExtras, sign, type Obstacle } from './environment';
 import {
   BRIDGE_FRONT, BRIDGE_HALF_W, BRIDGE_X, BRIDGE_Z0, BRIDGE_Z1, isValleyReserved, VALLEY_CENTER, VALLEY_FIELD_BOUNDS, VALLEY_PLOTS,
   VALLEY_RADIUS, VALLEY_SIDE_PATH_Z,
@@ -167,6 +167,7 @@ export class ValleyView {
       }
     }
     this.group.add(grassTufts(seasonLook().valleyGrass, 120, () => place(0.3), r));
+    fallenLeaves(this.group, spots, r);
     scatterExtras(this.group, 5, spots, (pad) => place(pad, 3), r);
 
     // Sis: vadinin üstünde yumuşak bulut kümeleri (kalp uyanınca dağılır)

@@ -28,7 +28,12 @@ export const PEEK_BODY = /* glsl */ `
     vec3 pv = vSWPos - cameraPosition;
     float pt = dot(pv, pax);
     // Oyuncuya göre öndeki pikseller; açıklık ekranda yuvarlak kalsın diye yarıçap oyuncunun uzaklığına taşınır.
-    float prad = length(pv - pax * pt) * plen / max(pt, 0.1);
+    vec3 poff = pv - pax * pt;
+    // Oyuncunun üstünde kalan (arkasındaki ağaç, çatı) kapatmaz: açıklık yukarı doğru dar.
+    vec3 pup = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    float pu = dot(poff, pup);
+    poff += pup * max(pu, 0.0) * 0.75;
+    float prad = length(poff) * plen / max(pt, 0.1);
     float pk = (1.0 - smoothstep(1.55, 3.1, prad)) * smoothstep(plen - 0.55, plen - 1.5, pt);
     if (peekDither(gl_FragCoord.xy) < pk * uPeek.w * 0.97) discard;
   }

@@ -9,7 +9,7 @@ import { beforeDraw, view, type View } from './stage';
 const LOOK: Record<SeasonId, { sun: number; sunK: number; sky: number; ground: number; skyK: number }> = {
   spring: { sun: 0xfff3e2, sunK: 2.15, sky: 0xe2eeff, ground: 0xa8cf92, skyK: 1.42 },
   summer: { sun: 0xffefd6, sunK: 2.25, sky: 0xdcebff, ground: 0xa6cb88, skyK: 1.4 },
-  autumn: { sun: 0xffdcb0, sunK: 2.25, sky: 0xdfe4ff, ground: 0xc4a468, skyK: 1.36 },
+  autumn: { sun: 0xffe3c0, sunK: 2.4, sky: 0xe6e8ff, ground: 0xcfb482, skyK: 1.48 },
   winter: { sun: 0xfff0dc, sunK: 1.85, sky: 0xc9dcff, ground: 0xb4c8e6, skyK: 1.5 },
 };
 

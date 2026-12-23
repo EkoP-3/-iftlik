@@ -19,11 +19,11 @@ export class ContactShadows {
   private readonly known = new Set<THREE.Object3D>();
   private static readonly MAX = 360;
 
-  constructor() {
+  constructor(color = isSnowy() ? 0x7f98cc : 0x5f5c6c) {
     const g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.shape = new THREE.InstancedBufferAttribute(new Float32Array(ContactShadows.MAX * 2), 2);
     g.setAttribute('shape', this.shape);
-    const tint = new THREE.Color(isSnowy() ? 0x7f98cc : 0x4a5f4e);
+    const tint = new THREE.Color(color);
     const mat = new THREE.ShaderMaterial({
       uniforms: { uTint: { value: tint } },
       transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true,
@@ -39,7 +39,7 @@ export class ContactShadows {
           float round_ = length(q);
           float box = pow(pow(q.x, 5.0) + pow(q.y, 5.0), 0.2);
           float d = mix(round_, box, vS.x);
-          float a = 1.0 - smoothstep(0.35, 1.0, d);
+          float a = 1.0 - smoothstep(0.2, 1.0, d);
           gl_FragColor = vec4(mix(vec3(1.0), uTint, a * a * vS.y), 1.0);
         }`,
     });
@@ -84,7 +84,7 @@ export class ContactShadows {
     this.walkers.forEach(({ o, r }, i) => {
       const on = inScene(o, v.scene);
       const p = o.position;
-      this.write(i, p.x, 0, p.z, r, r * 0.92, 0, 0, on ? 0.85 / (1 + Math.max(0, p.y) * 2.5) : 0);
+      this.write(i, p.x, 0, p.z, r, r * 0.92, 0, 0, on ? 0.7 / (1 + Math.max(0, p.y) * 2.5) : 0);
     });
     if (w) {
       for (const [a, k] of [[this.mesh.instanceMatrix, 16], [this.shape, 2]] as const) {

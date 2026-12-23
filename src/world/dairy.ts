@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ContactShadows } from '../render/contact';
 import { addOutlines } from '../render/rig';
 import { tagWood } from '../render/surfaces';
 import { ease, squash, tweenOn } from '../core/tween';
@@ -366,6 +367,7 @@ export function buildDairy(): Dairy {
   for (const c of cows) scene.add(c.root);
 
   // --- Işıklar: sıcak saman ışığı ---
+  scene.add(new ContactShadows(0x6e5648).mesh); // karakterlerin ayak altı gölgesi
   scene.add(new THREE.HemisphereLight(0xfff1dc, 0x8a6a4a, 1.35));
   const sun = new THREE.DirectionalLight(0xffe6c4, 1.3);
   sun.position.set(3, 11, 8);
