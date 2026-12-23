@@ -1,5 +1,6 @@
 """Ağaç, kütük, fidan, çalı ve tarla yatakları. Yapraklar açık gri-yeşil tonlu: mevsim rengi oyunda çarpılır."""
 from lib import *
+from props import petals, pebble
 
 BARK, WHITE = 0xa06a45, 0xffffff
 rnd = random.Random(3)
@@ -11,56 +12,102 @@ def trunk():
         ps.append(tube(BARK, [(.1 * math.cos(a), .42, .1 * math.sin(a)), (.3 * math.cos(a), .14, .3 * math.sin(a)), (l * math.cos(a), .0, l * math.sin(a))], [.15, .13, .05], 8))
     ps.append(tube(BARK, [(0, 1.25, 0), (.3, 1.6, .1), (.55, 2.05, .15)], [.13, .1, .07], 8))
     ps.append(tube(BARK, [(0, 1.35, 0), (-.28, 1.7, -.05), (-.5, 2.1, -.1)], [.12, .09, .07], 8))
-    t = fuse(ps, .045, 3, 900, 't_trunk')
+    t = fuse(ps, .045, 3, 640, 't_trunk')
     shade(t, lambda g: .9 + .13 * np.sin(np.arctan2(g[:, 2], g[:, 0]) * 7 + g[:, 1] * 1.5) + .06 * g[:, 1])
     blend(t, 0x86b257, lambda g: .5 * np.clip(1 - g[:, 1] / .3, 0, 1) * (np.sin(np.arctan2(g[:, 2], g[:, 0]) * 2) > 0))
-    knot = ring(0x7c4e33, (.02, .95, .235), .07, .025, (math.pi / 2, 0, 0), seg=14, tube=6)
+    knot = ring(0x7c4e33, (.02, .95, .235), .07, .025, (math.pi / 2, 0, 0), seg=10, tube=4)
     return join([t, knot], 't_trunk')
 
 
-def crown(name, blobs, count, seed):
-    """Taç: kaynaşmış kütle + yüzeyini kaplayan yapraklar. Orijin: taç merkezi (oyunda y=2.0)."""
+def _sur(core):
+    """Kütlenin yüzleri: (merkez, normal, alan) oyun koordinatında."""
+    w = lambda v: Vector((v.x, v.z, -v.y))
+    return [(w(p.center), w(p.normal), p.area) for p in core.data.polygons]
+
+
+def _spread(fs, n, r, ok, gap):
+    """Yüzeye aralıklı dağılmış n nokta: üst üste binmez, boşluk kalmaz."""
+    c = [f for f in fs if ok(*f[:2])]; r.shuffle(c); out = []
+    while len(out) < n and gap > .02:
+        for f in c:
+            if len(out) >= n: break
+            if all((f[0] - q[0]).length > gap for q in out): out.append(f)
+        gap *= .9
+    return out
+
+
+def _tint(g, lo, hi, blobs):
+    """Taç tonu: altı serin koyu, ortası gövde, tepesi sarıya kayan açık (mevsim rengiyle çarpılır).
+    Yarısı bütün tacın, yarısı kendi kümesinin yüksekliğinden: kümelerin üstü aydınlık, aralarındaki oyuk koyu kalır."""
+    best = np.full(len(g), -9.); loc = np.zeros(len(g))
+    for p, s in blobs:
+        s = np.array((s,) * 3 if isinstance(s, (int, float)) else s); q = (g - np.array(p)) / s; d = -np.linalg.norm(q, axis=1)
+        w = d > best; best[w] = d[w]; loc[w] = q[w, 1]
+    t = np.clip(.42 * (g[:, 1] - lo) / (hi - lo) + .58 * (loc * .5 + .5) + .02, 0, 1)[:, None]
+    a, m, b = np.array([.36, .52, .62]), np.array([.76, .81, .78]), np.array([1.0, 1.0, .70])
+    return np.where(t < .5, a + (m - a) * t * 2, m + (b - m) * (t * 2 - 1))
+
+
+def pom(p, n, s, r, seg=5):
+    """Yaprak demeti: yüzeyden taşan, kenarı loplu kabarık yastık (3*seg üçgen). Rengini ve normalini kütleden alır."""
+    n = Vector(n).normalized(); t = n.cross(Vector((.13, .97, .2))).normalized(); u = n.cross(t)
+    ph = r.random() * 6.28; bm = bmesh.new()
+    top = bm.verts.new(P(p + n * s * .42))
+    A = [bm.verts.new(P(p + (t * math.cos(ph + k * 6.283 / seg) + u * math.sin(ph + k * 6.283 / seg)) * s * r.uniform(.88, 1.08) - n * s * .10)) for k in range(seg)]
+    M = [bm.verts.new(P(p + (t * math.cos(ph + (k + .5) * 6.283 / seg) + u * math.sin(ph + (k + .5) * 6.283 / seg)) * s * .74 + n * s * .10)) for k in range(seg)]
+    for k in range(seg):
+        bm.faces.new((top, A[k], M[k])); bm.faces.new((top, M[k], A[(k + 1) % seg]))
+    bm.normal_update()
+    if sum((f.normal for f in bm.faces), Vector()).dot(P(n)) < 0:
+        for f in bm.faces: f.normal_flip()
+    from lib import _obj
+    return _obj(bm, WHITE)
+
+
+def crown(i, blobs, nleaf, seed, core_tris=460):
+    """Taç: kaynaşmış kütle + kenarı kıran yaprak demetleri; hepsi kütlenin normaliyle aydınlanır (kırık cam gibi parlamaz).
+    Orijin: taç merkezi (oyunda y=2.0). Döner: taç, meyveleri, çiçekleri (üçü de aynı orijinde)."""
     r = random.Random(seed)
-    core = fuse([ball(WHITE, p, s) for p, s in blobs], .11, 4, 600)
-    shade(core, lambda g: np.clip(.60 + .2 * (g[:, 1] + .5), .4, .9))
-    me = core.data
-    fs = [(p.center.copy(), p.normal.copy(), p.area) for p in me.polygons]
-    tot = np.cumsum([f[2] for f in fs])
-    leaves = []
-    for i in range(count):
-        c, n, _ = fs[int(np.searchsorted(tot, r.random() * tot[-1]))]
-        g, gn = Vector((c.x, c.z, -c.y)), Vector((n.x, n.z, -n.y))
-        if gn.y < -.55: continue
-        j = Vector((r.uniform(-1, 1), r.uniform(-.2, 1), r.uniform(-1, 1))) * .55
-        k = r.uniform(.80, 1.02) * min(1.0, .74 + .2 * (g.y + .4))
-        tone = np.array([1.0, 1.0, .92]) * k if r.random() > .2 else np.array([1.0, 1.0, .74]) * min(1, k * 1.14)
-        leaves.append(leaf(tone, g + gn * r.uniform(.0, .09), gn + j, r.uniform(.33, .48), .62, .32, r.random() * 6.28))
-    return join([core, *leaves], name)
+    core = fuse([ball(WHITE, p, s) for p, s in blobs], .10, 5, core_tris)
+    fs = _sur(core); g = coords(core); lo, hi = g[:, 1].min(), g[:, 1].max()
+    ls = []
+    for c, n, _ in _spread(fs, nleaf, r, lambda c, n: n.y > -.45, .5):
+        k = r.uniform(.94, 1.06) * (1.10 if r.random() < .28 else 1); q = r.uniform(.30, .42)
+        o = leaf(np.array([1, 1, 1.]) * k, c + n * .03, n + Vector((r.uniform(-1, 1), r.uniform(-.5, .9), r.uniform(-1, 1))) * .55, q, .66, .34, r.random() * 6.28)
+        ls.append(o)
+    body = core.copy(); body.data = core.data.copy(); bpy.context.collection.objects.link(body)
+    o = join([body, *ls], f't_crown{i}')
+    soft_normals(o, core, .86)
+    shade(o, lambda q: _tint(q, lo, hi, blobs))
+    ff = _spread([f for f in fs], 9, random.Random(seed + 7), lambda c, n: -.25 < n.y < .8 and c.y > lo + .42, .85)
+    fb = _spread([f for f in fs], 13, random.Random(seed + 9), lambda c, n: n.y > -.1, .7)
+    return o, join([w for k, f in enumerate(ff) for w in apple_(f[0], f[1], k)], f't_crown{i}_fruit'), join([bloom(f[0], f[1], k) for k, f in enumerate(fb)], f't_crown{i}_bloom'), core
 
 
-def fruit(name, color, blob_r, kind):
-    r = random.Random(5); ps = []
-    for i in range(7):
-        a = i * 2.4 + r.random(); y = r.uniform(.0, 1.0); R = 1.36 * math.sqrt(max(1 - ((y - .5) / 1.15) ** 2, .1))
-        p = (R * math.cos(a), y, R * math.sin(a))
-        if kind == 'apple':
-            ap = lathe(color, [(0, -.11), (.06, -.115), (.12, -.05), (.135, .03), (.1, .1), (.04, .11), (0, .08)], p, (r.uniform(-.2, .2), 0, r.uniform(-.2, .2)), seg=12)
-            ps += [ap, tube(0x7a4b2e, [(p[0], p[1] + .08, p[2]), (p[0] + .02, p[1] + .17, p[2])], .014, 5), ball(0xffffff, (p[0] * 1.06 + .0, p[1] + .05, p[2] * 1.06), (.03, .035, .03), detail=1)]
-        else:
-            for k in range(5):
-                b = k * 2 * math.pi / 5
-                ps.append(place(ball(color, (.075 * math.cos(b), .02, .075 * math.sin(b)), (.065, .03, .065), detail=1), p, (r.uniform(.2, .8) * math.sin(a), 0, -r.uniform(.2, .8) * math.cos(a))))
-            ps.append(ball(0xffd45c, (p[0], p[1] + .04, p[2]), .04, detail=1))
-    return join(ps, name)
+def apple_(c, n, k):
+    """Dala asılı elma: yüzeyin biraz dışında, taca gömülü durur. 60 üçgen."""
+    p = c + n * .075 - Vector((0, .05, 0)); s = (1.0, .9, 1.08)[k % 3]
+    a = lathe(0xff5a50, [(0, -.135), (.085, -.125), (.15, -.02), (.135, .075), (.05, .10), (0, .07)], seg=8)
+    blend(a, 0xffc65a, lambda g: np.clip(.05 + .5 * g[:, 0] * (1, -1)[k % 2] / .15 - g[:, 1] * 2, 0, .4))
+    a['aci'] = 180; soften(a, (0, 0, 0), .5)
+    st = spindle(0x7a4b2e, (0, .06, 0), (.03, .19, 0), .018, 3)
+    lf = leaf(0xb8e07a, (.08, .16, .02), (.3, 1, .4), .17, .6, .3, .4)
+    return [place(q, p, (.12 * math.sin(k * 2.1), k * 2.4, .12 * math.cos(k * 1.7)), s) for q in (a, st, lf)]
+
+
+def bloom(c, n, k):
+    """Beş yapraklı bahar çiçeği: 25 üçgen, kabarıklığı normalden."""
+    u = (n + Vector((0, .25, .15))).normalized(); s = (.17, .145, .16)[k % 3]
+    return join(petals(tuple(c + n * .10), s, 5, tuple(u), .62, (0xffc4dd, 0xffd6e6, 0xffb3d2)[k % 3], 0xffd45c, .3, .16))
 
 
 def stump():
     ps = [cyl(BARK, (0, .22, 0), .4, .44, r2=.31, bevel=.03, seg=16)]
     for a, l in ((.3, .62), (1.5, .52), (2.6, .6), (3.9, .54), (5.1, .58)):
         ps.append(tube(BARK, [(.18 * math.cos(a), .24, .18 * math.sin(a)), (.36 * math.cos(a), .1, .36 * math.sin(a)), (l * math.cos(a), 0, l * math.sin(a))], [.13, .11, .04], 8))
-    s = fuse(ps, .035, 2, 700)
-    top = cyl(0xf6d6a2, (0, .45, 0), .285, .04, bevel=.012, seg=20)
-    rs = [ring(0xd9a368, (0, .468, 0), R, .011, seg=20, tube=4) for R in (.08, .15, .215)]
+    s = fuse(ps, .035, 2, 480)
+    top = cyl(0xf6d6a2, (0, .45, 0), .285, .04, bevel=.012, seg=16)
+    rs = [ring(0xd9a368, (0, .468, 0), R, .013, seg=n, tube=3) for R, n in ((.09, 9), (.195, 14))]
     return join([s, top, *rs, leaf(0x7acb62, (.3, .3, .2), (.6, .8, .5), .2), leaf(0x5cb452, (.33, .25, .1), (1, .5, .2), .18)], 't_stump')
 
 
@@ -74,15 +121,14 @@ def sapling():
 
 def bush():
     r = random.Random(11)
-    core = fuse([ball(WHITE, (0, .26, 0), (.46, .34, .44)), ball(WHITE, (.34, .2, .1), .27), ball(WHITE, (-.3, .19, -.06), .28), ball(WHITE, (.02, .16, .3), .24)], .06, 3, 260)
-    shade(core, lambda g: .55 + .5 * g[:, 1])
-    fs = [(p.center.copy(), p.normal.copy()) for p in core.data.polygons]; ls = []
-    for i in range(95):
-        c, n = fs[r.randrange(len(fs))]; g, gn = Vector((c.x, c.z, -c.y)), Vector((n.x, n.z, -n.y))
-        if g.y < .05: continue
-        k = r.uniform(.78, 1.0) * (.76 + .4 * g.y)
-        ls.append(leaf(np.array([1, 1, .9]) * k, g + gn * .03, gn + Vector((r.uniform(-1, 1), r.uniform(0, 1), r.uniform(-1, 1))) * .5, r.uniform(.2, .29), .6, .3, r.random() * 6))
-    return join([core, *ls], 'bush')
+    bl = [((0, .26, 0), (.46, .36, .44)), ((.36, .19, .1), .27), ((-.32, .19, -.06), .28), ((.02, .16, .3), .24)]
+    core = fuse([ball(WHITE, p, s) for p, s in bl], .06, 3, 240); ls = []
+    g = coords(core); lo, hi = g[:, 1].min(), g[:, 1].max()
+    for c, n, _ in _spread(_sur(core), 46, r, lambda c, n: c.y > .04 and n.y > -.3, .3):
+        ls.append(leaf(np.array([1, 1, 1.]) * r.uniform(.94, 1.06) * (1.07 if r.random() < .28 else 1), c + n * .02, n + Vector((r.uniform(-1, 1), r.uniform(-.3, 1), r.uniform(-1, 1))) * .5, r.uniform(.19, .27), .66, .34, r.random() * 6))
+    body = core.copy(); body.data = core.data.copy(); bpy.context.collection.objects.link(body)
+    o = soft_normals(join([body, *ls], 'bush'), core, .86); bpy.data.objects.remove(core); o['aci'] = 180
+    return shade(o, lambda q: _tint(q, lo, hi, bl))
 
 
 SZ = 3.0
@@ -103,9 +149,9 @@ def grid(color, sx, sz, nx, nz, fn):
 def plank_frame(ps, c1, c2):
     h = SZ / 2
     for s in (-1, 1):
-        ps.append(wobble(box(c1, (0, .13, s * (h - .07)), (SZ - .1, .26, .13), bevel=.045), .012, 2.1, s))
-        ps.append(wobble(box(c2, (s * (h - .07), .13, 0), (.13, .26, SZ - .1), bevel=.045), .012, 2.1, s + 3))
-        for q in (-1, 1): ps.append(cyl(0x9a6440, (s * (h - .06), .19, q * (h - .06)), .125, .4, bevel=.04, seg=12))
+        ps.append(wobble(box(c1, (0, .13, s * (h - .07)), (SZ - .1, .26, .13), bevel=.045, seg=1), .012, 2.1, s))
+        ps.append(wobble(box(c2, (s * (h - .07), .13, 0), (.13, .26, SZ - .1), bevel=.045, seg=1), .012, 2.1, s + 3))
+        for q in (-1, 1): ps.append(cyl(0x9a6440, (s * (h - .06), .19, q * (h - .06)), .125, .4, bevel=.04, seg=10))
 
 
 def soil():
@@ -115,13 +161,13 @@ def soil():
         ridge = (.5 + .5 * math.cos(2 * math.pi * z)) ** .8
         edge = min(1, (1.42 - abs(x)) / .22)
         return .13 + .19 * ridge * max(edge, 0) ** .5 + .014 * math.sin(x * 9 + z * 5) + .01 * math.sin(x * 23 - z * 13)
-    s = grid(0x9c6640, SZ - .2, SZ - .2, 20, 31, f)
+    s = grid(0x9c6640, SZ - .2, SZ - .2, 15, 31, f)
     shade(s, lambda g: .58 + 1.65 * np.clip(g[:, 1] - .1, 0, .3))
     ps = [s]
     for i in range(20):
         x, z = r.uniform(-1.3, 1.3), r.uniform(-1.3, 1.3)
         q = r.uniform(.03, .07)
-        ps.append(ball((0x8a5836, 0xa9734b, 0x7a4c2f)[i % 3], (x, f(x, z) + q * .3, z), (q, q * .75, q), (r.random(), r.random(), 0), 1))
+        ps.append(ball((0x8a5836, 0xa9734b, 0x7a4c2f)[i % 3], (x, f(x, z) + q * .3, z), (q, q * .75, q), (r.random(), r.random(), 0), 0))
     plank_frame(ps, 0xcf9560, 0xc48a56)
     return join(ps, 'plot_soil')
 
@@ -130,7 +176,7 @@ def locked():
     """Kilitli tarla: yabani ot basmış yatak, taşlar, kütük ve boş tabela."""
     r = random.Random(4)
     f = lambda x, z: .10 + .05 * math.sin(x * 2.1 + 1) * math.cos(z * 1.8) + .05 * max(0, 1 - (x * x + z * z) / 2)
-    s = grid(0x7fbf58, SZ - .2, SZ - .2, 18, 18, f)
+    s = grid(0x7fbf58, SZ - .2, SZ - .2, 13, 13, f)
     blend(s, 0xa87a4c, lambda g: .75 * (np.sin(g[:, 0] * 2.7 + 1) * np.sin(g[:, 2] * 2.3 + 2) > .45))
     ps = [s]
     for i in range(30):
@@ -138,9 +184,10 @@ def locked():
         if abs(x) < .6 and -.1 < z < .6: continue
         for k in range(5):
             a = k * 1.26 + r.random(); h = r.uniform(.2, .4)
-            ps.append(leaf((0x67ab45, 0x86c95c, 0x5a9c3f)[(i + k) % 3], (x + .07 * math.cos(a), f(x, z) + h * .42, z + .07 * math.sin(a)), (math.cos(a), .55, math.sin(a)), h, .26, .4, 1.57 if k % 2 else -1.57))
+            b = blade((0x4f9438, 0x67ab45, 0x5a9c3f)[(i + k) % 3], (0x9ad86a, 0xb2e27a, 0x86c95c)[(i + k) % 3], [(x + .03 * math.cos(a), f(x, z), z + .03 * math.sin(a)), (x + .09 * math.cos(a), f(x, z) + h * .6, z + .09 * math.sin(a)), (x + .2 * math.cos(a), f(x, z) + h, z + .2 * math.sin(a))], [.034, .036, 0], None, side=(-math.sin(a), 0, math.cos(a)))
+            ps.append(soften(b, lambda g: (g - np.array((x, 0, z))) * np.array((1, 0, 1)) + np.array((0, .35, 0)), .85))
     for x, z, q in ((-.95, .85, .2), (-.72, 1.02, .13), (1.02, -.75, .22), (.82, -1.0, .13), (1.05, .95, .15)):
-        o = ball(0xcfc6b8, detail=2); deform(o, lambda g: np.sign(g) * np.abs(g) ** .75); ps.append(place(o, (x, .12 + q * .3, z), (0, x * 5, 0), (q, q * .7, q * .85)))
+        ps.append(place(pebble((q, q * .75, q * .85), 0xddd0bc, 9, .74, x * 5, True, 4), (x, .12 + q * .35, z), (0, x * 5, 0)))
     ps.append(tube(0x8a5a36, [(0, 0, .2), (.02, .5, .2), (0, 1.12, .2)], .07, 8))
     for y, w, a in ((1.12, 1.1, .03), (.82, 1.02, -.03)): ps.append(wobble(box((0xd9a066, 0xcf955b)[y < 1], (0, y, .29), (w, .27, .08), (0, 0, a), .035), .01, 3))
     ps += [ball(0x7a5a46, (x, y, .34), .025, detail=1) for x in (-.42, .42) for y in (1.12, .82)]
@@ -150,14 +197,23 @@ def locked():
 
 def build():
     T, S, Q, Bu = trunk(), stump(), sapling(), bush()
-    c1 = crown('t_crown0', [((0, .55, 0), (1.12, .98, 1.12)), ((.72, .25, .25), .72), ((-.68, .28, -.2), .72), ((.1, 1.22, .05), .72), ((-.1, .25, .75), .62), ((.1, .3, -.75), .62)], 400, 1)
-    c2 = crown('t_crown1', [((0, .35, 0), (1.18, .75, 1.18)), ((.1, 1.0, 0), (.9, .7, .9)), ((0, 1.6, 0), (.55, .55, .55)), ((.75, .15, -.3), .55), ((-.6, .15, .5), .58)], 390, 2)
-    c3 = crown('t_crown2', [((.45, .45, .2), .88), ((-.5, .6, -.1), .92), ((0, .3, .55), .75), ((.05, .95, -.35), .8), ((.6, .95, -.1), .55), ((-.2, 1.25, .1), .62)], 400, 3)
-    F, Bl = fruit('t_apples', 0xff5a50, 1.2, 'apple'), fruit('t_blossoms', 0xffc4dd, 1.2, 'b')
+    # Üç ayrı silüet: yuvarlak top, basık-geniş şemsiye, iki katlı
+    sets = [[((0, .55, 0), (1.18, 1.05, 1.18)), ((.74, .30, .30), .74), ((-.72, .34, -.12), .76), ((.08, 1.28, .05), .74), ((-.22, .28, .78), .66), ((.15, .34, -.74), .66)],
+            [((0, .28, 0), (1.42, .66, 1.32)), ((.98, .16, .22), (.72, .54, .70)), ((-1.0, .20, .0), (.74, .56, .72)), ((.12, .82, -.05), (.98, .58, .92)), ((-.25, .12, .86), (.72, .52, .60)), ((.3, .14, -.82), (.72, .52, .6))],
+            [((0, .12, 0), (1.22, .62, 1.18)), ((.66, .05, .42), (.66, .5, .6)), ((-.68, .08, .30), (.66, .5, .62)), ((.02, .85, 0), (.56, .5, .56)), ((.02, 1.42, .0), (.86, .62, .84)), ((.05, 1.92, .0), (.5, .42, .5))]]
+    crowns = [crown(i, b, (120, 120, 126)[i], i + 1, (460, 460, 520)[i]) for i, b in enumerate(sets)]
     So, Lo = soil(), locked()
+    for o in (So, Lo): o['aci'] = 62
     for o in (T, S, Q, Bu, So, Lo): ao([o], .5, .6, rays=20, ground=o in (T, S, Q, Bu))
-    for o in (c1, c2, c3): ao([o], .6, .5, rays=14, ground=False, tint=(.45, .6, .62))
-    return [T, c1, c2, c3, F, Bl, S, Q, Bu, So, Lo]
+    out = []
+    for o, f, b, core in crowns:
+        ao([o], .55, .38, rays=14, ground=False, tint=(.45, .6, .62)); o['aci'] = 180
+        bpy.data.objects.remove(core); out += [o, f, b]
+    # Eski adlar: oyun kodu yeni adlara geçene kadar 0 numaralı taca göre durur
+    old = []
+    for q, n in ((out[1], 't_apples'), (out[2], 't_blossoms')):
+        c = q.copy(); c.data = q.data.copy(); bpy.context.collection.objects.link(c); c.name = c.data.name = n; old.append(c)
+    return [T, *out, *old, S, Q, Bu, So, Lo]
 
 
 def pose(objs):
@@ -168,6 +224,6 @@ def pose(objs):
     def cp(n, pos):
         c = d[n].copy(); c.data = d[n].data.copy(); bpy.context.collection.objects.link(c); place(c, pos); out.append(c)
     for i in range(3): cp('t_trunk', (i * 3.4 - 3.4, 0, -2)); cp(f't_crown{i}', (i * 3.4 - 3.4, 2, -2))
-    cp('t_apples', (-3.4, 2, -2)); cp('t_blossoms', (3.4, 2, -2)); cp('t_stump', (-4.2, 0, 1.4)); cp('t_sapling', (-3.2, 0, 1.8)); cp('bush', (4.3, 0, 1.2)); cp('plot_soil', (-1, 0, 2.3)); cp('plot_locked', (2.3, 0, 2.3))
+    cp('t_crown0_fruit', (-3.4, 2, -2)); cp('t_crown2_bloom', (3.4, 2, -2)); cp('t_stump', (-4.2, 0, 1.4)); cp('t_sapling', (-3.2, 0, 1.8)); cp('bush', (4.3, 0, 1.2)); cp('plot_soil', (-1, 0, 2.3)); cp('plot_locked', (2.3, 0, 2.3))
     for o in objs: o.hide_render = True
     return out
