@@ -254,7 +254,7 @@ async function boot(): Promise<void> {
   player.root.rotation.y = Math.PI;
   scene.add(player.root);
   // Bina ya da ağaç oyuncunun önünü kapatınca noktalı açıklık belirir.
-  watchPeek(scene, player.position);
+  watchPeek(scene, player.position, () => (talking ? npcPos(talking) : null));
 
   const rig = new CameraRig(window.innerWidth / window.innerHeight);
   // Hareket azaltma tercihi olanlarda kamera sarsıntısı kapalı.
@@ -804,10 +804,18 @@ async function boot(): Promise<void> {
     return (GUEST_BY_ID[g].y ?? 0) + (c ? c.height : 1.2);
   };
   const npcHead = (g: GiverId) => npcPos(g).setY(npcTop(g));
-  /** Konuşurken oyuncunun durduğu yer: figürün yanı (kamera ikisini birden görsün). */
+  /**
+   * Konuşurken oyuncunun durduğu yer: hep figürün yanı (kameranın tarafında dursa figürü örterdi).
+   * Yakın yan doluysa öbür yan, ikisi de doluysa oyuncunun geldiği yön.
+   */
   const talkSpot = (g: GiverId) => {
     if (g === 'nine') return TALK_SPOT.clone();
-    const gp = guestPos(g);
+    const gp = guestPos(g), near = player.position.x < gp.x ? -1 : 1;
+    const walls = guestHome(g) === 'house' ? interior.obstacles : outsideObstacles;
+    for (const side of [near, -near]) {
+      const spot = gp.clone().add(new THREE.Vector3(side * 1.5, 0, 0.35));
+      if (walls.every((o) => Math.hypot(spot.x - o.x, spot.z - o.z) >= o.r + 0.35)) return spot;
+    }
     const dir = player.position.clone().sub(gp).setY(0);
     if (dir.lengthSq() < 0.01) dir.set(0, 0, 1);
     return gp.add(dir.normalize().multiplyScalar(1.3));
@@ -2180,11 +2188,11 @@ async function boot(): Promise<void> {
     const p = player.position;
     if (where === 'house') {
       pushOut(interior.obstacles);
+      if (trapdoor.root.visible) pushOut(trapdoor.obstacles);
+      // Alçak ön duvar da duvardır; yalnız kapı aralığında eşiğe kadar gidilir.
       const r = Math.hypot(p.x, p.z);
-      if (r > ROOM_WALK_R && p.z < 4) { p.x *= ROOM_WALK_R / r; p.z *= ROOM_WALK_R / r; }
-      p.x = THREE.MathUtils.clamp(p.x, -ROOM_WALK_R, ROOM_WALK_R);
-      p.z = Math.min(p.z, 5.4);
-      if (p.z > 4 && Math.abs(p.x) > 3.2) p.x = Math.sign(p.x) * 3.2;
+      if (r > ROOM_WALK_R && !(p.z > 0 && Math.abs(p.x) < 0.7)) { p.x *= ROOM_WALK_R / r; p.z *= ROOM_WALK_R / r; }
+      p.z = Math.min(p.z, 5.5);
     } else if (where === 'dairy') {
       pushOut(dairy.obstacles);
       p.x = THREE.MathUtils.clamp(p.x, AISLE.minX, AISLE.maxX);

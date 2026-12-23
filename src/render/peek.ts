@@ -8,9 +8,32 @@ import { beforeDraw, type View } from './stage';
  * değil): sıralama sorunu ve ek geçiş yoktur, gölge olduğu gibi kalır.
  */
 export const peekUniform = { value: new THREE.Vector4(0, 0, 0, 0) };
+/** Konuşurken oyuncudan karşıdakine uzanan yol: açıklık ikisini de kapsar. Konuşma yokken sıfırdır. */
+const reach = { value: new THREE.Vector3() };
+/** Açıklığı kullanan her gölgelendiriciye eklenen değişkenler. */
+export const PEEK_UNIFORMS = { uPeek: peekUniform, uPeekTo: reach };
 
 export const PEEK_DECL = /* glsl */ `
 uniform vec4 uPeek; // oyuncu (xyz), açıklık gücü (w)
+uniform vec3 uPeekTo; // konuşulana uzanan yol
+/** Ekranda oyuncuya (ya da konuşulanla arasındaki çizgiye) uzaklık, dünya birimiyle; y: oradaki kişinin ne kadar önünde. */
+vec2 peekAt(vec3 wpos) {
+  vec3 pax = uPeek.xyz - cameraPosition;
+  float plen = length(pax);
+  pax /= plen;
+  vec3 pv = wpos - cameraPosition;
+  float pt = dot(pv, pax);
+  // Açıklık ekranda yuvarlak kalsın diye uzaklık oyuncunun durduğu yere taşınır.
+  vec3 poff = (pv - pax * pt) * (plen / max(pt, 0.1));
+  float deep = dot(uPeekTo, pax);
+  vec3 side = uPeekTo - pax * deep;
+  float along = clamp(dot(poff, side) / max(dot(side, side), 1e-4), 0.0, 1.0);
+  poff -= side * along;
+  // Kişinin üstünde kalan (arkasındaki ağaç, çatı) kapatmaz: açıklık yukarı doğru dar.
+  vec3 pup = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  poff += pup * max(dot(poff, pup), 0.0) * 0.75;
+  return vec2(length(poff), plen + deep * along - pt);
+}
 float peekDither(vec2 p) {
   // 4x4 Bayer sırası (0..1)
   vec2 q = floor(mod(p, 4.0));
@@ -22,20 +45,9 @@ float peekDither(vec2 p) {
 
 export const PEEK_BODY = /* glsl */ `
   if (uPeek.w > 0.01) {
-    vec3 pax = uPeek.xyz - cameraPosition;
-    float plen = length(pax);
-    pax /= plen;
-    vec3 pv = vSWPos - cameraPosition;
-    float pt = dot(pv, pax);
-    // Oyuncuya göre öndeki pikseller; açıklık ekranda yuvarlak kalsın diye yarıçap oyuncunun uzaklığına taşınır.
-    vec3 poff = pv - pax * pt;
-    // Oyuncunun üstünde kalan (arkasındaki ağaç, çatı) kapatmaz: açıklık yukarı doğru dar.
-    vec3 pup = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-    float pu = dot(poff, pup);
-    poff += pup * max(pu, 0.0) * 0.75;
-    float prad = length(poff) * plen / max(pt, 0.1);
-    float pk = (1.0 - smoothstep(1.55, 3.1, prad)) * (1.0 - smoothstep(plen - 1.5, plen - 0.55, pt));
-    if (peekDither(gl_FragCoord.xy) < pk * uPeek.w * 0.97) discard;
+    vec2 pk = peekAt(vSWPos);
+    float open = (1.0 - smoothstep(1.55, 3.1, pk.x)) * smoothstep(0.55, 1.5, pk.y);
+    if (peekDither(gl_FragCoord.xy) < open * uPeek.w * 0.97) discard;
   }
 `;
 
@@ -44,7 +56,7 @@ export const PEEK_BODY = /* glsl */ `
  */
 export function peekable<T extends THREE.Material>(mat: T): T {
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uPeek = peekUniform;
+    Object.assign(shader.uniforms, PEEK_UNIFORMS);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSWPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -85,9 +97,9 @@ const ball = new THREE.Sphere();
 const scratch = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
 let goal = 0, clock = 0, last = 0;
 
-/** Oyuncunun konumu her karede buradan okunur. */
-export function watchPeek(scene: THREE.Object3D, focus: THREE.Vector3): void {
-  beforeDraw(scene, (v) => step(v, focus), -5);
+/** Oyuncunun konumu her karede buradan okunur. partner: konuşulan kişinin yeri (konuşma yoksa null). */
+export function watchPeek(scene: THREE.Object3D, focus: THREE.Vector3, partner: () => THREE.Vector3 | null = () => null): void {
+  beforeDraw(scene, (v) => step(v, focus, partner()), -5);
 }
 
 /** Ne kadarı kapalı: bacak ve göğüs 2'şer, baş ve iki yan 1'er puan. Tek bir dal için açılıp kapanmasın diye 2 puan aranır. */
@@ -111,12 +123,17 @@ function blocked(v: View, p: THREE.Vector3): number {
   return n;
 }
 
-function step(v: View, p: THREE.Vector3): void {
+const to = new THREE.Vector3();
+
+function step(v: View, p: THREE.Vector3, partner: THREE.Vector3 | null): void {
   const now = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   clock -= dt;
-  if (clock <= 0) { clock = 0.09; goal = blocked(v, p) >= 2 ? 1 : 0; }
+  if (clock <= 0) { clock = 0.09; goal = blocked(v, p) >= 2 || (partner && blocked(v, partner) >= 2) ? 1 : 0; }
   const u = peekUniform.value;
   u.set(p.x, p.y + 0.95, p.z, u.w + (goal - u.w) * Math.min(1, dt * 7));
+  // Konuşma bitince açıklık karşıdakinden oyuncuya doğru toplanır.
+  if (partner) to.copy(partner).sub(p); else to.set(0, 0, 0);
+  reach.value.lerp(to, Math.min(1, dt * 8));
 }

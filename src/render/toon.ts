@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {
   NOISE, SURF, SURF_FRAG_BODY, SURF_FRAG_DECL, SURF_VERT_BODY, SURF_VERT_DECL, surfUniforms, timeUniform, type SurfKind,
 } from './surfaces';
-import { PEEK_BODY, PEEK_DECL, peekUniform } from './peek';
+import { PEEK_BODY, PEEK_DECL, PEEK_UNIFORMS } from './peek';
 
 /**
  * Ortak "yumuşak toon" materyali: yumuşak ışık geçişi, sıcak ışık / serin gölge, kenar (rim) ışığı, yüzey ayrıntısı,
@@ -109,7 +109,7 @@ function extend(mat: THREE.MeshToonMaterial, o: { rim: number; surf: string; swa
       }
     }
     if (o.world && useSurf) {
-      shader.uniforms.uPeek = peekUniform;
+      Object.assign(shader.uniforms, PEEK_UNIFORMS);
       fDecl.push(PEEK_DECL);
       fs = fs.replace('void main() {', `void main() {\n${PEEK_BODY}`);
     }

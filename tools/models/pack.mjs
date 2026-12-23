@@ -13,15 +13,20 @@ import { readGlb, ready, shadowOf, simplify } from './simplify.mjs';
 /**
  * e: yakın, orta, uzak sürümün hata sınırı (birim); s: gölgeninki. Oyun uzaklığında 1 piksel yaklaşık 0,013 birimdir.
  * see: oyunun kademe seçerken saydığı görünür hata (yoksa e). Yaprak kümesinde konum hatası gürültüye karışır, göze batmaz.
- * İlk uyan satır geçer.
+ * color: renk farkının ağırlığı. İlk uyan satır geçer.
  */
 const RULES = [
   [/^t_crown|^bush/, { e: [0.006, 0.05, 0.13], see: [0.02, 0.036], s: 0.13, leafy: true }],
   [/^(p_|n_|g_|w_|cow_|chicken)/, { e: [0.002, 0.008, 0.028], s: 0.04 }],
   [/^(crop_|flower_|grass_|mushroom_|t_apples|t_blossoms|t_sapling|egg)/, { e: [0.003, 0.014, 0.05], s: 0.05 }],
+  // Işıksız parlayan parçalar: renk geçişi görüntünün kendisidir, sadeleştirme onu korur.
+  [/_glow$|^ba_(halo|heart$|trap_in|(soil|herd|craft|shore)_)/, { e: [0.003, 0.012, 0.04], s: 0.07, color: 1.4 }],
   [/^house$/, { e: [0.005, 0.016, 0.055], see: [0.016, 0.045], s: 0.08 }],
   [/./, { e: [0.005, 0.018, 0.06], see: [0.018, 0.045], s: 0.07 }],
 ];
+
+/** Normal bileşeninin en büyük değeri (src/render/models.ts ile aynı olmalı). */
+const NORMAL = 511;
 
 /** Çatısı, tentesi olan modeller: altı kar tutmaz (köşe başına "üstü örtülü mü" bilgisi eklenir). */
 const ROOFED = /^(house$|stall_|board$|coop_|barn|ws_|tent|bridge)/;
@@ -54,7 +59,8 @@ function roofOf(v, n) {
   return out;
 }
 
-const zig = (x) => ((x << 1) ^ (x >> 31)) & 0xffff;
+/** 16 bitte sarmalı fark: büyük modelde fark ±32767'yi aşabilir, açan taraf da 16 bitte toplar. */
+const zig = (x) => { const d = ((x + 32768) & 0xffff) - 32768; return ((d << 1) ^ (d >> 31)) & 0xffff; };
 
 /** 16 bitlik dizi → alçak ve yüksek bayt düzlemleri. */
 function planes(a) {
@@ -82,7 +88,7 @@ function packIndex(idx, hw) {
 
 function packModel(m) {
   const R = RULES.find(([re]) => re.test(m.name))[1];
-  const w = R.leafy ? { normal: 0.012, color: 0.03 } : { normal: 0.016, color: 0.04 };
+  const w = R.leafy ? { normal: 0.012, color: 0.03 } : { normal: 0.016, color: R.color ?? 0.04 };
   const l0 = simplify(m, R.e[0], w).idx;
   // Köşeleri ilk kullanım sırasına diz, kullanılmayanı at.
   const map = new Int32Array(m.pos.length / 3).fill(-1);
@@ -92,7 +98,7 @@ function packModel(m) {
   if (n > 65535) throw new Error(`${m.name}: ${n} köşe (en çok 65535)`);
   const pick = (a) => { const o = new Float32Array(n * 3); order.forEach((s, i) => o.set(a.subarray(s * 3, s * 3 + 3), i * 3)); return o; };
   const v = { pos: pick(m.pos), nor: pick(m.nor), col: pick(m.col), idx: idx0 };
-  const far = R.leafy ? { normal: 0, color: 0.02, prune: true } : { normal: 0.012, color: 0.05, prune: true };
+  const far = R.leafy ? { normal: 0, color: 0.02, prune: true } : { normal: 0.012, color: R.color ?? 0.05, prune: true };
   const idx1 = simplify(v, R.e[1], R.leafy ? { normal: 0.004, color: 0.02, prune: true } : { ...w, prune: true }).idx;
   let idx2 = simplify({ ...v, idx: idx1 }, R.e[2], far).idx;
   if (!idx2.length) idx2 = idx1;
@@ -100,16 +106,19 @@ function packModel(m) {
 
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < v.pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], v.pos[i]); hi[i % 3] = Math.max(hi[i % 3], v.pos[i]); }
-  const step = Math.max(0.0004, Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 65000);
+  // Konum adımı: küçük parçada ince, binada kabaca bir milimetre (ekranda pikselin onda biri).
+  const size = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+  const step = Math.max(Math.min(0.0012, Math.max(0.0004, size / 6000)), size / 65000);
   const qp = Int32Array.from(v.pos, (x, i) => Math.round((x - lo[i % 3]) / step));
   const qn = new Int32Array(n * 2);
   for (let i = 0; i < n; i++) {
     let [x, y, z] = v.nor.subarray(i * 3, i * 3 + 3);
     const s = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1; x /= s; y /= s; z /= s;
     if (z < 0) { const ox = x; x = (1 - Math.abs(y)) * (ox < 0 ? -1 : 1); y = (1 - Math.abs(ox)) * (y < 0 ? -1 : 1); }
-    qn[i * 2] = Math.round((x * 0.5 + 0.5) * 1023); qn[i * 2 + 1] = Math.round((y * 0.5 + 0.5) * 1023);
+    qn[i * 2] = Math.round((x * 0.5 + 0.5) * NORMAL); qn[i * 2 + 1] = Math.round((y * 0.5 + 0.5) * NORMAL);
   }
-  const qc = Int32Array.from(v.col, (x) => Math.round(x * 255));
+  // Renk doğrusal ışıktadır: karekökü saklanır, yoksa koyu tonlara birkaç basamak düşer ve geçişler lekelenir.
+  const qc = Int32Array.from(v.col, (x) => Math.round(Math.sqrt(Math.max(0, x)) * 255));
   const roof = ROOFED.test(m.name) ? [roofOf(v, n)] : [];
   return {
     head: [m.name, n, step, ...lo, idx0.length, idx1.length, idx2.length, idxS.length, ...(R.see ?? R.e.slice(1)), roof.length],

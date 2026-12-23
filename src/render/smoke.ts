@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { peekUniform } from './peek';
+import { PEEK_DECL, PEEK_UNIFORMS } from './peek';
 import { timeUniform } from './surfaces';
 
 /**
@@ -103,7 +103,7 @@ export class Smoke {
     g.setAttribute('seed', new THREE.InstancedBufferAttribute(Float32Array.from({ length: n }, (_, i) => i / n), 1));
     g.instanceCount = n;
     this.u = {
-      uTime: timeUniform, uPeek: peekUniform,
+      uTime: timeUniform, ...PEEK_UNIFORMS,
       uRise: { value: o.rise ?? 2.2 }, uSize: { value: o.size ?? 0.42 }, uSpeed: { value: o.speed ?? 0.16 },
       uTint: { value: new THREE.Color(o.color ?? 0xffffff) }, uAlpha: { value: o.alpha ?? 0.94 }, uPower: { value: 1 },
     };
@@ -131,19 +131,20 @@ export class Smoke {
         }`,
       fragmentShader: /* glsl */ `
         #include <common>
-        uniform vec3 uTint; uniform float uAlpha, uPower; uniform vec4 uPeek;
+        uniform vec3 uTint; uniform float uAlpha, uPower;
         varying vec2 vQ; varying float vT, vSeed; varying vec3 vW; varying vec2 vUp;
+        ${PEEK_DECL}
         ${PUFF}
         void main() {
           float d = puff(vQ, vSeed * 9.0);
           float e = fwidth(d) * 1.5 + 0.035;
           float body = 1.0 - smoothstep(-e, e, d);
           float fade = 1.0 - 0.45 * smoothstep(0.6, 1.0, vT);
-          // Oyuncunun önündeki duman incelir.
-          vec3 ax = uPeek.xyz - cameraPosition; float L = length(ax); ax /= L;
-          vec3 v = vW - cameraPosition; float t = dot(v, ax);
-          float near = (1.0 - smoothstep(1.2, 3.2, length(v - ax * t) * L / max(t, 0.1))) * step(t, L - 0.4);
-          float a = body * fade * uAlpha * uPower * (1.0 - near * 0.85);
+          // Oyuncunun ve konuştuğu kişinin önündeki duman incelir; konuşurken hiç kalmaz.
+          vec2 pk = peekAt(vW);
+          float near = (1.0 - smoothstep(1.4, 3.4, pk.x)) * step(0.4, pk.y);
+          float thin = mix(0.85, 1.0, min(1.0, dot(uPeekTo, uPeekTo)));
+          float a = body * fade * uAlpha * uPower * (1.0 - near * thin);
           if (a < 0.004) discard;
           float lit = dot(vQ, vUp) * 0.55 + 0.5 - 0.25 * smoothstep(-0.3, 0.0, d);
           vec3 col = uTint * mix(vec3(0.78, 0.83, 0.93), vec3(1.0), smoothstep(0.05, 0.55, lit));
