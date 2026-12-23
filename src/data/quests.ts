@@ -19,13 +19,15 @@ export interface Line {
 /**
  * Görev hedefleri.
  * - Sayaç hedefleri (plant, earn, chop, unlock, upgrade): bir önceki görevin ödülünden beri yapılanlar sayılır.
- *   Böylece bekleme sırasında erkenden yapılan işler de geçerli olur.
+ *   Böylece bekleme sırasında erkenden yapılan işler de geçerli olur. Hikâye görevlerinde total verilir:
+ *   oyunun başından beri yapılanlar sayılır, görevden çok önce yapılmış iş yeniden istenmez.
  * - Teslim hedefleri (deliver, deliverWood): eldeki ürün / odun sayılır; satılırsa düşer, teslimde alınır.
  * - Durum hedefleri (build, cows): kümes seviyesi / inek sayısı.
  */
 export type Goal =
-  | { type: 'plant'; count: number; crop?: string }
-  | { type: 'earn'; count: number }
+  /** total: bugüne kadarki toplam da sayılır (hikâye; önceden ekilen, üretilen, teslim edilen boşa gitmez). */
+  | { type: 'plant'; count: number; crop?: string; total?: number }
+  | { type: 'earn'; count: number; total?: number }
   | { type: 'chop'; count: number }
   /** total: toplam açık tarla bu sayıya ulaştıysa da tamam (önceden açılmış tarla da sayılır). */
   | { type: 'unlock'; count: number; total?: number }
@@ -45,13 +47,13 @@ export type Goal =
   /** İyilik: hediyeyi başka birine (who) götür, sonra görev verene dön. */
   | { type: 'visit'; count: 1; who: string; gift: string }
   /** Sipariş panosundan count sipariş tamamla (sayaç). */
-  | { type: 'orders'; count: number }
+  | { type: 'orders'; count: number; total?: number }
   /** Adanın Kalbi'ne count ikram sun (sayaç). */
-  | { type: 'offer'; count: number }
+  | { type: 'offer'; count: number; total?: number }
   /** Atölyeyi kur (durum). */
   | { type: 'workshop'; count: 1; id: FactoryId }
   /** Atölyede count ürün üret ve topla (sayaç; item verilirse yalnızca o ürün). */
-  | { type: 'craft'; count: number; item?: string };
+  | { type: 'craft'; count: number; item?: string; total?: number };
 
 export const isDeliver = (g: Goal): g is Extract<Goal, { type: 'deliver' | 'deliverWood' }> =>
   g.type === 'deliver' || g.type === 'deliverWood';
@@ -93,6 +95,8 @@ import { CROP_BY_ID } from './crops';
 import type { FactoryId } from './factories';
 import { giverName } from './names';
 import { bonusReward, questReward } from './rewards';
+import { voiceOf } from './voices';
+import { wearableOf } from './wearables';
 
 export const NPC_NAME = 'Nane Nine';
 /** Nine günde en fazla bu kadar görev verir; gerisi misafirlerden. */
@@ -158,7 +162,7 @@ export function dative(name: string): string {
  */
 export const STORY_QUESTS: QuestDef[] = [
   {
-    id: 'q1', title: '3 tarlaya buğday ek', goal: { type: 'plant', count: 3, crop: 'wheat' },
+    id: 'q1', title: '3 tarlaya buğday ek', goal: { type: 'plant', count: 3, crop: 'wheat', total: 3 },
     reward: { coins: 15, xp: 8 },
     intro: [
       { who: 'nine', mood: 'surprised', text: 'Aaa! Kapı mı çaldı? Yoksa... sen misin evladım?' },
@@ -173,7 +177,7 @@ export const STORY_QUESTS: QuestDef[] = [
     accept: 'Merak etme Nine, buradayım!',
     outro: [
       { who: 'nine', mood: 'happy', text: 'Pencereden izledim, tohumu toprağa ne güzel bırakıyorsun!' },
-      { who: 'nine', mood: 'wink', text: 'Al bakalım, ilk harçlığın. Benden söylemesi!' },
+      { who: 'nine', mood: 'wink', text: 'Al bakalım, ilk harçlığın. Hak ettin!' },
     ],
   },
   {
@@ -181,10 +185,10 @@ export const STORY_QUESTS: QuestDef[] = [
     reward: { coins: 40, xp: 8 },
     intro: [
       { who: 'nine', mood: 'neutral', text: 'Buğdaylar sararınca üstüne git, hasat et. Sırtındaki sepet dedenindir, ona iyi bak.' },
-      { who: 'nine', mood: 'happy', text: 'Kilere un lazım. Dokuz başak getir, sofraya bereket gelsin. Ama pazarda satma ha, onlar benim!' },
+      { who: 'nine', mood: 'happy', text: 'Kilerde un kalmadı. Dokuz buğday getir, el değirmeninde öğüteyim. Pazarda satma ha, onlar benim!' },
     ],
     early: [
-      { who: 'nine', mood: 'surprised', text: 'Sepetin başak dolu! Ben de kilere un lazım diyordum, sen düşünmüşsün bile.' },
+      { who: 'nine', mood: 'surprised', text: 'Sepetin buğday dolu! Ben de un kalmadı diyordum, sen düşünmüşsün bile.' },
       { who: 'nine', mood: 'happy', text: 'Dokuzunu alıyorum, gerisi senin olsun.' },
     ],
     outro: [
@@ -206,11 +210,11 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
     outro: [
       { who: 'nine', mood: 'happy', text: 'Oh, sıcacık oldu! Fazla odunun olursa yeni tarlaların çitine kullan.' },
-      { who: 'nine', mood: 'wink', text: 'Bu parlak taşı da çekmecede buldum. Senin olsun, elmas derler buna.' },
+      { who: 'nine', mood: 'wink', text: 'Çekmecede şu parlak taşı buldum. Elmas derler; büyüyen ekini bir anda olgunlaştırır!' },
     ],
   },
   {
-    id: 'q4', title: 'Pazarda 40 altın kazan', goal: { type: 'earn', count: 40 },
+    id: 'q4', title: 'Pazarda 40 altın kazan', goal: { type: 'earn', count: 40, total: 40 },
     reward: { coins: 30, xp: 8 },
     intro: [
       { who: 'nine', mood: 'neutral', text: 'Fazla ürünü pazara götür, çizgili tenteli tezgâha. Orada satarsın.' },
@@ -238,21 +242,21 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
     accept: 'Dükkâna bakarım!',
     outro: [
-      { who: 'nine', mood: 'happy', text: 'Ne yakışmış! Altın biriktikçe dükkâna yine uğra; her alet işini biraz daha kolaylaştırır.' },
+      { who: 'nine', mood: 'happy', text: 'Hayırlı olsun! Altın biriktikçe dükkâna yine uğra; her alet işini biraz daha kolaylaştırır.' },
     ],
   },
   {
     id: 'q5', title: "Nine'ye 6 buğday getir", goal: { type: 'deliver', count: 6, crop: 'wheat' },
     reward: { coins: 35, xp: 9, gems: 1 },
     intro: [
-      { who: 'nine', mood: 'neutral', text: 'Bugün içimden ballı ekmek yapmak geldi.' },
+      { who: 'nine', mood: 'neutral', text: 'Bugün içimden ballı bazlama yapmak geldi.' },
       { who: 'nine', mood: 'happy', text: 'Bana sepetinde 6 buğdayla gel, gerisini ben hallederim.' },
     ],
     early: [
-      { who: 'nine', mood: 'happy', text: 'Sepetinde buğday var mı? Var! İçimden ballı ekmek yapmak geçiyordu, altısını alıyorum.' },
+      { who: 'nine', mood: 'happy', text: 'Sepetinde buğday var mı? Var! İçimden ballı bazlama yapmak geçiyordu, altısını alıyorum.' },
     ],
     outro: [
-      { who: 'nine', mood: 'sad', text: 'Fırından gelen bu koku... Sanki deden şimdi kapıdan girecek gibi.' },
+      { who: 'nine', mood: 'sad', text: 'Sacın üstünden yükselen bu koku... Sanki deden şimdi kapıdan girecek gibi.' },
       { who: 'nine', mood: 'love', text: 'İyi ki geldin evladım. Bu ev yeniden ev oldu.' },
     ],
   },
@@ -290,7 +294,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'o1', title: 'Panodan 1 sipariş tamamla', goal: { type: 'orders', count: 1 }, minLevel: 3,
+    id: 'o1', title: 'Panodan 1 sipariş tamamla', goal: { type: 'orders', count: 1, total: 1 }, minLevel: 3,
     reward: { coins: 60, xp: 11, gems: 1 },
     intro: [
       { who: 'nine', mood: 'surprised', text: 'Haber duydun mu? Köylüler pazarın yanındaki panoya sipariş asmaya başlamış!' },
@@ -309,15 +313,15 @@ export const STORY_QUESTS: QuestDef[] = [
     id: 'q8', title: "Nine'ye 12 odun getir", goal: { type: 'deliverWood', count: 12 }, minLevel: 3,
     reward: { coins: 65, xp: 11, gems: 1 },
     intro: [
-      { who: 'nine', mood: 'neutral', text: 'Seranın camları çatırdıyor. Kış gelmeden çerçeveleri onarmam lazım.' },
-      { who: 'nine', mood: 'happy', text: 'Bana 12 odun getirirsen çerçeveleri birlikte yenileriz.' },
+      { who: 'nine', mood: 'neutral', text: 'Seranın çerçeveleri çatırdıyor. İlk sert rüzgârda camlar iner diye korkuyorum.' },
+      { who: 'nine', mood: 'happy', text: 'Bana 12 odun getirirsen hepsini birlikte yenileriz.' },
     ],
     early: [
       { who: 'nine', mood: 'surprised', text: 'Bu ne güzel odun yığını! Seranın çerçeveleri tam da çatırdıyordu.' },
       { who: 'nine', mood: 'happy', text: 'On ikisini alıyorum, birlikte onarırız.' },
     ],
     outro: [
-      { who: 'nine', mood: 'happy', text: 'Ne kadar da güçlüsün! Baltayı tüy gibi sallıyorsun.' },
+      { who: 'nine', mood: 'happy', text: 'Çerçeveler sapasağlam oldu! Sen de baltayı tüy gibi sallıyorsun, maşallah.' },
     ],
   },
   {
@@ -345,7 +349,7 @@ export const STORY_QUESTS: QuestDef[] = [
       { who: 'nine', mood: 'happy', text: 'Yine dükkândan bir şey almışsın! Tam da önerecektim, aferin.' },
     ],
     outro: [
-      { who: 'nine', mood: 'happy', text: 'Çizme mi, gübre mi? Ne olursa olsun, sana çok yakışmış!' },
+      { who: 'nine', mood: 'happy', text: 'Çizme mi aldın, gübre mi? Hangisi olursa olsun, işin artık daha kolay!' },
     ],
   },
   {
@@ -386,43 +390,43 @@ export const STORY_QUESTS: QuestDef[] = [
     id: 'c2', title: "Nine'ye 6 yumurta getir", goal: { type: 'deliver', count: 6, crop: 'egg' }, minLevel: 8,
     reward: { coins: 80, xp: 17 },
     intro: [
-      { who: 'nine', mood: 'happy', text: 'Tavuklar her biraz da bir yumurtlar. Kümesin üstünde yumurta görünce git, topla.' },
+      { who: 'nine', mood: 'happy', text: 'Tavuklar arada bir yumurtlar. Kümesin üstünde yumurta görünce git, topla.' },
       { who: 'nine', mood: 'wink', text: 'Bana altı yumurta getirirsen Dede\'nin meşhur kekini yaparız!' },
     ],
     early: [
       { who: 'nine', mood: 'happy', text: 'Yumurtaları toplamışsın bile! Altısıyla Dede\'nin meşhur kekini yapalım.' },
     ],
     outro: [
-      { who: 'nine', mood: 'love', text: 'Ne taze yumurtalar! Kek fırında. Fazlası olursa pazarda da iyi para eder.' },
+      { who: 'nine', mood: 'love', text: 'Ne taze yumurtalar! Kek sobanın gözünde kabarıyor. Yumurtanın fazlası pazarda da iyi para eder.' },
     ],
   },
   {
     id: 's1', title: "Nine'ye 6 çilek getir", goal: { type: 'deliver', count: 6, crop: 'strawberry' }, minLevel: 9,
     reward: { coins: 150, xp: 18, gems: 1 },
     intro: [
-      { who: 'nine', mood: 'surprised', text: 'Dükkânda çilek tohumu görmüşler! Kırmızı, mis kokulu, tam reçellik...' },
+      { who: 'nine', mood: 'surprised', text: 'Artık çilek tohumun da var! Kırmızı, mis kokulu, tam turtalık...' },
       { who: 'nine', mood: 'happy', text: 'Bir tarlaya çilek ek, bana altı tane getir. Çilekli turta yapacağım!' },
     ],
     early: [
       { who: 'nine', mood: 'surprised', text: 'Sepetin kıpkırmızı! Çilek mi yetiştirdin? Altısını turtaya alıyorum.' },
     ],
     outro: [
-      { who: 'nine', mood: 'love', text: 'Çilekli turta fırında! Çilek pahalıdır ama emeğe değer; pazarda da iyi para eder.' },
+      { who: 'nine', mood: 'love', text: 'Turta sobada pişiyor, koku bütün evi sardı! Çileğin tohumu pahalıdır ama pazarda iyi para eder.' },
     ],
   },
   {
-    id: 'f1', title: 'Bir tarlaya ay çiçeği ek', goal: { type: 'plant', count: 1, crop: 'sunflower' }, minLevel: 11,
+    id: 'f1', title: 'Bir tarlaya ay çiçeği ek', goal: { type: 'plant', count: 1, crop: 'sunflower', total: 1 }, minLevel: 11,
     reward: { coins: 120, xp: 20, gems: 1 },
     intro: [
-      { who: 'nine', mood: 'neutral', text: 'Ay çiçeği acele etmeyi sevmez evladım. Sabah ekersin, akşama güneş gibi açar.' },
-      { who: 'nine', mood: 'happy', text: 'Bir tarlaya ay çiçeği ek. Büyürken sen başka işlerine bakarsın, dönünce hasat seni bekler.' },
+      { who: 'nine', mood: 'neutral', text: 'Ay çiçeği aceleyi sevmez evladım. Ekersin, birkaç saat sonra güneş gibi açar.' },
+      { who: 'nine', mood: 'happy', text: 'Bir tarlaya ay çiçeği ek. Sen oyundan çıksan da büyür, dönünce hasat seni bekler.' },
     ],
     early: [
       { who: 'nine', mood: 'happy', text: 'Ay çiçeği ekmişsin! Uzun sürer ama bir tarladan bir sepet dolusu çıkar.' },
     ],
     accept: 'Ekiyorum!',
     outro: [
-      { who: 'nine', mood: 'love', text: 'Uzun ekinler tam yatmadan önce ekilir. Sabah kalkınca tarla altın sarısı olur!' },
+      { who: 'nine', mood: 'love', text: 'Güzel oldu! Uzun ekinleri hep giderayak ek: sen yokken büyürler, dönünce tarla altın sarısı olur.' },
     ],
   },
   {
@@ -457,11 +461,11 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'l1', title: 'Bir tarlaya lavanta ek', goal: { type: 'plant', count: 1, crop: 'lavender' }, minLevel: 16,
+    id: 'l1', title: 'Bir tarlaya lavanta ek', goal: { type: 'plant', count: 1, crop: 'lavender', total: 1 }, minLevel: 16,
     reward: { coins: 200, xp: 27, gems: 1 },
     intro: [
       { who: 'nine', mood: 'love', text: 'Lavanta kokusunu bilir misin? Deden yastığımın altına hep bir demet koyardı.' },
-      { who: 'nine', mood: 'happy', text: 'Bir tarlaya lavanta ek. Sekiz saatte büyür ama adanın en değerli ekinidir.' },
+      { who: 'nine', mood: 'happy', text: 'Bir tarlaya lavanta ek. Büyümesi uzun sürer ama adanın en değerli ekinidir.' },
     ],
     early: [
       { who: 'nine', mood: 'surprised', text: 'Tarladan lavanta kokusu geliyor! Sen benden önce davranmışsın.' },
@@ -487,7 +491,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'h1', title: "Adanın Kalbi'ne ilk ikramı sun", goal: { type: 'offer', count: 1 }, minLevel: 20,
+    id: 'h1', title: "Adanın Kalbi'ne ilk ikramı sun", goal: { type: 'offer', count: 1, total: 1 }, minLevel: 20,
     reward: { coins: 150, xp: 33, gems: 2 },
     intro: [
       { who: 'nine', mood: 'surprised', text: 'Evladım, geceleri evin altından bir ses geliyor... Tık, tık... sanki bir kalp atıyor!' },
@@ -508,7 +512,7 @@ export const STORY_QUESTS: QuestDef[] = [
     id: 'm1', title: "Arka Vadi'de değirmeni kur", goal: { type: 'workshop', count: 1, id: 'mill' }, minLevel: 21,
     reward: { coins: 160, xp: 34, wood: 10 },
     intro: [
-      { who: 'nine', mood: 'happy', text: 'Buğdayı un yapmadan ekmek olmaz! Arka Vadi\'deki boş arsaya bir yel değirmeni kuralım.' },
+      { who: 'nine', mood: 'happy', text: 'El değirmeninde un öğütmekten kolum koptu! Arka Vadi\'deki boş arsaya bir yel değirmeni kuralım.' },
       { who: 'nine', mood: 'neutral', text: 'Biraz altın, biraz da odun lazım. Köprüden geç, arsaya yaklaş, "Kur"a dokun.' },
     ],
     early: [
@@ -517,7 +521,7 @@ export const STORY_QUESTS: QuestDef[] = [
     outro: [{ who: 'nine', mood: 'love', text: 'Kanatları dönüyor! Deden de böyle bir değirmen hayal ederdi.' }],
   },
   {
-    id: 'm2', title: 'Değirmende 3 un öğüt', goal: { type: 'craft', count: 3, item: 'flour' }, minLevel: 21,
+    id: 'm2', title: 'Değirmende 3 un öğüt', goal: { type: 'craft', count: 3, item: 'flour', total: 3 }, minLevel: 21,
     reward: { coins: 120, xp: 34, gems: 1 },
     intro: [
       { who: 'nine', mood: 'wink', text: 'Değirmene buğday götür, un öğüt. Biten unu "Topla" ile al, yoksa değirmende bekler!' },
@@ -533,7 +537,7 @@ export const STORY_QUESTS: QuestDef[] = [
     id: 'b1', title: "Arka Vadi'de fırını kur", goal: { type: 'workshop', count: 1, id: 'bakery' }, minLevel: 24,
     reward: { coins: 220, xp: 38, wood: 10 },
     intro: [
-      { who: 'nine', mood: 'happy', text: 'Unumuz var, yumurtamız var, sütümüz var. Eksik olan tek şey sıcacık bir fırın!' },
+      { who: 'nine', mood: 'happy', text: 'Unumuz bol, yumurtamız bol. Ama bizim soba bu işe küçük geliyor artık; bize kocaman bir fırın lazım!' },
       { who: 'nine', mood: 'neutral', text: 'Değirmenin yanındaki boş arsaya bir taş fırın kuralım. Altınla odunu hazırla, arsaya git, "Kur"a dokun.' },
     ],
     early: [
@@ -545,7 +549,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'b2', title: 'Fırında 2 ekmek pişir', goal: { type: 'craft', count: 2, item: 'bread' }, minLevel: 24,
+    id: 'b2', title: 'Fırında 2 ekmek pişir', goal: { type: 'craft', count: 2, item: 'bread', total: 2 }, minLevel: 24,
     reward: { coins: 180, xp: 38, gems: 1 },
     intro: [
       { who: 'nine', mood: 'wink', text: 'Fırına un götür, ekmek pişir. Pişen ekmeği "Topla" ile almayı unutma!' },
@@ -554,7 +558,7 @@ export const STORY_QUESTS: QuestDef[] = [
       { who: 'nine', mood: 'happy', text: 'Ekmek de mi pişirdin? Kabuğu çıtır çıtır!' },
     ],
     outro: [
-      { who: 'nine', mood: 'love', text: 'Sıcak ekmek, taze tereyağı... Bundan güzel sabah olur mu?' },
+      { who: 'nine', mood: 'love', text: 'Sıcak ekmek, demli çay... Bundan güzel sabah olur mu?' },
       { who: 'nine', mood: 'happy', text: 'Çiftliğin ünü kasabayı aştı evladım. Yakında adaya misafirler gelir, görürsün!' },
     ],
   },
@@ -574,7 +578,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'p2', title: 'Peynirhanede 2 peynir yap', goal: { type: 'craft', count: 2, item: 'cheese' }, minLevel: 27,
+    id: 'p2', title: 'Peynirhanede 2 peynir yap', goal: { type: 'craft', count: 2, item: 'cheese', total: 2 }, minLevel: 27,
     reward: { coins: 260, xp: 42, gems: 1 },
     intro: [
       { who: 'nine', mood: 'wink', text: 'Peynirhaneye süt götür. Tekerlek peynir sabır ister ama tadı her şeye değer!' },
@@ -602,7 +606,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'r2', title: 'Reçelhanede 2 çilek reçeli kaynat', goal: { type: 'craft', count: 2, item: 'strawberryjam' }, minLevel: 31,
+    id: 'r2', title: 'Reçelhanede 2 çilek reçeli kaynat', goal: { type: 'craft', count: 2, item: 'strawberryjam', total: 2 }, minLevel: 31,
     reward: { coins: 340, xp: 47, gems: 2 },
     intro: [
       { who: 'nine', mood: 'wink', text: 'Reçelhaneye çilek götür, iki kavanoz kaynat. Biri kahvaltıya, biri kışa!' },
@@ -635,6 +639,8 @@ export interface QuestCtx {
   board?: boolean;
   /** Kurulu atölyelerin ürünleri. */
   goods?: string[];
+  /** Kimin üstünde hangi örgü hediye var. */
+  worn?: Record<string, string[]>;
 }
 
 /** Hikâye dışı (günlük) bir görevin kaydedilen tarifi. */
@@ -736,13 +742,16 @@ export function riddleTemplate(who: string, say: { intro: string; outro: (item: 
   };
 }
 
+/** Mantar evde oturanlar. */
+const INDOOR = ['nine', 'pamuk', 'bilge'];
+
 /** İyilik görevi: bir hediyeyi başka birine götür. */
 export function visitTemplate(from: string, say: {
   gifts: string[];
   targets?: (ctx: QuestCtx) => string[];
   title: (to: string, gift: string) => string;
-  intro: (to: string, gift: string) => Line[];
-  handover: (to: string, gift: string) => Line[];
+  /** indoor: alan kişi mantar evde (Nine, Pamuk ve Bilge aynı odada; "yol uzun" denmez). */
+  intro: (to: string, gift: string, indoor: boolean) => Line[];
   outro: Line[];
   reward: Reward;
 }): QuestTemplate {
@@ -750,7 +759,12 @@ export function visitTemplate(from: string, say: {
   return {
     fixed: true,
     feasible: (ctx) => targets(ctx).length > 0,
-    pick: (_n, ctx, r) => ({ count: 1, who: choose(targets(ctx), r), item: choose(say.gifts, r) }),
+    pick: (_n, ctx, r) => {
+      const who = choose(targets(ctx), r);
+      // Zaten giydiği örgü yerine başkası: hediye takılınca görüntü değişsin. Hepsi varsa fark etmez.
+      const fresh = say.gifts.filter((x) => { const w = wearableOf(x); return !w || !ctx.worn?.[who]?.includes(w); });
+      return { count: 1, who, item: choose(fresh.length ? fresh : say.gifts, r) };
+    },
     make: (_count, gift = say.gifts[0], g) => {
       const who = g?.who ?? (from === 'nine' ? 'diken' : 'nine');
       const to = giverName(who);
@@ -758,8 +772,12 @@ export function visitTemplate(from: string, say: {
         title: say.title(to, gift),
         goal: { type: 'visit', count: 1, who, gift },
         reward: say.reward,
-        intro: say.intro(to, gift),
-        handover: say.handover(who, gift),
+        intro: say.intro(to, gift, INDOOR.includes(who)),
+        // Hediyeyi alan kendi sesiyle konuşur (src/data/voices.ts).
+        handover: [
+          { who, mood: 'surprised', text: voiceOf(who).gift(gift) },
+          { who, mood: 'love', text: voiceOf(who).thanks(dative(giverName(from))) },
+        ],
         outro: say.outro,
         accept: 'Hemen götürürüm!',
       };
@@ -788,7 +806,7 @@ export const NINE_TEMPLATES: QuestTemplate[] = [
     make: (count) => ({
       title: `Nine'ye ${count} odun getir`, goal: { type: 'deliverWood', count },
       reward: { coins: 40 + count * 4, xp: 8 + Math.round(count / 2), gems: 1 },
-      intro: [{ who: 'nine', mood: 'neutral', text: `Akşamları serinledi, sobaya ${count} odun lazım.` }],
+      intro: [{ who: 'nine', mood: 'neutral', text: `Soba sönmek üzere, çay kaynamaz böyle! Bana ${count} odun getirir misin?` }],
       outro: [{ who: 'nine', mood: 'happy', text: 'Çıtır çıtır yanıyor! Çayımı demledim bile.' }],
     }),
   },
@@ -801,7 +819,7 @@ export const NINE_TEMPLATES: QuestTemplate[] = [
     make: (count, item = 'egg') => ({
       title: `Nine'ye ${count} ${itemLabel(item)} getir`, goal: { type: 'deliver', count, crop: item },
       reward: { coins: 50 + count * 12, xp: 10 + count },
-      intro: [{ who: 'nine', mood: 'happy', text: item === 'milk' ? 'Komşunun bebeği oldu, ona muhallebi yapacağım. Biraz süt lazım!' : 'Bayram çöreği yapacağım, yumurta lazım evladım.' }],
+      intro: [{ who: 'nine', mood: 'happy', text: item === 'milk' ? `Komşunun bebeği oldu, ona muhallebi yapacağım. ${count} süt lazım!` : `Komşulara çörek yapacağım, ${count} yumurta lazım evladım.` }],
       outro: [{ who: 'nine', mood: 'love', text: 'Ellerine sağlık! Komşular da çok sevinecek.' }],
     }),
   },
@@ -811,8 +829,8 @@ export const NINE_TEMPLATES: QuestTemplate[] = [
     make: (count) => ({
       title: `Pazarda ${count} altın kazan`, goal: { type: 'earn', count },
       reward: { coins: Math.round(count * 0.4), xp: 10 + Math.round(count / 20) },
-      intro: [{ who: 'nine', mood: 'neutral', text: 'Seraya yeni saksılar almak istiyorum. Pazarda biraz kazanç yapar mısın?' }],
-      outro: [{ who: 'nine', mood: 'happy', text: 'Yeni saksılar geldi! Çiçekler sana teşekkür ediyor.' }],
+      intro: [{ who: 'nine', mood: 'neutral', text: `Kasabada herkes senin ürünlerini soruyormuş. Pazarda ${count} altınlık satış yapar mısın evladım?` }],
+      outro: [{ who: 'nine', mood: 'happy', text: 'Duydum, tezgâhın önünde kuyruk olmuş! Aferin evladım.' }],
     }),
   },
   {
@@ -821,14 +839,14 @@ export const NINE_TEMPLATES: QuestTemplate[] = [
     make: (count) => ({
       title: `${count} kez ekim yap`, goal: { type: 'plant', count },
       reward: { coins: 30 + count * 6, xp: 8 + count },
-      intro: [{ who: 'nine', mood: 'happy', text: 'Toprak boş kalmasın evladım. Tarlalara biraz tohum serpelim mi?' }],
-      outro: [{ who: 'nine', mood: 'love', text: 'Tarlalar yemyeşil! Deden görse ağlardı sevinçten.' }],
+      intro: [{ who: 'nine', mood: 'happy', text: `Toprak boş kalmasın evladım. ${count} kez tohum serpelim mi?` }],
+      outro: [{ who: 'nine', mood: 'love', text: 'Tarlalar yemyeşil! Deden görse sevinçten ağlardı.' }],
     }),
   },
   // 5: seçmeli
   choiceTemplate({
     intro: (a, b) => [
-      { who: 'nine', mood: 'neutral', text: `Bu akşam ne pişireceğime karar veremedim! ${a} getirirsen börek, ${b} getirirsen tatlı yaparım.` },
+      { who: 'nine', mood: 'neutral', text: `Sofrada bir şey eksik ama ne, karar veremedim! ${a} ya da ${b}, hangisini getirirsen onu koyarım.` },
       { who: 'nine', mood: 'wink', text: 'Hangisi kolayına gelirse, seçim senin!' },
     ],
     outro: [{ who: 'nine', mood: 'love', text: 'Güzel seçim! Sofrayı kurunca ilk tabak senin.' }],
@@ -851,10 +869,10 @@ export const NINE_TEMPLATES: QuestTemplate[] = [
       reward: { coins: 35 + count * 8, xp: 8 + count },
       bonus: { seconds: 360 + count * 20, reward: { coins: 20 + count * 3, gems: 1 } },
       intro: [
-        { who: 'nine', mood: 'surprised', text: `Eyvah, fırını yaktım ama ${itemLabel(item)} bitmiş! Bana ${count} tane getirir misin?` },
-        { who: 'nine', mood: 'wink', text: 'Fırın soğumadan yetiştirirsen bir de sürprizim var!' },
+        { who: 'nine', mood: 'surprised', text: `Eyvah, ocağı yaktım ama ${itemLabel(item)} bitmiş! Bana ${count} tane getirir misin?` },
+        { who: 'nine', mood: 'wink', text: 'Ocak sönmeden yetiştirirsen bir de sürprizim var!' },
       ],
-      outro: [{ who: 'nine', mood: 'happy', text: 'Fırının kokusu bütün adaya yayıldı! Ellerine sağlık.' }],
+      outro: [{ who: 'nine', mood: 'happy', text: 'Yemeğin kokusu bütün adaya yayıldı! Ellerine sağlık.' }],
     }),
   },
   // 8: zincir (3 adım)
@@ -879,11 +897,11 @@ export const NINE_TEMPLATES: QuestTemplate[] = [
           { who: 'nine', mood: 'happy', text: 'Aklıma bir şey geldi: bütün adayı kahvaltıya çağıralım! Sofrayı üç adımda hazırlarız.' },
           { who: 'nine', mood: 'wink', text: `İlk adım ekmek: bana ${what} getir.` },
         ],
-        [{ who: 'nine', mood: 'happy', text: `Ekmek fırında! İkinci adım: sofraya renk katalım, bana ${what} getir.` }],
+        [{ who: 'nine', mood: 'happy', text: `Ekmek pişti! İkinci adım: sofraya renk katalım, bana ${what} getir.` }],
         [{ who: 'nine', mood: 'surprised', text: `Son adım! ${what} getirirsen kahvaltı sofrası tamam.` }],
       ];
       const outro: Line[][] = [
-        [{ who: 'nine', mood: 'happy', text: 'Hamur mayalanıyor. Bir adım tamam, sıradakine hazır ol!' }],
+        [{ who: 'nine', mood: 'happy', text: 'Hamuru yoğurdum bile. Bir adım tamam, sıradakine hazır ol!' }],
         [{ who: 'nine', mood: 'wink', text: 'Az kaldı! Bir adım daha.' }],
         [
           { who: 'nine', mood: 'love', text: 'Sofra kuruldu! Bütün ada burada, hepsi senin sayende evladım.' },
@@ -906,14 +924,15 @@ export const NINE_TEMPLATES: QuestTemplate[] = [
     gifts: ['kurabiye', 'reçel', 'örgü patik'],
     targets: (ctx) => (ctx.givers ?? []).filter((g) => g !== 'nine'),
     title: (to, gift) => `${dative(to)} ${gift} götür`,
-    intro: (to, gift) => [
-      { who: 'nine', mood: 'happy', text: `${to} adaya alıştı mı acaba? Ona bir ${gift} hazırladım.` },
-      { who: 'nine', mood: 'wink', text: `Götürür müsün evladım? Komşuluk böyle olur.` },
-    ],
-    handover: (to, gift) => [
-      { who: to, mood: 'surprised', text: `Nane Nine'den ${gift} mi? Ooo, hiç beklemiyordum!` },
-      { who: to, mood: 'love', text: 'Ona çok teşekkür ettiğimi söyle, olur mu?' },
-    ],
+    intro: (to, gift, indoor) => (indoor
+      ? [
+        { who: 'nine', mood: 'happy', text: `Şşş, yavaş konuş! ${to} için ${gift} hazırladım.` },
+        { who: 'nine', mood: 'wink', text: 'Sürpriz olsun evladım, sen verir misin?' },
+      ]
+      : [
+        { who: 'nine', mood: 'happy', text: `${to} adaya alıştı mı acaba? Ona ${gift} hazırladım.` },
+        { who: 'nine', mood: 'wink', text: 'Götürür müsün evladım? Komşuluk böyle olur.' },
+      ]),
     outro: [{ who: 'nine', mood: 'love', text: 'Sevindi mi? Ne güzel. İyilik yap, denize at; balık bilmezse Halik bilir.' }],
     reward: { coins: 45, xp: 12, gems: 1 },
   }),

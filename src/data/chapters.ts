@@ -19,7 +19,7 @@ export const CHAPTERS: ChapterDef[] = [
   {
     n: 1, title: 'Tarla ve Pazar', level: 1, icon: 'wheat',
     blurb: 'Nane Nine\'nin yanına taşındın. Önce toprağı tanı: ek, biç, pazarda sat.',
-    brings: ['Buğday, havuç (sv 2), mısır (sv 4)', 'Sipariş panosu (sv 3)', 'Gezgin tüccar (sv 5), festival (sv 7)'],
+    brings: ['Buğday, havuç (sv 2), mısır (sv 4)', 'Sipariş panosu (sv 3)', 'Tüccar Çıngıl (sv 5), festival (sv 7)'],
   },
   {
     n: 2, title: 'Kümes', level: 8, icon: 'coop',

@@ -153,6 +153,12 @@ export const ICONS = {
     <path d="M11 19l10 8M21 19l-10 8" stroke="#e8594f" stroke-width="1.6"/>
     <circle cx="16" cy="12.5" r="2.4" fill="#fff1d6" stroke-width="1.6"/>
     <path d="M2 27h28" />`),
+  sound: svg(`
+    <path d="M4 12.5h5l7-6v19l-7-6H4z" fill="#8fd16a"/>
+    <path d="M20 12c2 2.4 2 5.6 0 8M24 8.5c4 4.4 4 10.6 0 15" stroke-width="2.4"/>`),
+  mute: svg(`
+    <path d="M4 12.5h5l7-6v19l-7-6H4z" fill="#d7cbbd"/>
+    <path d="M20.5 12.5l7 7M27.5 12.5l-7 7" stroke="#ff6b6b" stroke-width="2.8"/>`),
   moon: svg(`
     <path d="M21 4.5A11.5 11.5 0 1027.5 20 9 9 0 0121 4.5z" fill="#ffe08a"/>
     <circle cx="13" cy="17" r="1.2" fill="#f0c860" stroke="none"/><circle cx="17" cy="23" r="1.6" fill="#f0c860" stroke="none"/>`),

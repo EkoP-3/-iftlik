@@ -15,16 +15,18 @@ Oynanış testi (bot oyunu oynar, `build/screens/` altına ekran görüntüsü k
 
 ```bash
 npx vite preview --port 4173 &
-npm run e2e
+npm run e2e        # oynanış testi; ONLY=mobile|desktop PART=temel,ciftlik,vadi,mevsim,dostluk,gecis
+npm run ekran      # ekran denetimi: her panel dört ekran boyunda (build/ekran)
+npm run sim        # ilerleme benzetimi: seviye 1–40, dört oyuncu tipi (build/sim)
 ```
 
-URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?slot=main|test` açılış ekranını atlayıp o kaydı açar, `?reset` seçili kaydı siler.
+URL seçenekleri: `?slot=main|test` açılış ekranını atlayıp o kaydı açar, `?saat=20` selamları ve akşam seslerini o saatte dener. Yalnız Test kaydında: `?debug` FPS / draw call / üçgen sayısını gösterir, `?reset` kaydı siler.
 
 **İki kayıt:** açılışta iki kart çıkar.
 - **Oyunum** (`ciftlik.save`): asıl kayıt; güncellemelerde **hiç silinmez**.
 - **Test kaydı** (`ciftlik.save.test`): `src/config.ts` içindeki `RESET_ON_UPDATE = true` iken her yeni build'de kendiliğinden sıfırlanır (kartta "yeni sürüm: sıfırlandı" rozeti). "Sıfırdan" düğmesiyle elle de sıfırlanabilir. Test kaydındayken ekranın üstünde "TEST" etiketi durur.
 
-**Admin paneli:** iki kayıtta da seviye rozetinin yanındaki anahtar düğmesiyle açılır. Kayıt değiştir / sıfırla; seviye –1, +1, +4 ve Bölüm 1–6'ya atla (seviye atlarken gerçek seviye olayları çalışır, açılımlar ve misafirler doğru gelir); altın, elmas, odun, kalp; sepeti doldur / boşalt; zamanı +1 dk / +10 dk / +1 sa / yarına sar; Nine'nin görevini hazırla, hikâyede atla, günlük sınırları sıfırla, misafir ricalarını hazırla; FPS göstergesi. Mantık `src/game/admin.ts` içinde.
+**Admin paneli:** yalnız Test kaydında, seviye rozetinin yanındaki anahtar düğmesiyle açılır. "Oyunum"da admin paneli, "Yarına atla (test)" seçeneği, `?debug` ve `?reset` yoktur; daha önce orada zorlanmış mevsim, festival ya da garantili nadir eşya ayarı açılışta takvime döner. Kayıt değiştir / sıfırla; seviye –1, +1, +4 ve Bölüm 1–6'ya atla (seviye atlarken gerçek seviye olayları çalışır, açılımlar ve misafirler doğru gelir); altın, elmas, odun, kalp; sepeti doldur / boşalt; zamanı +1 dk / +10 dk / +1 sa / yarına sar; Nine'nin görevini hazırla, hikâyede atla, günlük sınırları sıfırla, misafir ricalarını hazırla; FPS göstergesi. Mantık `src/game/admin.ts` içinde.
 
 **Zaman ve kayıt:** zamanı ileri saran her şey (admin, "yarına atla") ofsetini kayda yazar; oyun yeniden açılınca saat asla geri gitmez, bu yüzden bekleme süreleri gir-çık yapınca bozulmaz. Oyun her değişiklikten 1 sn sonra, ayrıca 15 sn'de bir ve sayfa gizlenince kaydedilir.
 
@@ -71,7 +73,7 @@ Tarlalar da seviyeyle açılır (4. tarla sv 2, sonra 4, 6, 9, 12, 17). Güçlen
   - **Sayaç görevleri** (ek, kazan, kes, aç, güçlendir) bir önceki görevin bittiği andan itibaren sayılır. Görev verilmeden önce zaten yapılmışsa hikâye anlatısı tekrar edilmez: hikâye görevlerinde Nine'nin kendine özgü "fark etme" satırları (`early`), günlük ricalarda tek kısa cümle söylenir ve ödül doğrudan verilir.
   - **Yön oku:** görev kimliğine ve eksik kalan adıma bakar: teslim görevinde istenen ekinin olgun tarlasını, yoksa büyüyenini, yoksa boş tarlayı gösterir; seçmeli görevde eksiği az olan seçeneğe gider. İpucu yazısı yalnızca ilk hikâye görevlerinde ve görev bitmemişken çıkar.
   - **Bildirimler** üst barın altında küçük ve tek satırdır; en fazla 3 tanesi görünür, fazlası sıraya girer, aynısı art arda gelirse "×2" olur. Seviye atlayınca tek bir **seviye kartı** çıkar (açılan ekin, yer, gelen misafir altında kısa satırlar).
-  - **Çanta:** sağ üstte sepetin yanındaki çanta simgesi. Sepetteki ürünler kutucuklarda görünür; pazarın yanındayken bir kutucuğu **tezgâha sürüklemek** o ürünün hepsini satar, kutucuğa dokunmak –/+ adet seçici açar. "Hepsini sat" da durur. Diyalog açıkken joystick gizlenir.
+  - **Çanta:** sağ üstte sepetin yanındaki çanta simgesi. Sepetteki ürünler kutucuklarda görünür; pazarın yanındayken bir kutucuğu **tezgâha sürüklemek** o ürünün hepsini satar, kutucuğa dokunmak –/+ adet seçici açar. "Hepsini sat" da durur; kabul edilmiş ricalara ayrılan ürünler işaretlenir ve düğme "Fazlasını sat" olur (ayrılan ürün yine de seçerek satılabilir). Diyalog açıkken joystick gizlenir.
   - **Güçlendirmeler:** alınabilecek bir güçlendirme varsa dükkânın üstünde balon çıkar; dükkânda en uygun olanı **"Önerilen"** rozetiyle başta durur ve kartlarda "şu an → sonra" farkı yazar. İlk fiyatlar: sepet 20, hız 25, gübre 50 altın. Seviyesi gelmemiş kademe dükkânda kilitli görünür ("Sv 13").
   - Sol üstteki görev kartları (Nine + istekte bulunan misafirler, telefonda en fazla 3 kart) mantar evin içinde gizlenir.
   - **Görev çeşitleri** (hepsi `src/data/quests.ts` içinde, Nine'nin ve misafirlerin rastgele ricalarında karışık gelir):
@@ -152,7 +154,7 @@ Tarlalar da seviyeyle açılır (4. tarla sv 2, sonra 4, 6, 9, 12, 17). Güçlen
 
   İşlenmiş ürünler pazarda satılır, panodaki karışık siparişlerde ve Nine'nin ricalarında da istenir. Peynirhane taş duvarlı, yuvarlak peynir tabelalı; Reçelhane bakır kazanlı, kavanoz raflı bir kulübe. İkisi de Arka Vadi'de değirmen ve fırının yanında durur. Hikâyenin son dört görevi bu iki atölyeyi kurdurur ve ilk ürünlerini yaptırır.
 - **Yön oku:** yeni oyuncunun karakterinin yanında, gidilecek yeri (mantar ev, tarla, koru, pazar, dükkân, kümes, mandıra, pano) gösteren küçük altın bir ok döner. Bu yerlerin hepsi bir kez kullanılınca ok kaybolur (kümes, mandıra ve pano, açıldıktan sonra listeye girer).
-- **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir.
+- **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir. Bir buğday tohumluk altını bile kalmayana buğday bedavadır; oyun parasızlıktan kilitlenmez.
 
 ## Uzun vadeli oyun (Faz 4)
 Aylarca oynanan çiftlik oyunlarından (FarmVille, Hay Day, Stardew Valley, Animal Crossing) alınan dersler: geri dönme nedeni, uzun hedefler, takvim ve sürpriz. Hepsi sağ üstteki **Defter** düğmesinden izlenir. Hazır ödül varsa düğmede kırmızı sayı çıkar.
@@ -161,7 +163,7 @@ Aylarca oynanan çiftlik oyunlarından (FarmVille, Hay Day, Stardew Valley, Anim
 - **Rozetler:** 40 uzun vadeli başarı (seviye 10, 20, 30 ve 40 rozetleri dahil) (hasat, kazanç, kesim, sipariş, albüm, giriş, festival...). Hepsi elmas verir.
 - **Koleksiyon albümü:** işler yapılırken nadir eşyalar düşer. 5 iş seti var: hasat, kesim, kümes ve ahır, sipariş, atölye. 4 festival seti de var. Eksik eşyaların çıkma olasılığı daha yüksektir. Set tamamlanınca elmas ve kalıcı %5 bonus gelir (büyüme, odun, sürü, fiyat, atölye). Veri `src/data/collections.ts` içinde.
 - **Günlük giriş takvimi** (seviye 2+): 7 günlük ödül şeridi. Bir gün kaçırılırsa sıfırlanmaz, kaldığın yerden devam eder.
-- **Gezgin tüccar Çıngıl** (seviye 5+): günde iki kez, ikişer saatliğine dükkânla pano arasına gelir. 3 teklif getirir (nadir albüm eşyası, indirimli ürün, odun, elmas), her biri ziyaret başına bir kez alınır.
+- **Tüccar Çıngıl** (seviye 5+): günde iki kez, ikişer saatliğine dükkânla pano arasına gelir. 3 teklif getirir (nadir albüm eşyası, indirimli ürün, odun, elmas), her biri ziyaret başına bir kez alınır.
 - **Uzun süreli ekinler:** ay çiçeği (4 saat, seviye 11) ve lavanta (8 saat, seviye 16). Sabah ekip akşam toplamak için.
 - **Hasat Şenliği (haftalık, seviye 10+):** her pazartesi 8 görevlik yeni bir liste gelir. Görevler puan doldurur; 30, 50 ve 80 puanda birer sandık açılır.
 - **Mevsimler:** gerçek takvimin ayına göre adanın çimi, yaprakları, çiçekleri, gökyüzü ve sisi değişir. Kışın kar, ilkbaharda pembe yaprak, sonbaharda turuncu yaprak yağar. Her mevsimin yalnızca o mevsim ekilebilen bir ekini var (lale, karpuz, balkabağı, kış lahanası; seviye 6+). Mevsim değişince "Yeni mevsim" kartı çıkar.
