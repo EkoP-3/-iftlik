@@ -1,7 +1,7 @@
 // Ekran denetimi: her paneli, bildirimi ve konuşmayı dört ekran boyunda açar, görüntüsünü alır ve kendisi de ölçer:
 // ekrandan taşan öğe, kesilen metin, 44 pikselden küçük dokunma alanı, birbirine binen arayüz parçaları.
-//   npm run build && node tests/e2e/ekran.mjs                 hepsi
-//   EKRAN=m390,m360,yatay,masa  SAHNE=kalabalik,pazar,pano  node tests/e2e/ekran.mjs
+//   npm run build && npm run ekran                              hepsi
+//   EKRAN=m390,m360,yatay,masa  SAHNE=kalabalik,pazar,pano  npm run ekran
 // Çıktı: build/ekran/<ekran>/<sahne>.png ve build/ekran/rapor.txt. Bulgu varsa çıkış kodu 1.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
