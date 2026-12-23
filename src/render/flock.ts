@@ -3,6 +3,7 @@ import { clusterShadow, levelAt, levelsOf } from './lod';
 import { outlineMaterial } from './outline';
 import { addOccluderCopy } from './peek';
 import { beforeDraw, SHADOW_LAYER, type View } from './stage';
+import { depthFor, forUse } from './variant';
 
 interface Item {
   m: THREE.Matrix4;
@@ -110,10 +111,10 @@ export class Flock {
     const lv = levelsOf(this.geo);
     const far = lv && Number.isFinite(lv.err[0]) ? lv.far : [];
     const tinted = this.items.some((i) => i.color);
-    const make = (g: THREE.BufferGeometry, mat: THREE.Material) => {
-      const m = new THREE.InstancedMesh(g, mat, this.cap);
+    const make = (g: THREE.BufferGeometry, mat: THREE.Material, colored = tinted) => {
+      const m = new THREE.InstancedMesh(g, forUse(mat, colored ? 'renkli-suru' : 'suru'), this.cap);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      if (tinted) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3);
+      if (colored) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3);
       m.frustumCulled = false;
       m.receiveShadow = this.opts.receive !== false;
       m.raycast = () => {};
@@ -122,17 +123,16 @@ export class Flock {
     };
     this.main = [this.geo, ...far].map((g) => make(g, this.mat));
     this.lines = this.opts.outline ? this.main.map((m) => {
-      const o = make(m.geometry, outlineMaterial());
+      const o = make(m.geometry, outlineMaterial(), false);
       o.instanceMatrix = m.instanceMatrix;
-      o.instanceColor = null;
       o.receiveShadow = false;
       o.userData.isOutline = true;
       return o;
     }) : [];
     this.caster = null;
     if (this.opts.cast !== false) {
-      this.caster = make(lv?.shadow ?? this.geo, this.mat);
-      this.caster.instanceColor = null;
+      this.caster = make(lv?.shadow ?? this.geo, this.mat, false);
+      this.caster.customDepthMaterial = depthFor('suru');
       this.caster.castShadow = true;
       this.caster.layers.set(SHADOW_LAYER);
     }

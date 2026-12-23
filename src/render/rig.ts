@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { autoLevel, clusterShadow, levelsOf, mergeLevels } from './lod';
 import { outlineMaterial } from './outline';
 import { beforeDraw, type View } from './stage';
+import { depthFor, forUse } from './variant';
 
 /**
  * Karakterler tek çizimde: gövde, kafa, kol, şapka gibi ayrı hareket eden parçalar çizimden hemen önce tek geometride
@@ -74,7 +75,8 @@ function bake(rig: Rig): void {
     withSkin(g, new THREE.BufferAttribute(index, 4), new THREE.BufferAttribute(weight, 4, true));
     const sk = new PartSkeleton(parts, root);
     const make = (mt: THREE.Material) => {
-      const m = new THREE.SkinnedMesh(g, mt);
+      const m = new THREE.SkinnedMesh(g, forUse(mt, 'kemikli'));
+      m.customDepthMaterial = depthFor('kemikli');
       m.bind(sk, new THREE.Matrix4());
       m.userData.baked = true;
       root.add(m);

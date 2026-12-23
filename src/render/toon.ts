@@ -50,18 +50,18 @@ export const isSnowy = (): boolean => snowy;
 
 /**
  * Kar örtüsü: yukarı bakan yüzler, kenarı gürültüyle dalgalı. Pikselde hesaplanır, üçgenler görünmez.
- * cover 1: tam örtü; küçüldükçe yama yama (süpürülmüş patika, sürülmüş toprak).
+ * uSnow 1: tam örtü; küçüldükçe yama yama (süpürülmüş patika, sürülmüş toprak).
  */
-const snowBody = (cover: number): string => /* glsl */ `
+const SNOW_BODY = /* glsl */ `
 {
   float up = normalize(vSnowN).y;
   // Üç yönlü gürültü: dik yamaçta (çatı kenarı) çizgi çizgi uzamaz.
   vec3 sp = vSWPos * 1.9;
   float n = (wnoise(sp.zy) * vSWW.x + wnoise(sp.xz) * vSWW.y + wnoise(sp.xy) * vSWW.z) * 0.66 + wnoise((vSWPos.xz + vSWPos.y * 1.3) * 5.1) * 0.34;
-  float k = smoothstep(0.42, 0.62, up + (n - 0.5) * ${(0.26 + (1 - cover) * 1.9).toFixed(2)} - ${((1 - cover) * 0.72).toFixed(2)});
+  float k = smoothstep(0.42, 0.62, up + (n - 0.5) * (0.26 + (1.0 - uSnow) * 1.9) - (1.0 - uSnow) * 0.72);
   k *= 1.0 - smoothstep(0.35, 0.75, vRoof);
   vec3 sc = mix(vec3(0.66, 0.78, 0.95), vec3(0.93, 0.965, 1.0), smoothstep(0.42, 0.92, up + (n - 0.5) * 0.16));
-  diffuseColor.rgb = mix(diffuseColor.rgb, sc, k * ${(0.72 + 0.24 * cover).toFixed(2)});
+  diffuseColor.rgb = mix(diffuseColor.rgb, sc, k * (0.72 + 0.24 * uSnow));
 }`;
 
 /** Son renk: gölge serin, ışık sıcak; hafif doygunluk ve parlaklarda yumuşak omuz (beyazlar patlamaz). */
@@ -90,10 +90,11 @@ function extend(mat: THREE.MeshToonMaterial, o: { rim: number; surf: string; swa
       vDecl.push(SURF_VERT_DECL);
       fDecl.push(NOISE, SURF_FRAG_DECL);
       vs = vs.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n${SURF_VERT_BODY}`);
-      fs = fs.replace('#include <color_fragment>', `#include <color_fragment>\n${SURF_FRAG_BODY}${o.snow ? snowBody(o.snow) : ''}`);
+      fs = fs.replace('#include <color_fragment>', `#include <color_fragment>\n${SURF_FRAG_BODY}${o.snow ? SNOW_BODY : ''}`);
       if (o.snow) {
         vDecl.push('varying vec3 vSnowN;\nattribute float roof;\nvarying float vRoof;');
-        fDecl.push('varying vec3 vSnowN;\nvarying float vRoof;');
+        fDecl.push('varying vec3 vSnowN;\nvarying float vRoof;\nuniform float uSnow;');
+        shader.uniforms.uSnow = { value: o.snow };
         vs = vs.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
           {
             vec3 on = objectNormal;
@@ -120,7 +121,8 @@ function extend(mat: THREE.MeshToonMaterial, o: { rim: number; surf: string; swa
     }
     if (o.sway > 0) {
       shader.uniforms.uTime = timeUniform;
-      vDecl.push('uniform float uTime;');
+      shader.uniforms.uSway = { value: new THREE.Vector2(o.sway, o.swayBase) };
+      vDecl.push('uniform float uTime;\nuniform vec2 uSway;');
       vs = vs.replace('#include <begin_vertex>', `#include <begin_vertex>
         {
           vec4 swp = vec4(0.0, 0.0, 0.0, 1.0);
@@ -128,25 +130,31 @@ function extend(mat: THREE.MeshToonMaterial, o: { rim: number; surf: string; swa
             swp = instanceMatrix * swp;
           #endif
           swp = modelMatrix * swp;
-          float sh = max(transformed.y + ${o.swayBase.toFixed(2)}, 0.0);
+          float sh = max(transformed.y + uSway.y, 0.0);
           float sph = uTime * 1.7 + swp.x * 0.37 + swp.z * 0.29;
-          float sa = ${o.sway.toFixed(4)} * sh * sh;
+          float sa = uSway.x * sh * sh;
           transformed.x += sin(sph) * sa;
           transformed.z += cos(sph * 0.83 + 1.3) * sa * 0.6;
         }`);
     }
     // Kenar ışığı gökten gelir: üst kenarda belirgin, altta yok; nesnenin kendi rengini taşır (grileştirmez).
+    if (o.rim > 0) {
+      shader.uniforms.uRim = { value: o.rim * 1.5 };
+      fDecl.push('uniform float uRim;');
+    }
     const rim = o.rim > 0 ? `
          float rim = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
          vec3 rimUp = normalize((viewMatrix * vec4(0.25, 1.0, 0.1, 0.0)).xyz);
-         outgoingLight += (diffuseColor.rgb * 0.75 + vec3(0.16, 0.17, 0.18)) * pow(rim, 3.0) * clamp(dot(normal, rimUp) * 0.8 + 0.25, 0.0, 1.0) * ${(o.rim * 1.5).toFixed(2)};` : '';
+         outgoingLight += (diffuseColor.rgb * 0.75 + vec3(0.16, 0.17, 0.18)) * pow(rim, 3.0) * clamp(dot(normal, rimUp) * 0.8 + 0.25, 0.0, 1.0) * uRim;` : '';
     fs = fs.replace('#include <opaque_fragment>', `${rim}
          outgoingLight = farmGrade(outgoingLight);
          #include <opaque_fragment>`);
     shader.vertexShader = vs.replace('#include <common>', `#include <common>\n${vDecl.join('\n')}`);
     shader.fragmentShader = fs.replace('#include <common>', `#include <common>\n${fDecl.join('\n')}`);
   };
-  mat.customProgramCacheKey = () => JSON.stringify(o);
+  // Değerler uniform'dur: yalnız kodu değiştiren seçenekler ayrı program ister (az program = kısa açılış).
+  const key = `${o.surf}|${o.rim > 0 ? 'r' : ''}${o.sway > 0 ? 's' : ''}${o.world ? 'w' : ''}${o.snow ? 'k' : ''}${o.tintWhite ? 't' : ''}`;
+  mat.customProgramCacheKey = () => key;
 }
 
 const cache = new Map<string, THREE.MeshToonMaterial>();
