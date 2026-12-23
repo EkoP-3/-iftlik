@@ -485,8 +485,10 @@ export class Hud {
     });
     wrap.appendChild(row);
     if (scroll) {
-      // İlk açılışta en sağdaki ana eylem (son ekilen) görünsün.
+      // İlk açılışta en sağdaki ana eylem (son ekilen) görünsün; oyuncu kaydırdıysa yerinde kalsın.
       row.scrollLeft = keepScroll ?? row.scrollWidth;
+      if (keepScroll !== null && oldRow?.dataset.moved) row.dataset.moved = '1';
+      for (const ev of ['pointerdown', 'wheel']) row.addEventListener(ev, () => { row.dataset.moved = '1'; }, { passive: true });
       const edges = () => {
         row.classList.toggle('more-left', row.scrollLeft > 4);
         row.classList.toggle('more-right', row.scrollLeft < row.scrollWidth - row.clientWidth - 4);
@@ -525,7 +527,11 @@ export class Hud {
       // Üstte üç tohum bile sığmıyorsa (küçük telefon) şerit karakterin altına, tam genişliğe iner.
       if (r - l < 200 && who.bottom + 12 + h < H - pad.bottom) { [l, r] = between(who.bottom + 12); below = true; }
       const mw = `${Math.round(r - l)}px`;
-      if (row.style.maxWidth !== mw) { row.style.maxWidth = mw; row.dispatchEvent(new Event('scroll')); }
+      if (row.style.maxWidth !== mw) {
+        row.style.maxWidth = mw;
+        if (!row.dataset.moved) row.scrollLeft = row.scrollWidth; // şerit daralınca ana eylem dışarıda kalmasın
+        row.dispatchEvent(new Event('scroll'));
+      }
       h = wrap.offsetHeight;
     }
     const w = wrap.offsetWidth;

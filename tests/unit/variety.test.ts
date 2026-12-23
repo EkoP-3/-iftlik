@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadState } from '../../src/core/save';
-import { now, skipTime } from '../../src/core/time';
+import { now, setOffset, skipTime } from '../../src/core/time';
 import {
   BOARD_UNLOCK_LEVEL, chestReward, DAILY_ORDER_GOAL, DISCARD_WAIT_S, genOrder, ORDER_KINDS, refillSeconds, URGENT_S,
   type OrderState,
@@ -10,6 +10,10 @@ import { NINE_TEMPLATES, STORY_QUESTS, type QuestGen } from '../../src/data/ques
 import { Game } from '../../src/game/game';
 import { basketCapacity } from '../../src/game/rules';
 import { createNewState, newQuestState } from '../../src/game/state';
+
+// Saat öğlene sabit: gece yarısına yakın çalışınca günlük sayım ortada sıfırlanmasın.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 2, 2, 12).getTime() }); setOffset(0); });
+afterEach(() => { vi.useRealTimers(); setOffset(0); });
 
 function boardGame(level = BOARD_UNLOCK_LEVEL) {
   const s = createNewState(now());

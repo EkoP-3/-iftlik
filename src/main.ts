@@ -98,7 +98,10 @@ interface Npc {
   emote(mood: Mood): void;
 }
 
-interface Guide { text: string; dest: THREE.Vector3 | null; marker: boolean; y: number }
+/** sow: rehber boş tarlaya bu ekini ektirmek istiyor (ekim düğmelerinde öne geçer). */
+interface Guide { text: string; dest: THREE.Vector3 | null; marker: boolean; y: number; sow?: string }
+/** Görev hedefinin yeri ve sahnesi. */
+interface Route { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string; sow?: string }
 const NO_GUIDE: Guide = { text: '', dest: null, marker: false, y: 0 };
 /** Yeni bir yeri ya da işi ilk kez tanıtan görev türleri. */
 const OPENS = new Set<QuestDef['goal']['type']>(['unlock', 'build', 'cows', 'offer', 'workshop', 'craft', 'orders']);
@@ -1712,7 +1715,9 @@ async function boot(): Promise<void> {
         };
       }
       case 'empty': {
-        const crops = game.availableCrops().sort((a, b) => (a.id === lastCrop ? 1 : 0) - (b.id === lastCrop ? 1 : 0));
+        // En sağdaki büyük düğme: görevin ya da siparişin istediği ekin, yoksa son ekilen.
+        const rank = (id: string) => (id === shownGuide.sow ? 2 : id === lastCrop ? 1 : 0);
+        const crops = game.availableCrops().sort((a, b) => rank(a.id) - rank(b.id));
         return {
           title: '',
           actions: crops.map((c) => ({
@@ -1762,7 +1767,7 @@ async function boot(): Promise<void> {
   };
 
   /** Görev hedefinin yeri ve hangi sahnede olduğu. */
-  const goalDest = (q: QuestDef, plotPh: PlotPhase[], treePh: TreePhase[], nowMs: number): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+  const goalDest = (q: QuestDef, plotPh: PlotPhase[], treePh: TreePhase[], nowMs: number): Route => {
     const s = game.state;
     const goal = q.goal;
     /** İlk olgunlaşacak tarla (crop verilirse yalnız o ekin). */
@@ -1772,7 +1777,7 @@ async function boot(): Promise<void> {
       return best < 0 ? null : { i: best, text: formatDuration(left) };
     };
     /** İstenen ekinin tarlası: önce olgun (hasat); ekili olan yetmeyecekse boş tarla (ek); yetecekse büyüyen (bekle). */
-    const cropPlot = (crop: string, need = 0) => {
+    const cropPlot = (crop: string, need = 0): Route => {
       const name = CROP_BY_ID[crop]?.name ?? itemLabel(crop);
       const r = plotPh.findIndex((p) => p.kind === 'ripe' && p.cropId === crop);
       if (r >= 0) return { dest: PLOT_POSITIONS[r], y: 2.4, in: 'out' as Where, tip: `${name} hasat et, sepette biriktir` };
@@ -1780,13 +1785,16 @@ async function boot(): Promise<void> {
       const coming = plotPh.filter((p) => p.kind === 'growing' && p.cropId === crop).length * (CROP_BY_ID[crop] ? harvestYield(s, crop) : 0);
       const enough = (s.basket[crop] ?? 0) + coming >= need;
       if (g && (enough || empty < 0)) return { dest: PLOT_POSITIONS[g.i], y: 2.4, in: 'out' as Where, tip: `${name} büyüyor · ${g.text} sonra hasat et` };
-      if (empty >= 0) return { dest: PLOT_POSITIONS[empty], y: 2.4, in: 'out' as Where, tip: `Boş tarlaya ${name.toLocaleLowerCase('tr')} ek` };
-      return { dest: plotTarget, y: 2.4, in: 'out' as Where };
+      if (empty >= 0) return { dest: PLOT_POSITIONS[empty], y: 2.4, in: 'out' as Where, tip: `Boş tarlaya ${name.toLocaleLowerCase('tr')} ek`, sow: crop };
+      // Bütün tarlalar başka ekinle dolu: olgunu topla ya da ilk olgunlaşacağın yanında bekle.
+      const f = soonest();
+      return ripe >= 0 ? { dest: plotTarget, y: 2.4, in: 'out', tip: 'Olgun ekini hasat et, tarla boşalsın' }
+        : { dest: f ? PLOT_POSITIONS[f.i] : null, y: 2.4, in: 'out', tip: f ? `Tarlalar dolu · ${f.text} sonra hasat et` : undefined };
     };
     const ripe = plotPh.findIndex((p) => p.kind === 'ripe');
     const empty = plotPh.findIndex((p) => p.kind === 'empty');
     const plotTarget = ripe >= 0 ? PLOT_POSITIONS[ripe] : empty >= 0 ? PLOT_POSITIONS[empty] : null;
-    const money = (): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+    const money = (): Route => {
       if (basketCount(s) > 0 && ripe < 0) return { dest: MARKET_POS, y: 4.6, in: 'out', tip: 'Kırmızı tenteli pazara git, ürünlerini sat' };
       if (ripe >= 0) return { dest: plotTarget, y: 2.4, in: 'out', tip: 'Olgun ekinleri hasat et, sonra pazarda sat' };
       if (empty >= 0) return { dest: plotTarget, y: 2.4, in: 'out', tip: 'Boş tarlalara tohum ek' };
@@ -1796,7 +1804,7 @@ async function boot(): Promise<void> {
     const wood = (need = 0) => ({ dest: nearestTree(treePh), y: 3.9, in: 'out' as Where, tip: need > s.wood ? `${need - s.wood} odun daha lazım: koruda ağaç kes` : 'Batıdaki koruda ağaçları baltayla kes' });
     const atFactory = (id: FactoryId, tip = `${FACTORY_BY_ID[id].name}: tarif seç, üretimi başlat`) => ({ dest: FACTORY_POS[id], y: 5.2, in: 'out' as Where, tip });
     /** Ham ürünün kaynağı: yumurta kümeste, süt mandırada, ekin tarlada. */
-    const rawRoute = (id: string): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+    const rawRoute = (id: string): Route => {
       if (id === 'egg') return { dest: COOP_FRONT, y: 4.4, in: 'out' };
       if (id === 'milk') {
         if (where !== 'dairy') return { dest: DAIRY_FRONT, y: 5.8, in: 'out' };
@@ -1809,7 +1817,7 @@ async function boot(): Promise<void> {
      * Atölye ürününe giden yol: atölye kurulmadıysa arsası; iş bitti, sürüyor ya da başlatılabiliyorsa atölye;
      * değilse eksik girdinin kaynağı (girdi de bir atölye ürünüyse, örn. kurabiye için tereyağı, o atölye).
      */
-    const craftRoute = (recipe: string, depth = 0): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+    const craftRoute = (recipe: string, depth = 0): Route => {
       const rc = RECIPE_BY_ID[recipe];
       const f = s.factories[rc.factory];
       if (!f.built) return atFactory(rc.factory);
@@ -1928,7 +1936,7 @@ async function boot(): Promise<void> {
     const needs = givers.filter((g) => game.needsVisit(g));
     // Sepet doluysa (teslim edilecek bir şey yoksa) önce pazar.
     if (basketCount(s) >= basketCapacity(s) && !givers.some((g) => game.deliverable(g))) {
-      if (where === 'out') return { text: idx <= 3 ? 'Sepetin doldu! Pazarda sat' : '', dest: MARKET_POS, marker: true, y: 4.6 };
+      if (where === 'out') return { text: idx < 11 && game.inStory() ? 'Sepetin doldu! Pazarda sat' : '', dest: MARKET_POS, marker: true, y: 4.6 };
       return { text: '', dest: exitOf(where), marker: false, y: 1.6 };
     }
     // Mandırada ilk adımlar: ilk inek, ilk sağım.
@@ -1975,7 +1983,7 @@ async function boot(): Promise<void> {
     // İpucu metni yalnızca hikâye görevlerinde ve görev bitmemişken.
     const pr = game.questProgress(focus);
     const tip = story && game.inStory() && pr.progress < pr.count ? gd.tip ?? '' : '';
-    return { text: tip, dest: gd.dest, marker: story, y: gd.y };
+    return { text: tip, dest: gd.dest, marker: story, y: gd.y, sow: gd.sow };
   };
   if (wasReset) setTimeout(() => hud.toast('Yeni sürüm! Test kaydı sıfırdan başladı', true), 600);
 
