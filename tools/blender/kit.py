@@ -585,3 +585,74 @@ def hay_bale(w=.86, h=.50, d=.52, seed=4):
     for i in range(14):
         s = 1 if i % 2 else -1; p = Vector((s * w / 2, r.uniform(.08, h - .06), r.uniform(-d / 2, d / 2))); ps.append(spindle((0xffe08a, 0xe8b94f)[i % 3 == 0], p, p + Vector((s * .13, r.uniform(-.04, .08), r.uniform(-.05, .05))), .018, 3))
     return ps + straw((0, h, 0), .34, 7, seed, L=.2, up=.2)
+
+
+def pillows(F, cells, cs, seed=0, puff=.045, cut=.28, gap=.012, soft=.8):
+    """Duvara gömülü yastık taş/tuğla (tanesi 8 üçgen). F(a, b, h): yüzey; cells: (a0, a1, b0, b1) gerçek ölçüde hücreler."""
+    r = random.Random(seed); ps = []
+    for a0, a1, b0, b1 in cells:
+        a0 += gap; a1 -= gap; b0 += gap; b1 -= gap; q = min(a1 - a0, b1 - b0) * cut
+        o = [(a0 + q, b0), (a1 - q, b0), (a1, b0 + q), (a1, b1 - q), (a1 - q, b1), (a0 + q, b1), (a0, b1 - q), (a0, b0 + q)]
+        m = Vector(F((a0 + a1) / 2, (b0 + b1) / 2, puff)); lo = Vector(F((a0 + a1) / 2, (b0 + b1) / 2, 0)); nr = (m - lo).normalized()
+        c = _rgb(cs[r.randrange(len(cs))]) * r.uniform(.93, 1.07); k = lo - nr * max(a1 - a0, b1 - b0) * .55
+        f = fan(m, [F(a, b, .006) for a, b in o], c * 1.04, [c * (.80 if b < (b0 + b1) / 2 else 1.0) for a, b in o], nr)
+        ps.append(soften(f, lambda g: g - np.array(k), soft))
+    return ps
+
+
+def courses(a0, a1, b0, b1, w, h, seed=0, jit=.22, skip=None):
+    """Şaşırtmalı sıra hücreleri (pillows için)."""
+    r = random.Random(seed); out = []; m = max(1, round((b1 - b0) / h)); h = (b1 - b0) / m
+    for j in range(m):
+        a = a0 - (w * .5 if j % 2 else 0)
+        while a < a1 - .02:
+            q = w * (1 + r.uniform(-jit, jit)); s, e = max(a, a0), min(a + q, a1)
+            if a1 - e < w * .25: e = a1
+            if e - s > w * .2 and not (skip and skip((s + e) / 2, b0 + (j + .5) * h)): out.append((s, e, b0 + j * h, b0 + (j + 1) * h))
+            a = max(e, a + q)
+    return out
+
+
+def cylF(R, x0=0., z0=0., y0=0., sq=1.):
+    """Yuvarlak duvar yüzeyi: a = önden sağa yay uzunluğu (a=0: +z), R(y) yarıçap; h dışa."""
+    R0 = R(1.0)
+    def F(a, b, h):
+        t = a / R0; r = R(b) + h; return Vector((x0 + math.sin(t) * r, y0 + b, z0 + math.cos(t) * r * sq))
+    return F
+
+
+def on_cyl(ps, R, th, y, out=0., x0=0., z0=0.):
+    """Parçayı (yüzü +z, orijini duvarda) yuvarlak duvara oturtur."""
+    r = R(y) + out; return at(at(ps, rot=(0, th, 0)), (x0 + math.sin(th) * r, y, z0 + math.cos(th) * r))
+
+
+def loaf(c0=0xe9b06a, c1=0xc9854f, L=.30, r=.10, cuts=3, seg=9):
+    """Somun ekmek (yatay, x boyunca), tabanı y=0."""
+    o = lathe(c0, [(0, -L / 2), (r * .62, -L * .44), (r * .95, -L * .22), (r, 0), (r * .95, L * .22), (r * .62, L * .44), (0, L / 2)], rot=(0, 0, math.pi / 2), seg=seg)
+    deform(o, lambda g: np.stack([g[:, 0], np.where(g[:, 1] < 0, g[:, 1] * .45, g[:, 1] * .92) + r * .45, g[:, 2]], 1)); blend(o, c1, lambda g: np.clip(g[:, 1] / r * .75 - .1, 0, .75)); ps = [o]
+    for k in range(cuts):
+        x = (k - (cuts - 1) / 2) * L * .24; ps.append(spindle(0xffe9bd, (x - L * .05, r * 1.22, r * .5), (x + L * .05, r * 1.34, -r * .42), r * .24, 4, .5))
+    return ps
+
+
+def jar(c=0xe8344f, lid=0xfff6e6, h=.34, r=.13, cloth=True):
+    """Reçel kavanozu, taban y=0; bez kapaklı."""
+    b = lathe(c, [(r * .8, 0), (r, h * .08), (r, h * .62), (r * .72, h * .76), (r * .72, h * .80)], seg=10); blend(b, 0xffb3b8, lambda g: np.clip((g[:, 1] / h - .45) * 2.2, 0, .5)); ps = [b]
+    ps.append(lathe(0xfff3e0, [(r * 1.005, h * .22), (r * 1.03, h * .24), (r * 1.03, h * .48), (r * 1.005, h * .50)], seg=10))
+    if cloth:
+        k = lathe(lid, [(r * 1.18, h * .68), (r * .80, h * .80), (r * .82, h * .88), (r * .5, h * .99), (0, h * 1.02)], seg=10); g = coords(k); a = np.arctan2(g[:, 2], g[:, 0]); set_coords(k, g * np.stack([1 + .10 * np.cos(a * 5) * (g[:, 1] < h * .7), np.ones(len(g)), 1 + .10 * np.cos(a * 5) * (g[:, 1] < h * .7)], 1)); ps.append(k)
+    return ps
+
+
+def cheese(r=.32, h=.19, c=0xffd968, rind=0xf0b232, wedge=0., seg=20, holes=5, seed=0):
+    """Tekerlek peynir, taban y=0; wedge: kesilip alınmış dilim (radyan)."""
+    rr = random.Random(seed); ps = []; n = seg if not wedge else max(6, int(seg * (1 - wedge / TAU))); A = [wedge / 2 + (TAU - wedge) * k / n for k in range(n + (1 if wedge else 0))]
+    f = lambda a, q, y: (q * SI(a), y, q * CO(a)); cl = [_rgb(rind), _rgb(rind), _rgb(rind), _rgb(c), _rgb(c)]; rows, cc = [], []
+    for q, y, c_ in ((r * .93, 0, _rgb(rind) * .8), (r, h * .16, _rgb(rind)), (r, h * .84, _rgb(rind) * 1.04), (r * .92, h, _rgb(c)), (r * .5, h * 1.02, _rgb(c) * 1.04)):
+        rows.append([f(a, q, y) for a in (A if wedge else A + [A[0] + TAU])]); cc.append([c_] * len(rows[-1]))
+    rows.append([(0, h * 1.02, 0)] * 1); cc.append([_rgb(c) * 1.04]); ps.append(patch(rows, cc, (0, 1, 0)))
+    if wedge:
+        for a, s in ((A[0], -1), (A[-1], 1)): ps.append(patch([[(0, 0, 0), f(a, r * .97, 0)], [(0, h * 1.02, 0), f(a, r * .97, h)]], [[_rgb(0xfff0b0)] * 2] * 2, (CO(a) * s, 0, -SI(a) * s)))
+    for i in range(holes):
+        a = wedge / 2 + (TAU - wedge) * ((i + .5) / holes); q = r * (.35 + .4 * rr.random()); ps.append(disc_(f(a, q, h * 1.015), (0, 1, 0), r * rr.uniform(.08, .16), 0xe0a22c, 0xf0bd48, 7, -.6, .004))
+    return ps
