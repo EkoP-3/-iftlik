@@ -20,7 +20,7 @@ const RULES = [
   [/^(p_|n_|g_|w_|cow_|chicken)/, { e: [0.002, 0.008, 0.028], s: 0.04 }],
   [/^(crop_|flower_|grass_|mushroom_|t_apples|t_blossoms|t_sapling|egg)/, { e: [0.003, 0.014, 0.05], s: 0.05 }],
   // Işıksız parlayan parçalar: renk geçişi görüntünün kendisidir, sadeleştirme onu korur.
-  [/_glow$|^ba_(halo|heart$|trap_in|(soil|herd|craft|shore)_)/, { e: [0.003, 0.012, 0.04], s: 0.07, color: 1.4 }],
+  [/_glow$|^da_isin|^ba_(halo|heart$|trap_in|(soil|herd|craft|shore)_)/, { e: [0.003, 0.012, 0.04], s: 0.07, color: 1.4 }],
   [/^house$/, { e: [0.005, 0.016, 0.055], see: [0.016, 0.045], s: 0.08 }],
   [/./, { e: [0.005, 0.018, 0.06], see: [0.018, 0.045], s: 0.07 }],
 ];

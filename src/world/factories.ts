@@ -34,8 +34,8 @@ interface FactoryLookDef {
 
 export const FACTORY_LOOK: Record<FactoryId, FactoryLookDef> = {
   mill: {
-    sign: { color: '#8a5cc9', y: 2.16, z: 1.78 }, top: 5.6, lot: 1,
-    obstacles: [[0, 0, 1.75], [1.5, 0.9, 0.5], [-1.45, 1.25, 0.42]],
+    sign: { color: '#8a5cc9', x: 1.5, y: 0.92, z: 2.1 }, top: 5.6, lot: 1, // tabela yerde: yukarısı kanatların dairesi
+    obstacles: [[0, 0, 1.75], [1.5, 0.9, 0.5], [1.5, 1.95, 0.55], [-1.45, 1.25, 0.42]],
     mover: { model: 'ws_mill_sails', at: [0, 3.35, 1.85], anim: 'spin' },
   },
   bakery: {
