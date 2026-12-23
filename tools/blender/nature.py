@@ -73,8 +73,8 @@ def crown(i, blobs, nleaf, seed, core_tris=460):
     core = fuse([ball(WHITE, p, s) for p, s in blobs], .08, 3, core_tris)
     fs = _sur(core); g = coords(core); lo, hi = g[:, 1].min(), g[:, 1].max()
     ls = []
-    for c, n, _ in _spread(fs, nleaf, r, lambda c, n: n.y > -.45, .5):
-        k = r.uniform(.94, 1.06) * (1.10 if r.random() < .28 else 1); q = r.uniform(.30, .42)
+    for c, n, _ in _spread(fs, nleaf, r, lambda c, n: n.y > -.5, .36):
+        k = r.uniform(.94, 1.06) * (1.12 if r.random() < .26 else 1); q = r.uniform(.23, .34)
         o = leaf(np.array([1, 1, 1.]) * k, c + n * .03, n + Vector((r.uniform(-1, 1), r.uniform(-.5, .9), r.uniform(-1, 1))) * .55, q, .66, .34, r.random() * 6.28)
         ls.append(o)
     body = core.copy(); body.data = core.data.copy(); bpy.context.collection.objects.link(body)
@@ -87,9 +87,9 @@ def crown(i, blobs, nleaf, seed, core_tris=460):
 
 
 def apple_(c, n, k):
-    """Elma: beşte ikisi yaprağa gömülü durur. 60 üçgen."""
+    """Elma: beşte ikisi yaprağa gömülü durur."""
     p = c + n * .035 - Vector((0, .02, 0)); s = (1.0, .9, 1.08)[k % 3]
-    a = lathe(0xff5a50, [(0, -.135), (.085, -.125), (.15, -.02), (.135, .075), (.05, .10), (0, .07)], seg=8)
+    a = lathe(0xff5a50, [(0, -.135), (.080, -.128), (.135, -.075), (.153, .005), (.130, .078), (.055, .105), (0, .07)], seg=11)
     blend(a, 0xffc65a, lambda g: np.clip(.05 + .5 * g[:, 0] * (1, -1)[k % 2] / .15 - g[:, 1] * 2, 0, .4))
     a['aci'] = 180; soften(a, (0, 0, 0), .5)
     st = spindle(0x7a4b2e, (0, .06, 0), (.03, .19, 0), .018, 3)
@@ -124,10 +124,10 @@ def sapling():
 def bush():
     r = random.Random(11)
     bl = [((0, .26, 0), (.46, .36, .44)), ((.36, .19, .1), .27), ((-.32, .19, -.06), .28), ((.02, .16, .3), .24)]
-    core = fuse([ball(WHITE, p, s) for p, s in bl], .06, 3, 240); ls = []
+    core = fuse([ball(WHITE, p, s) for p, s in bl], .06, 3, 380); ls = []
     g = coords(core); lo, hi = g[:, 1].min(), g[:, 1].max()
-    for c, n, _ in _spread(_sur(core), 46, r, lambda c, n: c.y > .04 and n.y > -.3, .3):
-        ls.append(leaf(np.array([1, 1, 1.]) * r.uniform(.94, 1.06) * (1.07 if r.random() < .28 else 1), c + n * .02, n + Vector((r.uniform(-1, 1), r.uniform(-.3, 1), r.uniform(-1, 1))) * .5, r.uniform(.19, .27), .66, .34, r.random() * 6))
+    for c, n, _ in _spread(_sur(core), 88, r, lambda c, n: c.y > .04 and n.y > -.3, .22):
+        ls.append(leaf(np.array([1, 1, 1.]) * r.uniform(.94, 1.06) * (1.07 if r.random() < .28 else 1), c + n * .02, n + Vector((r.uniform(-1, 1), r.uniform(-.3, 1), r.uniform(-1, 1))) * .5, r.uniform(.15, .22), .66, .34, r.random() * 6))
     body = core.copy(); body.data = core.data.copy(); bpy.context.collection.objects.link(body)
     o = soft_normals(join([body, *ls], 'bush'), core, .86); bpy.data.objects.remove(core); o['aci'] = 180
     return shade(o, lambda q: _tint(q, lo, hi, bl))
@@ -203,7 +203,7 @@ def build():
     sets = [[((0, .55, 0), (1.18, 1.05, 1.18)), ((.74, .30, .30), .74), ((-.72, .34, -.12), .76), ((.08, 1.28, .05), .74), ((-.22, .28, .78), .66), ((.15, .34, -.74), .66)],
             [((0, .28, 0), (1.42, .66, 1.32)), ((.98, .16, .22), (.72, .54, .70)), ((-1.0, .20, .0), (.74, .56, .72)), ((.12, .82, -.05), (.98, .58, .92)), ((-.25, .12, .86), (.72, .52, .60)), ((.3, .14, -.82), (.72, .52, .6))],
             [((0, .12, 0), (1.22, .62, 1.18)), ((.66, .05, .42), (.66, .5, .6)), ((-.68, .08, .30), (.66, .5, .62)), ((.02, .85, 0), (.56, .5, .56)), ((.02, 1.42, .0), (.86, .62, .84)), ((.05, 1.92, .0), (.5, .42, .5))]]
-    crowns = [crown(i, b, (120, 120, 126)[i], i + 1, (460, 460, 520)[i]) for i, b in enumerate(sets)]
+    crowns = [crown(i, b, (250, 250, 262)[i], i + 1, (900, 900, 1000)[i]) for i, b in enumerate(sets)]
     So, Lo = soil(), locked()
     for o in (So, Lo): o['aci'] = 62
     for o in (T, S, Q, Bu, So, Lo): ao([o], .5, .6, rays=20, ground=o in (T, S, Q, Bu))
