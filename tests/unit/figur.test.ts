@@ -4,7 +4,8 @@ import { TRADER_LOOK } from '../../src/data/daily';
 import { GUESTS } from '../../src/data/guests';
 import type { Wearable } from '../../src/data/wearables';
 import { Critter, figureOf } from '../../src/world/critter';
-import { loadModels } from '../../src/render/models';
+import { loadModels, modelGeo, modelNames } from '../../src/render/models';
+import { mirrored } from '../../src/world/face';
 import { Figure } from '../../src/world/figure';
 
 // Yüzey dokuları modülle birlikte yüklenmeye başlar; tarayıcı yokken boş bir resim yeter.
@@ -14,6 +15,9 @@ vi.hoisted(() => {
 
 const ALL: Wearable[] = ['scarf', 'beanie', 'mittens', 'booties'];
 const count = (f: Figure): number => { let n = 0; f.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.visible) n++; }); return n; };
+/** Takılı ve görünür örgü parçası sayısı (adı w_ ile başlayan modeller). */
+const knit = () => new Set(modelNames().filter((n) => n.startsWith('w_')).flatMap((n) => [modelGeo(n), mirrored(n)]));
+const worn = (f: Figure): number => { const k = knit(); let n = 0; f.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.visible && k.has((o as THREE.Mesh).geometry)) n++; }); return n; };
 
 describe('karakterler', () => {
   beforeAll(loadModels);
@@ -27,11 +31,16 @@ describe('karakterler', () => {
     for (const id of ['nine', ...GUESTS.map((g) => g.id)] as const) {
       const f = new Figure(id as ConstructorParameters<typeof Figure>[0], false);
       const bare = count(f);
-      f.setWorn(['scarf']);
-      expect(count(f), id).toBe(bare + 1);
+      // Her hediye tek başına da görünür (bere şapkanın yerini alır, eldiven ve patik çifttir).
+      const hat = Number(['nine', 'diken', 'pamuk', 'virak', 'findik', 'mirnav'].includes(id));
+      for (const [w, n] of [['scarf', 1], ['beanie', 1 - hat], ['mittens', 2], ['booties', 2]] as const) {
+        f.setWorn([w]);
+        expect(count(f), `${id} ${w}`).toBe(bare + n);
+        expect(worn(f), `${id} ${w}`).toBeGreaterThan(0);
+      }
       f.setWorn(ALL);
       const full = count(f);
-      expect(full, id).toBeGreaterThan(bare + 3);
+      expect(full, id).toBe(bare + 6 - hat);
       f.setWorn([...ALL].reverse());
       expect(count(f), id).toBe(full);
       f.setWorn([]);
