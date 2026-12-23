@@ -57,9 +57,10 @@ export const isSnowy = (): boolean => snowy;
 const SNOW_BODY = /* glsl */ `
 {
   float up = normalize(vSnowN).y;
-  // Üç yönlü gürültü: dik yamaçta (çatı kenarı) çizgi çizgi uzamaz.
+  // Üç yönlü gürültü: dik yamaçta (çatı kenarı) çizgi çizgi uzamaz. İnce olanı yükseklikle ters yönlere kayar: yalnız
+  // kuzeydoğuya bakan yamaçta uzar, orası da kameradan görünmez.
   vec3 sp = vSWPos * 1.9;
-  float n = (wnoise(sp.zy) * vSWW.x + wnoise(sp.xz) * vSWW.y + wnoise(sp.xy) * vSWW.z) * 0.66 + wnoise((vSWPos.xz + vSWPos.y * 1.3) * 5.1) * 0.34;
+  float n = (wnoise(sp.zy) * vSWW.x + wnoise(sp.xz) * vSWW.y + wnoise(sp.xy) * vSWW.z) * 0.66 + wnoise(vSWPos.xz * 5.1 + vec2(vSWPos.y, -vSWPos.y) * 4.4) * 0.34;
   float k = smoothstep(0.42, 0.62, up + (n - 0.5) * (0.26 + (1.0 - uSnow) * 1.9) - (1.0 - uSnow) * 0.72);
   k *= 1.0 - smoothstep(0.35, 0.75, vRoof);
   vec3 sc = mix(vec3(0.66, 0.78, 0.95), vec3(0.93, 0.965, 1.0), smoothstep(0.42, 0.92, up + (n - 0.5) * 0.16));

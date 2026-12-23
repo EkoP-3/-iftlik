@@ -24,7 +24,7 @@ import { FACTORY_POS } from './layout';
  * - smoke: duman / buhar çıkan nokta
  */
 interface FactoryLookDef {
-  sign: { color: string; y: number; z: number };
+  sign: { color: string; x?: number; y: number; z: number };
   top: number;
   lot: number;
   obstacles: [dx: number, dz: number, r: number][];
@@ -34,8 +34,8 @@ interface FactoryLookDef {
 
 export const FACTORY_LOOK: Record<FactoryId, FactoryLookDef> = {
   mill: {
-    sign: { color: '#8a5cc9', y: 2.16, z: 1.78 }, top: 5.6, lot: 1,
-    obstacles: [[0, 0, 1.75], [1.5, 0.9, 0.5], [-1.45, 1.25, 0.42]],
+    sign: { color: '#8a5cc9', x: 1.5, y: 0.92, z: 2.1 }, top: 5.6, lot: 1, // tabela yerde: yukarısı kanatların dairesi
+    obstacles: [[0, 0, 1.75], [1.5, 0.9, 0.5], [1.5, 1.95, 0.55], [-1.45, 1.25, 0.42]],
     mover: { model: 'ws_mill_sails', at: [0, 3.35, 1.85], anim: 'spin' },
   },
   bakery: {
@@ -93,7 +93,7 @@ export class FactoryView {
     this.building.add(worldMesh(modelGeo(`ws_${id}`), { hides: true, open: true }));
     const s = sign(label, look.sign.color);
     s.scale.setScalar(0.6);
-    s.position.set(0, look.sign.y, look.sign.z);
+    s.position.set(look.sign.x ?? 0, look.sign.y, look.sign.z);
     this.building.add(s);
     if (look.mover) {
       this.mover = worldMesh(modelGeo(look.mover.model));

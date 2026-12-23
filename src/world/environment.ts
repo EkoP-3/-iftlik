@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BEACH_OUT, buildBeach, buildWater } from './water';
+import { BEACH_OUT, buildBeach, buildFloes, buildWater } from './water';
 import { bendNear } from './ambient';
 import { setSurf, tagWood } from '../render/surfaces';
 import { seasonLook } from './season';
@@ -276,10 +276,13 @@ export function buildEnvironment(): Environment {
   group.add(grass, dirt);
 
   // Su (iki adanın kıyısında köpük) ve kumsal
-  group.add(buildWater([
+  const shores = [
     { x: 0, z: 0, r: R + BEACH_OUT },
     { x: VALLEY_CENTER.x, z: VALLEY_CENTER.z, r: VALLEY_RADIUS + BEACH_OUT },
-  ], snowy));
+  ];
+  group.add(buildWater(shores, snowy));
+  // Buz parçaları köprünün altına ve iki adanın arasındaki dar suya girmez.
+  if (snowy) group.add(buildFloes(shores, (x, z) => shores.every((s) => Math.hypot(x - s.x, z - s.z) > s.r + 1.5) && (Math.abs(x) > 6 || z > 0 || z < VALLEY_CENTER.z)));
   group.add(buildBeach(R));
 
   const contact = outdoorContact();

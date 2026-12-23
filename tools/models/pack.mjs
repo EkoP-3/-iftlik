@@ -20,7 +20,7 @@ const RULES = [
   [/^(p_|n_|g_|w_|cow_|chicken)/, { e: [0.002, 0.008, 0.028], s: 0.04 }],
   [/^(crop_|flower_|grass_|mushroom_|t_apples|t_blossoms|t_sapling|egg)/, { e: [0.003, 0.014, 0.05], s: 0.05 }],
   // Işıksız parlayan parçalar: renk geçişi görüntünün kendisidir, sadeleştirme onu korur.
-  [/_glow$|^ba_(halo|heart$|trap_in|(soil|herd|craft|shore)_)/, { e: [0.003, 0.012, 0.04], s: 0.07, color: 1.4 }],
+  [/_glow$|^da_isin|^ba_(halo|heart$|trap_in|(soil|herd|craft|shore)_)/, { e: [0.003, 0.012, 0.04], s: 0.07, color: 1.4 }],
   [/^house$/, { e: [0.005, 0.016, 0.055], see: [0.016, 0.045], s: 0.08 }],
   [/./, { e: [0.005, 0.018, 0.06], see: [0.018, 0.045], s: 0.07 }],
 ];
@@ -54,7 +54,9 @@ function roofOf(v, n) {
     const x = Math.round(v.pos[k * 3] / C + 2048), z = Math.round(v.pos[k * 3 + 2] / C + 2048), y = v.pos[k * 3 + 1];
     let hit = 0, all = 0;
     for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { all++; if ((top.get(key(x + i, z + j)) ?? -9) > y + 0.22) hit++; }
-    out[k] = Math.round((hit / all) * 15) * 17;
+    // Baca ağzı (isli, kapkara yüzey) sıcaktır: kar tutmaz.
+    const soot = v.col[k * 3] * 0.3 + v.col[k * 3 + 1] * 0.6 + v.col[k * 3 + 2] * 0.1 < 0.055 && v.nor[k * 3 + 1] > 0.5 && y > 3.5;
+    out[k] = soot ? 255 : Math.round((hit / all) * 15) * 17;
   }
   return out;
 }

@@ -33,6 +33,15 @@ def disc_up(p, R, c0, c1, n=10, puff=.0):
     p = Vector(p); return fan(p + Vector((0, puff, 0)), [p + pol(-k * TAU / n, R, 0) for k in range(n)], c0, c1, (0, 1, 0))
 
 
+def bands(rows, cols, hint=(0, 1, 0), d=.004):
+    """Geniş düz yüzeyde renk geçişi. Her şerit ayrı parça: derlemedeki sadeleştirme (tools/models) düz yüzeydeki geçişi yutmasın.
+    Sonraki şerit öncekinin altına biraz girer; arada çatlak görünmez."""
+    h = Vector(hint).normalized() * d; out = []
+    for i in range(len(rows) - 1):
+        A = [Vector(p) - h * i for p in rows[i]]; B_ = [Vector(p) - h * i for p in rows[i + 1]]; A = [a.lerp(b, -.10) for a, b in zip(A, B_)] if i else A; out.append(patch([A, B_], [cols[i], cols[i + 1]], hint))
+    return out
+
+
 def pot(r=.13, h=.2, c=TERRA, soil=True, seg=12):
     """Saksı, taban y=0; toprağın üstü h*.9."""
     d = _rgb(c); b = lathe(c, [(r * .62, 0), (r * .70, h * .02), (r * .90, h * .70), (r * 1.04, h * .72), (r * 1.08, h * .80), (r * 1.06, h * .97), (r * .92, h), (r * .88, h * .86)], seg=seg)

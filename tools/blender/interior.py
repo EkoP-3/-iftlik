@@ -456,8 +456,8 @@ def snail():
 
 def outside(G):
     """Eşik ve çevresi: kısa kütükler, basamak taşı, yosun ve mantarlar; dışı yumuşak karanlık."""
-    ps = []; cs = ((6.42, 0x7a6048), (7.0, 0x7a6048), (7.5, 0x655048), (8.3, 0x4c3f45), (9.4, 0x393040), (10.8, 0x2f2537), (12.2, BG), (16., BG)); m = 48
-    G.append(patch([[(q * CO(-k * TAU / m), -.05 - .02 * (q - 6.4), q * SI(-k * TAU / m)) for k in range(m + 1)] for q, _ in cs], [[_rgb(c) * (1 + (.10 * math.sin(k * 2.3) if i < 3 else 0)) for k in range(m + 1)] for i, (_, c) in enumerate(cs)], (0, 1, 0)))
+    ps = []; cs = ((6.42, 0x7a6048), (7.0, 0x7a6048), (7.5, 0x655048), (8.3, 0x4c3f45), (9.4, 0x393040), (10.8, 0x2f2537), (12.2, BG)); m = 48
+    G += bands([[(q * CO(-k * TAU / m), -.05 - .02 * (q - 6.4), q * SI(-k * TAU / m)) for k in range(m + 1)] for q, _ in cs], [[_rgb(c) * (1 + (.10 * math.sin(k * 2.3) if i < 3 else 0)) for k in range(m + 1)] for i, (_, c) in enumerate(cs)])
     ps += [plank(OAK_D, (0, -.045, 6.36), (1.92, .10, .30), seed=3, bevel=.03, seg=2), plank(OAK, (0, .0, 6.24), (1.86, .06, .14), seed=5, bevel=.02)]
     ps += [stone_((-.03, -.02, 6.72), (.86, .10, .40), 1.1, 0xe3d6c2, 16, ry=.04), stone_((.22, -.04, 7.32), (.50, .085, .27), 2.4, 0xd8cbb8, 12, ry=-.12), stone_((-.42, -.05, 7.80), (.36, .07, .23), 4.2, 0xc6b7a4, 11, ry=.2)]
     for s in (-1, 1):
