@@ -16,7 +16,6 @@ interface Shot { key: string; who: Who; mood: Mood; worn: readonly Wearable[]; h
 
 /** Kenar uzunluğu (piksel). En büyük kullanım 92 birim: 3x ekranda 276 piksel. */
 const SIZE = 288;
-const MOODS: Mood[] = ['happy', 'neutral', 'love', 'surprised', 'sad', 'wink'];
 
 /** Kadraj: bakılan yükseklik, görünen yarı yükseklik, gövdenin yana dönüşü. */
 const FRAME: Record<Who, [y: number, half: number, yaw: number]> = {
@@ -58,8 +57,6 @@ function ask(s: Omit<Shot, 'key' | 'tries'>): string {
 export function portraitHtml(who: Who, mood: Mood, o: { worn?: readonly Wearable[]; hat?: string; bg: string }, draw: () => string): string {
   const worn = o.worn ?? [], hat = o.hat ?? '';
   const key = ask({ who, mood, worn, hat, bg: o.bg, urgent: !soft });
-  // Konuşma sürerken ifade değişecektir: ötekiler boş karelerde hazırlanır.
-  for (const m of MOODS) if (m !== mood) ask({ who, mood: m, worn, hat, bg: o.bg, urgent: false });
   const url = done.get(key);
   if (url) return img(url);
   const near = last.get(personKey(who, worn, hat));
@@ -193,9 +190,22 @@ function extras(g: CanvasRenderingContext2D, mood: Mood): void {
   if (mood === 'love') { heart(83, 27, 6.2, 0.22); heart(16, 36, 4.6, -0.25); }
 }
 
-/** Resmi kodlar ve sayfadaki bekleyen yerlere koyar (kodlama kareden sonra). */
-function publish(s: Shot): void {
-  const src = studio!.canvas.toDataURL('image/webp', 0.92);
+/** Safari webp yazamaz (png verir, büyük olur): orada jpeg. */
+let format = 'image/webp';
+/** Tuvali tarayıcının kendi iş parçacığında kodlar: kare atlamaz. */
+function encode(s: Shot, end: () => void): void {
+  studio!.canvas.toBlob((b) => {
+    if (b && b.type !== format) format = 'image/jpeg';
+    if (!b) return end();
+    const r = new FileReader();
+    r.onload = () => { publish(s, r.result as string); end(); };
+    r.onerror = end;
+    r.readAsDataURL(b);
+  }, format, 0.92);
+}
+
+/** Hazır resmi saklar ve sayfadaki bekleyen yerlere koyar. */
+function publish(s: Shot, src: string): void {
   done.set(s.key, src);
   last.set(s.key.slice(0, s.key.lastIndexOf('|')), src);
   // Eski giysi ve şapkalar birikmesin.
@@ -223,7 +233,7 @@ export function installPortraits(renderer: THREE.WebGLRenderer): void {
           if (shoot(renderer, draw, s)) {
             const shot = s;
             busy = true; // tuval tek: kodlanmadan yenisi çekilmez
-            setTimeout(() => { busy = false; publish(shot); }, 0);
+            encode(shot, () => { busy = false; });
           } else if (s.tries++ < 5) queue.set(s.key, s);
         } catch (e) {
           // Çekim bu cihazda olmuyorsa çizimler kalır.
