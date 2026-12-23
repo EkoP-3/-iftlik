@@ -4,7 +4,7 @@ import { toon } from '../render/toon';
 
 /**
  * Deniz: kıyıda ıslak kum, sığda ışık ağı oynaşan turkuaz, açıkta dalga sırtlı mavi; düzensiz, nefes alan köpük.
- * Kışın kıyı buz tutar. Adalar daire olarak verilir (merkez x, z ve kıyı yarıçapı).
+ * Kışın kıyı yakınında birkaç buz parçası yüzer (buildFloes). Adalar daire olarak verilir (merkez x, z ve kıyı yarıçapı).
  */
 export const WATER_Y = -2.2;
 
@@ -75,11 +75,6 @@ export function buildWater(islands: { x: number; z: number; r: number }[], winte
         float line = (1.0 - smoothstep(0.03, 0.12, abs(d - wave))) * smoothstep(0.34, 0.52, rag + 0.12);
         float foam = max(hug, line * 0.75);
         col = mix(col, vec3(1.0), clamp(foam, 0.0, 1.0) * 0.9);
-        ${winter ? `// Kış: kıyıya yapışık ince buz, açığa doğru parça parça
-        float ice = wnoise(vWXZ * 0.85 + 5.0) * 0.6 + wnoise(vWXZ * 2.1) * 0.4;
-        float ik = smoothstep(0.0, 0.05, ice - 0.24 - d * 0.115);
-        vec3 icec = mix(vec3(0.80, 0.91, 0.97), vec3(0.95, 0.98, 1.0), smoothstep(0.05, 0.22, ice - 0.24 - d * 0.115));
-        col = mix(col, icec, ik * 0.92);` : ''}
         diffuseColor.rgb = col;
       }`);
   };
@@ -99,7 +94,73 @@ export function buildBeach(R: number): THREE.Mesh {
     new THREE.Vector2(R + 0.1, -2.02),
     new THREE.Vector2(R - 0.7, -1.75),
   ];
-  const mesh = new THREE.Mesh(new THREE.LatheGeometry(prof, 64), toon(0xf4dcab, { rim: 0, surf: 'sand', world: true, snow: 0.45 }));
+  const g = new THREE.LatheGeometry(prof, 64);
+  // Kış: kar kumsalın üst kenarında kalır, suya yakın ıslak kum açıktadır (roof: 1 = kar tutmaz).
+  const at = g.getAttribute('position'), dry = new Float32Array(at.count);
+  for (let i = 0; i < at.count; i++) dry[i] = THREE.MathUtils.smoothstep(Math.hypot(at.getX(i), at.getZ(i)), R - 0.55, R + 0.1) * 0.85;
+  g.setAttribute('roof', new THREE.BufferAttribute(dry, 1));
+  const mesh = new THREE.Mesh(g, toon(0xf4dcab, { rim: 0, surf: 'sand', world: true, snow: 0.95 }));
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/**
+ * Kışın kıyı açığında yüzen buz parçaları: birkaç küme, her biri yuvarlatılmış düzensiz levha; suya değen kenarı
+ * açık turkuaz, üstü karlı. Hepsi tek çizim, ağır ağır salınır.
+ */
+export function buildFloes(islands: { x: number; z: number; r: number }[], clear: (x: number, z: number) => boolean): THREE.Mesh {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], sway: number[] = [];
+  const top = new THREE.Color(0xfbfdff), bevel = new THREE.Color(0xdcf0fb), side = new THREE.Color(0xa6d8ee), wet = new THREE.Color(0xc4f0f4);
+  let s = 77;
+  const r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  const floe = (cx: number, cz: number, R: number, h: number) => {
+    const n = 11, ph = r() * 6.28, turn = r() * 6.28;
+    // Köşeleri kırık, kenarı yumuşak çokgen
+    const edge = Array.from({ length: n }, (_, i) => {
+      const a = turn + (i / n) * Math.PI * 2;
+      const q = R * (0.86 + 0.12 * Math.sin(a * 2 + ph) + 0.10 * Math.sin(a * 3 + ph * 2) + (r() - 0.5) * 0.08);
+      return [Math.cos(a) * q * 1.18, Math.sin(a) * q] as const;
+    });
+    // Halkalar: suyun üstündeki ıslak kenar, yan yüz, pah, üst
+    const rings: [k: number, y: number, c: THREE.Color, up: number][] = [[1.16, 0.012, wet, 1], [1.0, 0.016, wet, 1], [1.0, 0.02, side, 0.1], [0.97, h * 0.8, side, 0.25], [0.88, h, bevel, 0.8], [0.6, h + 0.015, top, 1], [0, h + 0.03, top, 1]];
+    const at = (ring: number, i: number) => { const [k, y, c, up] = rings[ring], [x, z] = edge[i % n]; const l = Math.hypot(x, z); return { p: [cx + x * k, y, cz + z * k], n: [(x / l) * (1 - up), up, (z / l) * (1 - up)], c }; };
+    const phase = r() * 6.28;
+    for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < n; i++) {
+      const A = at(j, i), B = at(j, i + 1), C = at(j + 1, i), D = at(j + 1, i + 1);
+      for (const v of [A, C, B, B, C, D]) { pos.push(...v.p); nor.push(...v.n); col.push(v.c.r, v.c.g, v.c.b); sway.push(phase); }
+    }
+  };
+  islands.forEach((isl, k) => {
+    const groups = k === 0 ? 9 : 6;
+    for (let g = 0; g < groups; g++) {
+      const a = (g / groups) * Math.PI * 2 + r() * 0.35, d = isl.r + 1.9 + r() * 1.2;
+      const x = isl.x + Math.cos(a) * d, z = isl.z + Math.sin(a) * d;
+      if (!clear(x, z)) continue;
+      const R = 0.62 + r() * 0.4;
+      floe(x, z, R, 0.17);
+      // Yanında bir iki kırık parça
+      const m = 1 + Math.floor(r() * 2);
+      for (let i = 0; i < m; i++) { const b = a + (r() - 0.5) * 2.4 + (i ? 1.6 : -1.2), q = R * 1.25 + 0.36; floe(x + Math.cos(b) * q * 1.1, z + Math.sin(b) * q, 0.2 + r() * 0.16, 0.11); }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('sway', new THREE.Float32BufferAttribute(sway, 1));
+  const shared = toon(0xffffff, { vertexColors: true, rim: 0 }), mat = shared.clone(); // toon ortaktır, kopyası değiştirilir
+  mat.onBeforeCompile = (sh, renderer) => {
+    shared.onBeforeCompile.call(mat, sh, renderer);
+    sh.uniforms.uDrift = timeUniform;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float sway;\nuniform float uDrift;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        transformed.y += 0.022 * sin(uDrift * 0.9 + sway) - 0.01;
+        transformed.xz += 0.07 * vec2(sin(uDrift * 0.23 + sway), cos(uDrift * 0.19 + sway * 1.7));`);
+  };
+  mat.customProgramCacheKey = () => `${shared.customProgramCacheKey()}|buz`;
+  const m = new THREE.Mesh(g, mat);
+  m.position.y = WATER_Y;
+  m.receiveShadow = true;
+  m.raycast = () => {};
+  return m;
 }

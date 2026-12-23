@@ -24,7 +24,7 @@ import { FACTORY_POS } from './layout';
  * - smoke: duman / buhar çıkan nokta
  */
 interface FactoryLookDef {
-  sign: { color: string; y: number; z: number };
+  sign: { color: string; x?: number; y: number; z: number };
   top: number;
   lot: number;
   obstacles: [dx: number, dz: number, r: number][];
@@ -93,7 +93,7 @@ export class FactoryView {
     this.building.add(worldMesh(modelGeo(`ws_${id}`), { hides: true, open: true }));
     const s = sign(label, look.sign.color);
     s.scale.setScalar(0.6);
-    s.position.set(0, look.sign.y, look.sign.z);
+    s.position.set(look.sign.x ?? 0, look.sign.y, look.sign.z);
     this.building.add(s);
     if (look.mover) {
       this.mover = worldMesh(modelGeo(look.mover.model));

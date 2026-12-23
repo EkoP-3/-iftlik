@@ -137,7 +137,7 @@ export const FARM_PLOT_COUNT = FARM_PLOTS.length;
 export const VALLEY_DECOR: [name: string, x: number, y: number, z: number, turn: number, size: number, round: number][] = [
   ['valley_lamp', 2.35, 0, -25.4, Math.PI, 0.45, 0.25],
   ['valley_lamp', -1.55, 0, -28.9, 0, 0.45, 0.25],
-  ['valley_bench', -3.1, 0, -26.9, 0.55, 1.0, 0.6],
+  ['valley_bench', -2.7, 0, -31.1, 0.5, 1.0, 0.6], // köprüden değirmene giden düz yol açık kalmalı
   ['heart_stone', 3.35, 0, -27.0, -0.35, 0.85, 0.6],
   ['reeds', -1.4, -1.95, -21.9, 0, 0, 0],
   ['reeds', 3.2, -1.95, -21.6, 1.9, 0, 0],

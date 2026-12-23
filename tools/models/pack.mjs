@@ -54,7 +54,9 @@ function roofOf(v, n) {
     const x = Math.round(v.pos[k * 3] / C + 2048), z = Math.round(v.pos[k * 3 + 2] / C + 2048), y = v.pos[k * 3 + 1];
     let hit = 0, all = 0;
     for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { all++; if ((top.get(key(x + i, z + j)) ?? -9) > y + 0.22) hit++; }
-    out[k] = Math.round((hit / all) * 15) * 17;
+    // Baca ağzı (isli, kapkara yüzey) sıcaktır: kar tutmaz.
+    const soot = v.col[k * 3] * 0.3 + v.col[k * 3 + 1] * 0.6 + v.col[k * 3 + 2] * 0.1 < 0.03 && v.nor[k * 3 + 1] > 0.5;
+    out[k] = soot ? 255 : Math.round((hit / all) * 15) * 17;
   }
   return out;
 }
