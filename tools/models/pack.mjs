@@ -16,6 +16,8 @@ import { readGlb, ready, shadowOf, simplify } from './simplify.mjs';
  * color: renk farkının ağırlığı. İlk uyan satır geçer.
  */
 const RULES = [
+  // Taçtaki elma ve çiçek küçük, yuvarlak parçadır: orta uzaklıkta biçimi bozulmasın.
+  [/^t_crown\d_/, { e: [0.003, 0.03, 0.07], see: [0.02, 0.036], s: 0.07 }],
   [/^t_crown|^bush/, { e: [0.006, 0.05, 0.13], see: [0.02, 0.036], s: 0.13, leafy: true }],
   [/^(p_|n_|g_|w_|cow_|chicken)/, { e: [0.002, 0.008, 0.028], s: 0.04 }],
   [/^(crop_|flower_|grass_|mushroom_|t_apples|t_blossoms|t_sapling|egg)/, { e: [0.003, 0.014, 0.05], s: 0.05 }],

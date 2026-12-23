@@ -353,13 +353,12 @@ def heart():
 
 
 def sprout():
-    """Kalbin tepesinden çıkan filiz: iki dolgun yaprak, minik papatya; dibinde altın kök halkası."""
+    """Kalbin tepesinden çıkan filiz: iki dolgun yaprak (papatyası ışıksız olan ba_heart'ta); dibinde altın kök halkası."""
     ps = []; y = 1.0 - .03
     for i, (x, h, c) in enumerate(((0, .34, 0x6cc25a),)): ps.append(stem(c, [(0, y - .05, 0), (.015, y + .12, .01), (-.01, y + h, .02)], [.050, .038, .028], 7))
     for s in (-1, 1):
         b = Vector((0, y + .20, .02)); P_ = [b, b + Vector((s * .10, .13, .01)), b + Vector((s * .23, .26, .03)), b + Vector((s * .37, .33, .06)), b + Vector((s * .46, .33, .08))]; o = pad(0x58b356, 0xb2ea86, P_, [.022, .085, .110, .070, 0], .30, side=(-s * .55, .45, 1), vein=0xdcf7b8); ps.append(o)
         ps.append(stem(0xd3f3ae, [p + Vector((0, .048, .010)) for p in P_[:4]], [.012, .012, .010, .004], 4))
-    ps += [x for x in blossom((-.01, y + .40, .05), .115, 0xffffff, 0xffcf3a, (0, .45, 1), 6)]
     for k in range(5): a = k * TAU / 5 + .3; ps.append(stem(0xf2c25a, [(.05 * CO(a), y + .02, .05 * SI(a)), (.12 * CO(a), y - .005 + .02 * abs(CO(a)), .13 * SI(a)), (.20 * CO(a), y + .045 * abs(CO(a)) + .01, .22 * SI(a))], [.030, .024, .010], 5, True))
     return at(ps, rot=(TILT, 0, 0), scale=HS)
 
@@ -420,7 +419,7 @@ def build():
     g = join(G, 'ba_glow'); g['aci'] = 180; S = Vector((2, 10, 7)).normalized()
     cull(o, small=.03, ground=False, sun=S); cull(g, blockers=[o], small=9, ground=False); out = [o, g]
     for k, v in lit_.items(): x = join(v, k); x['aci'] = 180; out.append(cull(x, blockers=[o], small=9, ground=False))
-    h = join(heart(), 'ba_heart'); h['aci'] = 180; l = join(sprout(), 'ba_heart_leaf'); l['aci'] = 60; ao([l], .5, .4, rays=16, ground=False); hl = join(halo(), 'ba_halo'); hl['aci'] = 180
+    h = join(heart() + at(blossom((-.01, .97 + .40, .05), .125, 0xfffdf6, 0xffc93a, (0, .45, 1), 6), rot=(TILT, 0, 0), scale=HS), 'ba_heart'); h['aci'] = 180; l = join(sprout(), 'ba_heart_leaf'); l['aci'] = 60; ao([l], .5, .22, rays=16, ground=False); hl = join(halo(), 'ba_halo'); hl['aci'] = 180
     t = join(trap(), 'ba_trap'); t['aci'] = 50; ti = join(trap_in(), 'ba_trap_in'); ti['aci'] = 180; tl = join(trap_lid(), 'ba_trap_lid'); tl['aci'] = 50; ao([t], .5, .5, rays=16, blockers=[]); ao([tl], .4, .45, rays=16, ground=False)
     return out + [h, l, hl, cull(t, small=.01, sun=S), ti, tl]
 
