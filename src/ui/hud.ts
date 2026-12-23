@@ -623,6 +623,27 @@ export class Hud {
       else wrap.appendChild(t);
       this.armToast(t, q.ms);
     }
+    this.liftToasts();
+  }
+
+  private dlg: HTMLElement | null = null;
+
+  /** Küçük ekranda uzun konuşma kartı bildirimlere kadar yükselirse bildirimler yukarı kayar, sözün üstüne binmez. */
+  private liftToasts(): void {
+    if (!this.dlg) {
+      this.dlg = this.root.querySelector<HTMLElement>('.dialog');
+      if (!this.dlg) return;
+      new MutationObserver(() => this.liftToasts()).observe(this.dlg, { attributes: true, attributeFilter: ['class'] });
+      new ResizeObserver(() => this.liftToasts()).observe(this.dlg);
+    }
+    const wrap = this.el.toasts, sheet = this.dlg.querySelector<HTMLElement>('.dlg-sheet')!;
+    let lift = 0;
+    if (this.dlg.classList.contains('open')) {
+      const portrait = this.dlg.classList.contains('you') ? 0 : 34; // solda karttan taşan portre
+      const over = wrap.offsetTop + wrap.offsetHeight + 6 - (this.dlg.offsetTop + sheet.offsetTop - portrait);
+      lift = Math.max(0, Math.min(over, wrap.offsetTop - this.inset.top - 8));
+    }
+    wrap.style.translate = `0 ${-Math.round(lift)}px`;
   }
 
   private armToast(t: HTMLElement, ms: number): void {
