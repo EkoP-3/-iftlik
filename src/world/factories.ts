@@ -47,13 +47,13 @@ export const FACTORY_LOOK: Record<FactoryId, FactoryLookDef> = {
     sign: { color: '#4f94d6', y: 1.7, z: 1.4 }, top: 4.6, lot: 0.85,
     obstacles: [[-0.65, 0, 1.3], [0.65, 0, 1.3], [-1.8, 0.65, 0.45], [1.72, 0.85, 0.42], [1.15, 1.62, 0.34]],
     mover: { model: 'ws_creamery_dasher', at: [1.72, 0.92, 0.85], anim: 'bob' },
-    smoke: { at: [0.72, 3.92, -0.55], rise: 1.6, size: 0.3, color: 0xf4fbff },
+    smoke: { at: [0.72, 3.92, -0.55], rise: 1.7, size: 0.36, color: 0xf4fbff },
   },
   jam: {
     sign: { color: '#e8505f', y: 1.98, z: 1.66 }, top: 4.7, lot: 0.85,
     obstacles: [[-0.7, -0.1, 1.3], [0.7, -0.1, 1.3], [-1.9, 0.7, 0.5], [1.92, 0.75, 0.5]],
     mover: { model: 'ws_jam_lid', at: [1.92, 1.12, 0.75], anim: 'bob' },
-    smoke: { at: [1.92, 1.25, 0.75], rise: 1.5, size: 0.28, color: 0xffd6e2 },
+    smoke: { at: [1.92, 1.25, 0.75], rise: 1.6, size: 0.34, color: 0xffd6e2 },
   },
 };
 

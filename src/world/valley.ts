@@ -3,10 +3,11 @@ import { buildBeach } from './water';
 import { tagWood } from '../render/surfaces';
 import { seasonLook } from './season';
 import { ease, tween } from '../core/tween';
-import { G, seeded, worldMesh } from '../render/build';
+import { seeded, worldMesh } from '../render/build';
 import { outdoorContact } from '../render/contact';
 import { Flock } from '../render/flock';
 import { modelGeo } from '../render/models';
+import { CloudBank } from '../render/smoke';
 import { toon, worldToon } from '../render/toon';
 import { fallenLeaves, fenceGeometry, flowerFlocks, grassTufts, islandTop, pathMesh, scatterExtras, sign, type Obstacle } from './environment';
 import {
@@ -17,8 +18,8 @@ import { bushGeometry, decorTree } from './trees';
 
 /**
  * Arka Vadi: ana adanın kuzeyinde, köprüyle bağlanan ikinci küçük ada.
- * Kalp uyanana kadar köprü kırıktır ve vadinin üstünde sis durur; uyanınca köprü
- * kök ve çiçeklerle onarılır, sis dağılır.
+ * Kalp uyanana kadar köprü kırıktır ve vadinin üstünü bulutlar örter; uyanınca köprü
+ * kök ve çiçeklerle onarılır, bulutlar iki yana süzülüp dağılır.
  */
 function islandMeshes(): THREE.Object3D[] {
   const R = VALLEY_RADIUS;
@@ -46,8 +47,7 @@ export class ValleyView {
   readonly obstacles: Obstacle[] = [];
   private broken: THREE.Mesh;
   private fixed: THREE.Mesh;
-  private mist: THREE.Mesh[] = [];
-  private mistMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, depthWrite: false });
+  private mist: CloudBank;
   private closedSign: THREE.Group;
   private open = false;
 
@@ -134,17 +134,14 @@ export class ValleyView {
     fallenLeaves(this.group, spots, r);
     scatterExtras(this.group, 5, spots, (pad) => place(pad, 3), r);
 
-    // Sis: vadinin üstünde yumuşak bulut kümeleri (kalp uyanınca dağılır)
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const d = i === 0 ? 0 : 4 + r() * 4;
-      const m = new THREE.Mesh(G.sphereLow, this.mistMat);
-      m.position.set(VALLEY_CENTER.x + Math.cos(a) * d, 1.6 + r() * 1.2, VALLEY_CENTER.z + Math.sin(a) * d);
-      m.scale.set(4 + r() * 2, 2 + r(), 4 + r() * 2);
-      m.renderOrder = 2;
-      this.mist.push(m);
-      this.group.add(m);
-    }
+    // Vadiyi örten kabarık bulutlar: kenarda alçak bir halka, ortada yüksek bir küme.
+    const puffs = Array.from({ length: 40 }, (_, i) => {
+      const outer = i < 22;
+      const a = ((outer ? i / 22 : i / 7) + r() * 0.04) * Math.PI * 2, d = outer ? 8.4 + r() * 1.8 : 2 + r() * 4.6;
+      return { x: Math.cos(a) * d, y: outer ? 0.7 + r() * 0.7 : 1.5 + r() * 1.3, z: Math.sin(a) * d, size: (outer ? 1.6 : 2.2) + r() * 0.8 };
+    });
+    this.mist = new CloudBank(VALLEY_CENTER, puffs);
+    this.group.add(this.mist.mesh);
 
     // Köprü başında tabela
     this.closedSign = new THREE.Group();
@@ -166,37 +163,17 @@ export class ValleyView {
     if (open === this.open) return;
     this.open = open;
     this.closedSign.visible = !open;
-    if (!open) {
-      this.broken.visible = true;
-      this.fixed.visible = false;
-      this.mistMat.opacity = 0.88;
-      for (const m of this.mist) m.visible = true;
-      return;
-    }
-    if (!animate) {
-      this.broken.visible = false;
-      this.fixed.visible = true;
-      for (const m of this.mist) m.visible = false;
-      return;
-    }
-    // Köprü ortadan yanlara doğru "büyür", sis yavaşça dağılır.
-    this.fixed.visible = true;
+    this.broken.visible = !open || animate;
+    this.fixed.visible = open;
+    this.mist.set(open && !animate ? 1 : 0);
+    if (!open || !animate) return;
+    // Köprü ortadan yanlara doğru "büyür", bulutlar sırayla dağılır.
     this.fixed.scale.set(1, 1, 0.01);
     this.fixed.position.z = (BRIDGE_Z0 + BRIDGE_Z1) / 2 * 0.99;
     tween(1.4, (v) => {
       this.fixed.scale.set(1, 1, Math.max(0.01, v));
       this.fixed.position.z = ((BRIDGE_Z0 + BRIDGE_Z1) / 2) * (1 - v);
     }, { ease: ease.outBack, done: () => { this.broken.visible = false; } });
-    tween(2.6, (v) => {
-      this.mistMat.opacity = 0.88 * (1 - v);
-      for (const m of this.mist) m.position.y += 0.01;
-    }, { ease: ease.inOutSine, done: () => { for (const m of this.mist) m.visible = false; } });
-  }
-
-  update(time: number): void {
-    if (this.open) return;
-    this.mist.forEach((m, i) => {
-      m.position.x += Math.sin(time * 0.3 + i) * 0.003;
-    });
+    tween(3.2, (v) => this.mist.set(v), { ease: ease.linear });
   }
 }
