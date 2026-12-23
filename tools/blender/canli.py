@@ -212,6 +212,45 @@ def kirpikli(yz, x, y, w, h, derin, sx, renk=GOZ, one=.35, gomme=.25, tuy=2, r=.
     return [eksen(o, c, n) for o in out]
 
 
+def acik_agiz(yz, ust, alt, nu=16, nv=5, ic=0x9c3340, dil=0xff8f95, dis=None, hat=AGIZ, r=.010, lift=.003):
+    """Gülen açık ağız: ust ve alt, t (-1..1) -> (x,y) eğrileri. dis: üst diş rengi. Kenarı çizgiyle kapanır."""
+    def f(u, v):
+        t = 2 * u - 1; a, b = ust(t), alt(t)
+        return yz.on(a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, lift)[0]
+    def rk(u, v):
+        t = abs(2 * u - 1)
+        if dis is not None and v < .36 and t < .86: return dis
+        return dil if v > .62 and t < .62 else ic
+    V = [0, .32, .37, .60, .8, 1] if dis is not None else [0, .3, .56, .66, 1]
+    T = [-1 + 2 * i / 12 for i in range(13)]
+    kal = lambda t: r * (.5 if abs(t) > .99 else 1)
+    return [izgara(0, f, nu, V, False, rk), cizgi(yz, hat, [ust(t) for t in T], [kal(t) * 1.15 for t in T], 1, 5),
+            cizgi(yz, hat, [alt(t) for t in T], [kal(t) * .8 for t in T], 1, 5)]
+
+
+def yama(yz, renk, x, y, w, h, roll=0.0, lift=.005, seg=18, sekil=None):
+    """Yüze önden oturan keskin kenarlı elips leke (maske, göz çevresi). sekil(a) yarıçap çarpanı verir."""
+    ca, sa = math.cos(roll), math.sin(roll)
+    def f(u, v):
+        a = 2 * math.pi * u; k = max(v, .02) * (sekil(a) if sekil else 1)
+        q, r = w * k * math.cos(a), h * k * math.sin(a)
+        return yz.on(x + q * ca - r * sa, y + q * sa + r * ca, lift if v < .99 else -.004)[0]
+    return izgara(renk, f, seg, [0, .5, .93, 1], True, lambda u, v: renk)
+
+
+def cizgili(yz, renk, c, yonler, en, n=7, lift=.006):
+    """Yüzeye sarılan sivri uçlu şerit (kaplan çizgisi). yonler: c merkezinden bakış yönleri; en: yarı genişlik."""
+    c = Vector(c); q = egri([list(Vector(d).normalized()) for d in yonler], max(1, n // (len(yonler) - 1)))
+    m = len(q) - 1
+    def f(u, v):
+        i = round(u * m); d = Vector(q[i]).normalized(); t = Vector(q[min(i + 1, m)] - q[max(i - 1, 0)]).normalized()
+        yan = d.cross(t).normalized(); k = en * (math.sin(math.pi * min(1, .06 + u * .94)) ** .6 if 0 < u < 1 else .05)
+        e = (d + yan * k * (2 * v - 1)).normalized()
+        h = yz.t.ray_cast(P(c + e * 2), P(-e))
+        return (_g(h[0]) if h[0] is not None else c + e * .3) + e * (lift if v == .5 else -.001)
+    return izgara(renk, f, m, 2, False, lambda u, v: renk)
+
+
 def kubbe(color, seg=16, rings=3, etek=.3):
     """Öne (+z) bakan yarım küre, arkası açık (yüzeye gömülür). Göz, burun, benek için az üçgenli parça."""
     prof = ([(.96, -etek)] if etek else []) + [(1, 0)] + [(math.cos(a), math.sin(a)) for a in [math.pi / 2 * k / rings for k in range(1, rings)]] + [(0, 1)]
