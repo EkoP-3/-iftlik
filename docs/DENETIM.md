@@ -36,7 +36,8 @@ sipariş ve ikramın o an yapılabildiğini denetler. Kısa hâli her `npm test`
 
 Denetim aracı: `npm run build && npm run ekran` (dört ekran: 390×844 çentikli, 360×640, yatay 844×390 çentikli, 1280×720; 65'er sahne).
 Her sahnenin görüntüsünü `build/ekran/` altına koyar ve kendisi ölçer: ekrandan taşma, kesik yazı, 44 pikselden küçük dokunma alanı,
-11,5 pikselden küçük yazı, birbirine binen parçalar, karakteri örten düğme. Başta ekran başına 570–790 bulgu vardı.
+11,5 pikselden küçük yazı, birbirine binen parçalar, karakteri örten düğme. Başta ekran başına 570–790 bulgu vardı; şimdi dört
+ekranda toplam 4 (birkaç saniyelik bildirimin bir balona değmesi).
 
 | Önem | Bulgu | Durum |
 | --- | --- | --- |

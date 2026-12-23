@@ -183,7 +183,7 @@ function masteryTab(game: Game): string {
       <div class="ms-mid"><div class="ms-name">${itemName(id)} ${tag}<span class="ms-stars">${stars(st)}</span></div>
         ${next ? `${bar(n, next)}<small>${fmt(n)}/${fmt(next)} · Sonraki: ${perks[st]}</small>` : `<small class="ms-max">Usta! ${perks.join(' · ')}</small>`}</div></div>`;
   }).join('');
-  return `<div class="bk-note">Bir ürünü topladıkça ustalaşırsın. Her yıldız kalıcı bonus ve elmas verir (<span style="white-space:nowrap">${ICONS.gem}1 / 3 / 5</span>).</div><div class="bk-card">${rows}</div>`;
+  return `<div class="bk-note">Bir ürünü topladıkça ustalaşırsın. Her yıldız kalıcı bonus ve elmas verir <span style="white-space:nowrap">(${ICONS.gem}1 / 3 / 5).</span></div><div class="bk-card">${rows}</div>`;
 }
 
 /** Dostlar: her misafirin kalpleri, öğrenilen hediyeler ve sıradaki ödül. */
