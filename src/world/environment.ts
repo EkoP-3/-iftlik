@@ -354,7 +354,7 @@ export function buildEnvironment(): Environment {
   const onPath = (x: number, z: number, d: number) => pathPoints.some(([px, pz]) => Math.hypot(px - x, pz - z) < d);
 
   // Pazar tezgâhı ve güçlendirme dükkânı
-  const stand = (at: THREE.Vector3, geo: () => THREE.BufferGeometry, model: string, text: string, color: string) => {
+  const stand = (at: THREE.Vector3, geo: () => THREE.BufferGeometry, model: string, text: string, color: string, side: [x: number, z: number, r: number][]) => {
     const g = new THREE.Group();
     g.name = model;
     const mesh = vcMesh(hasModel(model) ? modelGeo(model) : tagWood(geo()), vc());
@@ -365,10 +365,12 @@ export function buildEnvironment(): Environment {
     g.position.copy(at);
     group.add(g);
     obstacles.push({ x: at.x, z: at.z, r: 1.7 });
+    // Modelin yanındaki eşya (kasa, çuval, fıçı): tools/blender/stalls.py
+    if (hasModel(model)) for (const [x, z, rr] of side) obstacles.push({ x: at.x + x, z: at.z + z, r: rr });
     contact.add(at.x, at.z + 0.1, 2.3, 1.35, 1);
   };
-  stand(MARKET_POS, () => stall(0xff6b6b, 0xffffff, [0xffd45c, 0xff8a2b, 0xff4d6a]), 'stall_market', 'PAZAR', '#ff6b6b');
-  stand(SHOP_POS, () => stall(0x5aa8ff, 0xffffff, [0xb48cff, 0x7be0c3, 0xffd45c]), 'stall_shop', 'DÜKKAN', '#5aa8ff');
+  stand(MARKET_POS, () => stall(0xff6b6b, 0xffffff, [0xffd45c, 0xff8a2b, 0xff4d6a]), 'stall_market', 'PAZAR', '#ff6b6b', [[-1.8, 0.62, 0.3], [1.33, 1.02, 0.3]]);
+  stand(SHOP_POS, () => stall(0x5aa8ff, 0xffffff, [0xb48cff, 0x7be0c3, 0xffd45c]), 'stall_shop', 'DÜKKAN', '#5aa8ff', [[1.72, 0.74, 0.34], [-1.45, 0.98, 0.42]]);
 
   // Mandıra: kırmızı ahır, kapısı güneye (oyuncuya) bakar; içeri girilir.
   const b = new THREE.Group();

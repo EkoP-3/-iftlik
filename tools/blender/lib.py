@@ -50,8 +50,43 @@ def place(o, pos=(0, 0, 0), rot=(0, 0, 0), scale=1):
     m = Matrix.Translation(Vector(pos)) @ Euler(rot, 'XYZ').to_matrix().to_4x4() @ Matrix.Diagonal((*s, 1))
     B4 = B.to_4x4()
     o.data.transform(B4 @ m @ B4.inverted())
+    if 'yn' in o.data.attributes:  # yumuşak normal hedefi de döner
+        r = np.array((B4 @ Matrix.Translation((0, 0, 0)) @ Euler(rot, 'XYZ').to_matrix().to_4x4() @ B4.inverted()).to_3x3())
+        _set_yn(o, _get_yn(o) @ r.T)
     if s[0] * s[1] * s[2] < 0:
         o.data.flip_normals()
+    return o
+
+
+def _get_yn(o):
+    a = np.zeros(len(o.data.vertices) * 3, np.float32)
+    if 'yn' in o.data.attributes: o.data.attributes['yn'].data.foreach_get('vector', a)
+    return a.reshape(-1, 3)
+
+
+def _set_yn(o, n):
+    at = o.data.attributes.get('yn') or o.data.attributes.new('yn', 'FLOAT_VECTOR', 'POINT')
+    at.data.foreach_set('vector', np.asarray(n, np.float32).ravel())
+
+
+def soften(o, to, k=.7):
+    """Yumuşak normal: köşeler kendi yüzü yerine kütlenin normaliyle aydınlanır (yaprak kümesi kırık cam gibi parlamaz).
+    to: kütlenin merkezi (kubbe gibi dışa bakar) ya da fn(g: Nx3) -> yön Nx3. k: 0 kendi normali, 1 yalnız kütleninki (sayı ya da N).
+    Bilgi köşede taşınır (join ve place korur), `finish` uygular. Bitmiş nesneyi set_coords ile döndürürsen sonra çağır."""
+    g = coords(o)
+    n = np.asarray(to(g) if callable(to) else g - np.asarray(to, float), float)
+    n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6) * (np.asarray(k, float).reshape(-1, 1) if np.ndim(k) else k)
+    _set_yn(o, np.stack([n[:, 0], -n[:, 2], n[:, 1]], 1))
+    return o
+
+
+def soft_normals(o, core, mix=.85):
+    """`soften`in kaynaşmış kütleli hâli: her köşe, `core` yüzeyinde kendine en yakın noktanın normalini alır."""
+    from mathutils.kdtree import KDTree
+    vs = core.data.vertices; kd = KDTree(len(vs))
+    for i, v in enumerate(vs): kd.insert(v.co, i)
+    kd.balance()
+    _set_yn(o, np.array([tuple(vs[kd.find(v.co)[1]].normal * mix) for v in o.data.vertices]))
     return o
 
 
@@ -187,7 +222,8 @@ def patch(rows, cols, hint=None, both=False):
     bm = bmesh.new()
     cs = []
     for side in range(2 if both else 1):
-        vs = [[bm.verts.new(P(p)) for p in row] for row in rows]
+        off = Vector(hint).normalized() * -.003 if side and hint is not None else Vector()  # iki yüz üst üste gelmesin
+        vs = [[bm.verts.new(P(Vector(p) + off)) for p in row] for row in rows]
         cs += [_rgb(c) for row in cols for c in row]
         fs = []
         for a, b in zip(vs, vs[1:]):
@@ -227,6 +263,36 @@ def blade(c0, c1, pts, widths, fold=.35, side=None, vein=None, both=True):
             rows.append([p - s * w + nr * fold * w, p, p + s * w + nr * fold * w])
             cols.append([c, mix(c, vein, .5) if vein is not None else c * 1.12, c])
     return patch(rows, cols, hint, both)
+
+
+def pad(c0, c1, pts, widths, thick=.34, side=None, vein=None, soft=.0):
+    """Dolgun yaprak: mercek kesitli, kapalı, yumuşak kenarlı (`blade`in iki yüzlü hâliyle aynı üçgen: 8/parça).
+    pts orta çizgi, widths yarı genişlik (son nokta uç). Renk dipten uca c0 -> c1; alt yüz koyu."""
+    pts = [Vector(p) for p in pts]; n = len(pts)
+    bm = bmesh.new(); rg = []; cs = []; up = Vector((0, 1, 0)); last = None
+    for i, p in enumerate(pts):
+        d = (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized()
+        s = Vector(side) if side is not None else d.cross(up)
+        s = (s if s.length > 1e-3 else last or Vector((1, 0, 0))).normalized(); last = s
+        nr = s.cross(d).normalized()
+        if nr.y < 0 and side is None: s, nr = -s, -nr
+        t = i / (n - 1); c = mix(c0, c1, t); w = widths[i]
+        if i == n - 1:
+            rg.append([bm.verts.new(P(p))]); cs.append(c * 1.04); break
+        h = thick * (w ** .5) * (max(widths) ** .5)
+        rg.append([bm.verts.new(P(q)) for q in (p - s * w, p + nr * h, p + s * w, p - nr * h * .7)])
+        cs += [c, mix(c, vein, .55) if vein is not None else c * 1.08, c, c * .74]
+    fs = []
+    for a, b in zip(rg, rg[1:]):
+        for k in range(4):
+            q = (k + 1) % 4
+            fs.append(bm.faces.new((a[k], a[q], b[0]) if len(b) == 1 else (a[k], a[q], b[q], b[k])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if sum(f.normal.dot(f.calc_center_median() - P(pts[n // 2])) for f in bm.faces) < 0:
+        for f in bm.faces: f.normal_flip()
+    o = _obj(bm, np.array(cs))
+    if soft: soften(o, lambda g: np.tile((0, 1, 0), (len(g), 1)), soft)
+    return o
 
 
 def stem(color, pts, radii, seg=4, tip=False):
@@ -272,7 +338,8 @@ def fan(center, outline, c0, c1, hint, both=False, closed=True):
     bm = bmesh.new(); cs = []
     n = len(outline)
     for side in range(2 if both else 1):
-        m = bm.verts.new(P(center)); vs = [bm.verts.new(P(p)) for p in outline]
+        off = Vector(hint).normalized() * (-.003 * side)
+        m = bm.verts.new(P(Vector(center) + off)); vs = [bm.verts.new(P(Vector(p) + off)) for p in outline]
         cs += [_rgb(c0)] + [_rgb(c1[i]) if isinstance(c1, (list, tuple)) else _rgb(c1) for i in range(n)]
         fs = [bm.faces.new((m, vs[i], vs[(i + 1) % n])) for i in range(n if closed else n - 1)]
         for f in fs: f.normal_update()
@@ -436,6 +503,14 @@ def finish(o, angle=38):
     angle = o.get('aci', angle)
     o.data.polygons.foreach_set('use_smooth', [True] * len(o.data.polygons))
     o.data.set_sharp_from_angle(angle=math.radians(angle))
+    if 'yn' in o.data.attributes:
+        me = o.data; y = _get_yn(o)
+        li = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', li)
+        nl = np.array([tuple(c.vector) for c in me.corner_normals]); y = y[li]
+        k = np.clip(np.linalg.norm(y, axis=1, keepdims=True), 0, 1)
+        n = y + nl * (1 - k); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
+        me.normals_split_custom_set([tuple(v) for v in n])
+        me.attributes.remove(me.attributes['yn']); o['hazir'] = 1
     o.data.color_attributes.active_color = o.data.color_attributes['Col']
     return o
 
