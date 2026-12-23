@@ -20,6 +20,25 @@ const fresh = (level = 1) => {
 };
 const story = (id: string) => STORY_QUESTS.findIndex((q) => q.id === id);
 
+describe('sipariş rehberi', () => {
+  it('hazır sipariş yokken panoya değil, en kolay siparişin eksiğine götürür', () => {
+    const g = fresh(5);
+    const b = g.board();
+    const order = b.slots.find((x) => x.order)!.order!;
+    b.slots.forEach((x) => { x.order = null; });
+    b.slots[0].order = { ...order, items: { wheat: 6, wood: 5 } };
+    b.slots[1].order = { ...order, items: { carrot: 4 } };
+    g.state.basket = { wheat: 6 };
+    g.state.wood = 2;
+    expect(g.orderGap()).toEqual({ id: 'wood', need: 5, have: 2 });
+    g.state.basket = { wheat: 6, carrot: 3 };
+    expect(g.orderGap()).toEqual({ id: 'carrot', need: 4, have: 3 });
+    g.state.basket.carrot = 4;
+    expect(g.readyOrders()).toBe(1);
+    expect(g.orderGap()).toBeNull();
+  });
+});
+
 describe('parasız kalan oyuncu', () => {
   it('ilk altınını dükkânda harcayan oyuncu yine de ekebilir', () => {
     const g = fresh();

@@ -102,3 +102,28 @@ Birim: `tests/unit/gecis.test.ts`, `tests/unit/eski-kayit.test.ts`; tarayıcıda
 | B | Çiftçi uzun süre durunca kıpırtısız: küçük boşta hareketler (esneme, etrafa bakma, şapkayı düzeltme). | uyarlama |
 | C | Kar ve yaprak parçacıkları kare. | parçacık dokusu |
 | C | Dükkân tabelasında "DÜKKAN" yazıyor; oyunun her yerinde "Dükkân". | `src/world/environment.ts:178` |
+
+## 6. İkinci tur: yeni modeller, karakterler ve iç mekânlarla
+
+Bütün yeni modeller bir araya gelince oyun baştan gezildi. Araçlar:
+
+- `npm run ilk -- ekran=m390 gorev=9`: yeni oyuncu gibi yalnız yön okunu izler ve beliren ilk düğmeye basar; takıldığı adımı ve her adımın
+  görüntüsünü `build/ilk/<ekran>/` altına yazar. Okun ya da ipucunun yanlış olduğu yerde takılır.
+- `npm run gezi -- seviye=1,16,40 mevsim=winter ekran=m390,yatay [fest] [tuccar] [saat=20]`: adanın 42 köşesinden görüntü.
+- `npm run gezi -- film=kes,sag,yumurta,yuru,otur,insa,seviye,ek,topla,sat`: hareketleri kare kare şerit yapar.
+
+| Önem | Bulgu | Nerede | Durum |
+| --- | --- | --- | --- |
+| A | **Tezgâhın arkasından satış yapılamıyordu.** Tarladan gelen oyuncuyu ok pazarın arkasına götürüyor, orada düğme çıkmıyordu; "Pazarda 40 altın kazan" görevinde yeni oyuncu takılıyordu. | `main.ts` `findTarget` | Düzeltildi: pazar, dükkân, pano ve atölyeler her yanından kullanılır. |
+| A | **Mandıra telefonda dik ekranda** yalnız koridoru gösteriyordu; iki yandaki inekler, bölmeler ve isim tahtaları ekran dışındaydı. Evde ve bodrumda da kenarlar kesikti. | `camera.ts` `frameRoom` | Düzeltildi: iç mekânda kamera odanın genişliğine göre geri çekilir, yandan ortaya kayar; konuşurken yaklaşır. |
+| A | Komşu atölyeden ötekine yürüyünce düğmede öncekinin simgesi kalıyordu (peynirhanede değirmen). | `hud.setActions` | Düzeltildi. |
+| B | Atölye kurulunca panel açık kalıyor, binanın yükselişi ve kutlama arkada görünmüyordu. | `main.ts` `buildWorkshop` | Düzeltildi: panel kapanır, bina oyuncunun gözünün önünde kurulur. |
+| B | Çiftçi ekim karığında toprağa dizine kadar gömülüyordu. | `player.setGround`, `layout.groundAt` | Düzeltildi: toprağın üstünde yürür. |
+| B | Dokunulan çiçekler eğilirken parçalanıyordu (yaprak ve sap ayrı ayrı kayıyordu). | `ambient.ts` | Düzeltildi: bitki kökünden bütün hâlinde eğilir. |
+| B | Tavuklar birbirinin, yem kabının ve oyuncunun içinden geçiyordu. | `chicken.ts`, `coop.ts` | Düzeltildi: aralarını açarlar. |
+| B | Kışın pazar ve dükkânın tenteleri bembeyazdı; oysa ipucu "kırmızı tenteli pazara git" diyor. Kümesin çatısı ve tarlalar da kar altında seçilmiyordu (toprakta inek deseni gibi lekeler). | `season.ts` `thaw` | Düzeltildi: kar tentenin önünden, çatının eteğinden ve toprağın ortasından kayar. |
+| B | Dışarıda kar yağarken evin ve mandıranın penceresinden yemyeşil yaz tepeleri görünüyordu. | `season.ts` `windowView` | Düzeltildi: manzara mevsime uyar. |
+| B | Ok kuzeyi gösterirken şapkanın, çalının ya da tezgâhın arkasında kayboluyordu. | `compass.ts` | Düzeltildi: kuzeyde daha açıkta durur, örtülen parçası soluk görünür. |
+| B | Ödülü almak için Nine'yle konuşurken "İş bitti! Ödül için Nine'ye dön" bildirimi çıkıyordu; görev kartı da aynı şeyi yineliyordu. | `main.ts`, `hud.cheerCard` | Düzeltildi: kart parlar, konuşurken bildirim çıkmaz. |
+| C | "Bodruma in" düğmesinin simgesi (kök) çöp adama benziyordu. | `icons.ts` `cellar` | Düzeltildi: kapak, merdiven, aşağı ok. |
+| C | Kalp uyurken önündeki ışık havuzu parlak kalıyordu. | `basement.ts` | Düzeltildi: kalple birlikte söner. |

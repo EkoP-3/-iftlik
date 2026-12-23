@@ -75,13 +75,15 @@ try {
     if (v.dest && !near) {
       await p.evaluate((d) => window.__farm.walkTo(d.x, d.z), v.dest);
       const from = v.at;
-      for (let k = 0; k < 24; k++) { await run(0.5); played += 0.5; if (!(await p.evaluate(() => window.__farm.walking))) break; if ((await look()).btns.length) break; }
+      for (let k = 0; k < 24; k++) { await run(0.5); played += 0.5; if (!(await p.evaluate(() => window.__farm.walking))) break; const w = await look(); if (w.btns.length && w.dist < 3.4) break; }
       const w = await look();
       if (Math.hypot(w.at[0] - from[0], w.at[1] - from[1]) < 0.2 && !w.btns.length) say(`   YÜRÜYEMEDİ: ${JSON.stringify(w.at)}`);
     }
     const u = await look();
     const act = u.btns.at(-1);
-    if (act && !act.includes('kapalı') && !act.startsWith('Hızlandır')) {
+    // Yoldan geçerken önünden geçilen kapıya, tezgâha girilmez: yalnız okun gösterdiği yerin düğmesine basılır.
+    const there = !u.dest || u.dist < 3.4;
+    if (there && act && !act.includes('kapalı') && !act.startsWith('Hızlandır')) {
       say(`   bas: "${act}"${u.title ? ` (${u.title})` : ''}`);
       await p.evaluate(() => window.__farm.action());
       await p.waitForTimeout(80);

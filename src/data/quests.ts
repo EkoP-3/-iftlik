@@ -264,7 +264,7 @@ export const STORY_QUESTS: QuestDef[] = [
     id: 'q6', title: 'Yeni bir tarla aç', goal: { type: 'unlock', count: 1, total: 4 }, minLevel: 2,
     reward: { coins: 50, xp: 10, gems: 1 },
     intro: [
-      { who: 'nine', mood: 'surprised', text: 'Tabelalı otlu alanları gördün mü? Eskiden oralar da tarlaydı!' },
+      { who: 'nine', mood: 'surprised', text: 'Tabelalı boş alanları gördün mü? Eskiden oralar da tarlaydı!' },
       { who: 'nine', mood: 'happy', text: 'Biraz altın ve çit için birkaç odunla oraları yeniden açabilirsin. Haydi, çiftliği büyütelim!' },
     ],
     early: [
