@@ -97,7 +97,7 @@ export const GUESTS: GuestDef[] = [
     ],
   },
   {
-    id: 'pamuk', name: GIVER_NAMES.pamuk, level: 28, where: 'house', pos: [-1.35, 1.55], y: 0.36,
+    id: 'pamuk', name: GIVER_NAMES.pamuk, level: 28, where: 'house', pos: [-1.35, 1.55], y: 0.76,
     look: { body: 0xf6f0ea, belly: 0xffffff, ear: 'long', snout: 'round', tail: 'puff', acc: 'apron', accColor: 0xff9ec7, scale: 0.85, bg: '#ffe9f1' },
     hello: [
       { who: 'pamuk', mood: 'love', text: 'Aaa, Nane\'nin torunu sen misin? Ben Pamuk, Nane\'nin en eski örgü arkadaşıyım!' },

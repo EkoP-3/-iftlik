@@ -19,7 +19,7 @@ export const INTERIOR_ENTRY = new THREE.Vector3(0, 0, 3.5);
 export const EXIT_POS = new THREE.Vector3(0, 0, 5.1);
 export const NINE_POS = new THREE.Vector3(0.6, 0, -2.0);
 /** Konuşurken oyuncunun durduğu yer: Nine'nin yanı (kamera ikisini birden görsün). */
-export const TALK_SPOT = new THREE.Vector3(1.9, 0, -1.3);
+export const TALK_SPOT = new THREE.Vector3(2.05, 0, -1.4);
 
 /** Arka duvar açısı: a = 0 doğu, π/2 kuzey (arka), π batı. */
 const onWall = (a: number, inset = 0.05): [number, number] => [(ROOM_R - inset) * Math.cos(a), -(ROOM_R - inset) * Math.sin(a)];

@@ -16,8 +16,8 @@ interface Wear {
   scarf?: string;
   beanie?: string;
   mitten?: { model: string; at: V3; s: number };
-  /** Ayak: x, z, dışa dönüş ve ölçek (iki ayak). */
-  bootie?: { x: number; z: number; yaw: number; s: number };
+  /** Ayak: x, z, dışa dönüş ve ölçek (iki ayak); oturanın ayağı öne kalkar (sit: y, z, eğim). */
+  bootie?: { x: number; z: number; yaw: number; s: number; sit?: V3 };
 }
 
 /** Huy: aynı hareketler her karakterde başka tempoda ve ölçüde. */
@@ -68,7 +68,8 @@ const DEFS: Record<FigureId, Def> = {
     t: { tempo: 0.92, breath: 0.022, sway: 0.03, turn: 4.5, idle: [3.5, 7], talk: 1, hop: 0.2, tail: [0, 0], own: 'basegi' },
   },
   diken: guest('diken', { ear: [0.29, 0.13, 0.09], t: { tempo: 1.12, breath: 0.026, sway: 0.03, turn: 7, idle: [2, 4.5], talk: 1.1, hop: 0.3, tail: [0, 0], own: 'selam' } }),
-  pamuk: guest('pamuk', { ear: [0.135, 0.265, -0.06], tail: [0, 0.27, -0.31], t: { tempo: 0.95, breath: 0.026, sway: 0.028, turn: 4.5, idle: [3, 6], talk: 0.9, hop: 0.24, tail: [3.1, 0.12], own: 'basegi' } }),
+  pamuk: guest('pamuk', { ear: [0.135, 0.265, -0.06], tail: [0, 0.27, -0.31], t: { tempo: 0.95, breath: 0.026, sway: 0.028, turn: 4.5, idle: [3, 6], talk: 0.9, hop: 0.24, tail: [3.1, 0.12], own: 'basegi' },
+    wear: { ...WEAR, bootie: { x: 0.17, z: 0.07, yaw: 0.16, s: 1, sit: [0.085, 0.355, -1.15] } } }),
   virak: guest('virak', {
     t: { tempo: 1.05, breath: 0.038, sway: 0.035, turn: 5.5, idle: [2.5, 5], talk: 1.2, hop: 0.36, tail: [0, 0], own: 'selam' },
     wear: { scarf: 'w_virak_scarf', beanie: 'w_virak_beanie', mitten: MITTEN, bootie: { x: 0.175, z: 0.085, yaw: 0.24, s: 1.03 } },
@@ -202,9 +203,13 @@ export class Figure {
       for (const m of this.worn.slice(-2)) m.scale.setScalar(s);
     }
     if (items.includes('booties') && W.bootie) {
-      const { x, z, yaw, s } = W.bootie;
+      const { x, z, yaw, s, sit } = W.bootie;
       for (const k of [1, -1]) {
-        const m = add(this.bob, k > 0 ? modelGeo('w_bootie') : mirrored('w_bootie'));
+        const seat = new THREE.Group();
+        if (sit) { seat.position.set(0, sit[0], sit[1]); seat.rotation.x = sit[2]; }
+        this.bob.add(seat);
+        this.worn.push(seat);
+        const m = add(seat, k > 0 ? modelGeo('w_bootie') : mirrored('w_bootie'));
         m.position.set(x * k, 0, z);
         m.rotation.y = yaw * k;
         m.scale.setScalar(s);

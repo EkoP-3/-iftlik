@@ -263,7 +263,13 @@ def _pamuk():
     sapka.append(ball(YEM_K, tuple(arka + Vector((0, 0, -.012))), (.062, .052, .048)))
     for s in (-1, 1): sapka.append(serit(YEM, tuple(arka + Vector((s * .02, -.005, -.02))), (s * .62, -1, -.30), .24, .095, (0, .25, -1), .022, 1.5, 0xfff4f8))
     # Gövde: beyaz, pembe önlük (askılı, kalpli cep), arkada fiyonk
-    b = armut(W, None, 1.03); govde = [b, *ayaklar(0xffffff, 0xffa3b8, (.128, .085, .178))]
+    OTUR = -1.15
+    # Hep taburede oturur: bacaklar öne uzanır, tabanlar öne bakar (oturma yüzeyi y=.03).
+    ayak = ayaklar(0xffffff, 0xffa3b8, (.128, .085, .178))
+    for s in (-1, 1):                                         # taban yastıkları
+        ayak += [place(o, (s * .17, 0, .07), (0, s * .16, 0)) for o in [ball(0xffa3b8, (0, -.004, -.005), (.056, .012, .052)), *[ball(0xffa3b8, (dx, .002 + abs(dx) * .12, .112 - abs(dx) * .30), (.023, .012, .024), detail=1) for dx in (-.055, 0, .055)]]]
+    for o in ayak: place(o, (0, .085, .355), (OTUR, 0, 0))
+    b = armut(W, None, 1.03, ek=[ball(W, (s * .165, .105, .24), (.115, .098, .17), (0, s * .1, 0)) for s in (-1, 1)]); govde = [b, *ayak]
     ys = Yuzey(b)
     ust = giysi(ys, P2, lambda v: (-.50 - .18 * v, .50 + .18 * v), .635, .40, [0, .03, .10, .11, .5, .89, .90, .97, 1], [0, .04, .10, .11, .6, 1], .018, False, lambda u, v: 0xfff4f8 if (min(u, 1 - u) < .105 or v < .105) else P2)
     alt = giysi(ys, P2, lambda v: (-1.15 - .1 * v, 1.15 + .1 * v), .405, lambda u: .135 + .09 * abs(2 * u - 1) ** 2.2, 24, 6, .022, False,
