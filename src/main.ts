@@ -2378,7 +2378,7 @@ async function boot(): Promise<void> {
       // Bodrum kapağı: henüz inilmediyse merak balonu
       trapdoor.root.visible = game.heartUnlocked();
       trapdoor.setHighlighted(target?.kind === 'trapdoor');
-      if (game.heartUnlocked() && !s.heart.visited && target?.kind !== 'trapdoor') labels.set('trap', TRAPDOOR_POS.clone().setY(1.3), `<div class="bubble icon-bubble">${ICONS.root}</div>`, 'ripe');
+      if (game.heartUnlocked() && !s.heart.visited && target?.kind !== 'trapdoor') labels.set('trap', TRAPDOOR_POS.clone().setY(1.3), `<div class="bubble icon-bubble">${ICONS.cellar}</div>`, 'ripe');
       else labels.remove('trap');
     } else if (where === 'basement') {
       basement.setHighlighted(target?.kind === 'heart');
