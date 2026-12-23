@@ -147,7 +147,7 @@ def flower_2():
     """Çan çiçeği: yukarı bakan, ağzı beş loplu açılan iki iri çan."""
     ps = []
     for x, z, h, k, tl in ((-.03, 0, .20, 1.2, (.28, 0, .12)), (.1, .06, .1, 1.0, (.35, 0, -.45))):
-        b = lathe(0xffffff, [(.018, 0), (.056, .05), (.112, .10)], seg=10); g = coords(b); a = np.arctan2(g[:, 2], g[:, 0]); w = np.cos(a * 5) * (g[:, 1] > .08)
+        b = lathe(0xffffff, [(.018, 0), (.056, .05), (.112, .10)] if k > 1.1 else [(.03, .01), (.112, .10)], seg=10); g = coords(b); a = np.arctan2(g[:, 2], g[:, 0]); w = np.cos(a * 5) * (g[:, 1] > .08)
         set_coords(b, g * np.stack([1 + .17 * w, 1 + .06 * w, 1 + .17 * w], 1)); blend(b, 0xd2e8b6, lambda q: np.clip(1 - q[:, 1] * 24, 0, 1) * .8)
         f = fan((0, .045, 0), [pol(j * TAU / 10, .112 * (1.17 if j % 2 == 0 else .83), .1015 if j % 2 else .1055) for j in range(10)], 0xc9b2d8, 0xffffff, (0, 1, 0)); soften(f, lambda q: q * np.array((-.6, 0, -.6)) + np.array((0, .1, 0)), .8)
         q = [b, f, disc((0, .075, 0), (0, 1, 0), .026, 5, GOLD, 0xf2a01e, .4, .02)]
@@ -171,7 +171,7 @@ def grass_tuft():
         a = i * 2.4; h = r.uniform(.2, .36) * (1.1 if i < 3 else .9); L = .05 + .016 * i * r.uniform(.8, 1.1)
         c1 = mix(0xffffff, 0xf4ffd8, r.random())
         s = (-SI(a + .6), 0, CO(a + .6))
-        o = blade(c1 * .62, c1, [pol(a, .02 + .006 * i, -.01), pol(a, .03 + L * .45, h * .62), pol(a, .03 + L * 1.25, h)], [.026, .027, 0], None, side=s)
+        o = blade(c1 * .74, c1, [pol(a, .02 + .006 * i, -.01), pol(a, .03 + L * .45, h * .62), pol(a, .03 + L * 1.25, h)], [.034, .036, 0], None, side=s)
         ps.append(soften(o, lambda g: g * np.array((1, 0, 1)) + np.array((0, .4, 0)), .9))
     return join(ps, 'grass_tuft')
 
@@ -203,7 +203,7 @@ def mushroom_1():
     return join(_shroom(-.08, 0, .8, 0xffa04d, (0, .08), 14, 6, 3, 8) + _shroom(.17, .08, .6, 0xffb768, (.08, -.18), 11, 5, 4, 7) + _shroom(-.02, .22, .42, 0xff8f40, (.25, .05), 9, 3, 5, 6), 'mushroom_1')
 
 
-def pebble(size, color, seg=12, pw=.74, seed=0., moss=True, rows=5):
+def pebble(size, color, seg=12, pw=.74, seed=0., moss=True, rows=5, taper=.1):
     """Yastık gibi dolgun taş: küre ile küp arası yumuşak gövde, hafif yamuk; altı açık (toprağa gömülür)."""
     ph = [math.pi * (.0 + .70 * i / rows) for i in range(rows + 1)]
     o = lathe(color, [(math.sin(a), math.cos(a)) for a in ph], seg=seg)
@@ -211,6 +211,7 @@ def pebble(size, color, seg=12, pw=.74, seed=0., moss=True, rows=5):
         g = np.sign(g) * np.abs(g) ** pw
         n = .07 * np.sin(g[:, 0] * 2.3 + seed) + .06 * np.sin(g[:, 2] * 2.9 + seed * 1.7 + 1) + .05 * np.sin(g[:, 1] * 3.1 + g[:, 0] * 1.4 + seed * 2.3)
         g = g * (1 + n)[:, None]; g[:, 0] += .13 * math.sin(seed * 3) * g[:, 1]; g[:, 1] += .10 * math.cos(seed * 2) * g[:, 0]
+        g[:, [0, 2]] *= (1 - taper * g[:, 1:2])
         return g * np.array(size)
     deform(o, f)
     top = size[1]
@@ -220,11 +221,11 @@ def pebble(size, color, seg=12, pw=.74, seed=0., moss=True, rows=5):
 
 
 def rock(i):
-    sets = [[(0, 0, .43, .40, .38, 1.0)], [(-.1, 0, .37, .46, .34, 2.2), (.36, .15, .21, .19, .19, 4.0)], [(0, 0, .52, .30, .38, 3.1), (-.44, .2, .19, .16, .17, .6), (.45, -.06, .23, .23, .21, 5.0)]][i]
+    sets = [[(0, 0, .43, .40, .38, 1.0)], [(-.1, 0, .40, .42, .37, 2.2), (.38, .15, .22, .18, .20, 4.0)], [(0, 0, .52, .30, .38, 3.1), (-.44, .2, .19, .16, .17, .6), (.45, -.06, .23, .23, .21, 5.0)]][i]
     ps = []
     for j, (x, z, sx, sy, sz, sd) in enumerate(sets):
-        o = pebble((sx, sy, sz), (0xc6bbad, 0xb9aea4, 0xd2c6b4)[(i + j) % 3], 14 if i == 0 else 12 if j == 0 else 9, .72, sd, j == 0, 5 if j == 0 else 4)
-        blend(o, 0x86b257, lambda g: np.clip(-.12 * sy / .4 - g[:, 1] + .02, 0, .16) * 3)  # dibi çimene karışır
+        o = pebble((sx, sy, sz), (0xe0d3c0, 0xd2c4b2, 0xe6dac6)[(i + j) % 3], 14 if i == 0 else 12 if j == 0 else 9, .88 if (i, j) == (1, 0) else .74, sd, j == 0, 5 if j == 0 else 4, .30 if (i, j) == (1, 0) else .12)
+        blend(o, 0x86b257, lambda g: np.clip(-.12 * sy / .4 - g[:, 1] + .02, 0, .16) * 4.6)  # dibi çimene karışır
         ps.append(place(o, (x, sy * .60, z), (0, sd, 0)))
     return join(ps, f'rock_{i}')
 
@@ -250,6 +251,7 @@ def build():
     fl = [flower_0(), flower_1(), flower_2(), flower_3()]
     tuft, sh, ro, cl = grass_tuft(), [mushroom_0(), mushroom_1()], [rock(i) for i in range(3)], [cloud(i) for i in range(2)]
     for o in wood: ao([o], .3, .45, rays=18, ground='post' in o.name)
+    for o in wood: o['aci'] = 62  # pah ve gövde yumuşak, çıta kenarı keskin
     for o in fl: place(o, scale=1.22)
     for o in fl: ao([o], .1, .3, rays=14, tint=(.6, .66, .55)); o['aci'] = 180
     for o in sh: ao([o], .3, .5, rays=18); o['aci'] = 80
