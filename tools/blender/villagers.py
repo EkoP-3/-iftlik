@@ -411,8 +411,9 @@ def _fistik():
     def krem(u, v):
         a = 2 * math.pi * u; h = v + u / 3.6                       # sarmal katlar
         kat = h * 3.6; r = .285 * (1 - v) ** .62 * (1 - .10 * v) + .034 * math.cos(2 * math.pi * kat) * (1 - v) ** .4
+        if v == 0: r *= .55                                       # alt yüz kapalı
         return (r * math.sin(a), .040 + .300 * v, r * math.cos(a))
-    kr = izgara(PEM, krem, 48, [i / 40 for i in range(40)] + [.992], True); g0 = coords(kr)
+    kr = izgara(PEM, krem, 48, [0, .002] + [i / 40 for i in range(1, 40)] + [.992], True); g0 = coords(kr)
     kt = ((g0[:, 1] - .040) / .300 + (np.arctan2(g0[:, 0], g0[:, 2]) / (2 * math.pi)) % 1 / 3.6) * 3.6; w = (.5 + .5 * np.cos(2 * math.pi * kt)); c = colors(kr); c[:, :3] = c[:, :3] * (1 - (.75 * w)[:, None]) + lin(PEM_A) * (.75 * w)[:, None]; w2 = (.8 * np.clip(.35 - w, 0, 1) / .35)[:, None]; c[:, :3] = c[:, :3] * (1 - w2) + lin(0xe04a70) * w2; set_colors(kr, c)
     sap = [bant, kr, ball(0xe5304a, (.0, .372, 0), (.062, .058, .062), detail=3), ball(0xffffff, (-.022, .398, .046), (.014, .010, .008), detail=2), boru(0x5a8a3a, [(0, .420, 0), (.020, .470, 0), (.060, .500, 0)], [.009, .008, .010], 6, 3)]
     ky = Yuzey(kr); rk = (0xffffff, 0xffd45c, 0x7fd6ff, 0xffffff, 0x9be07a, 0xffd45c)
