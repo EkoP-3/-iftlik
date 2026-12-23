@@ -66,7 +66,7 @@ import { buildFestivalTent } from './world/festival';
 import { setSeasonLook, Weather } from './world/season';
 import { buildInterior, EXIT_POS, INTERIOR_ENTRY, NINE_POS, ROOM_WALK_R, TALK_SPOT } from './world/interior';
 import {
-  BARN_POS, BOARD_FRONT, BOARD_POS, BRIDGE_FRONT, clampWalk, COOP_FRONT, COOP_POS, DAIRY_FRONT, DOOR_FRONT, FACTORY_POS, factoryFront,
+  BARN_POS, BOARD_FRONT, BOARD_POS, BRIDGE_FRONT, clampWalk, groundAt, COOP_FRONT, COOP_POS, DAIRY_FRONT, DOOR_FRONT, FACTORY_POS, factoryFront,
   FARM_PLOT_COUNT, FEST_FRONT, FEST_POS, HOUSE_POS, MARKET_FRONT, MARKET_POS, PLOT_POSITIONS, SHOP_FRONT, SHOP_POS, SPAWN, TRADER_POS, TREE_SPOTS,
   VALLEY_FIELD_BOUNDS,
 } from './world/layout';
@@ -2119,6 +2119,12 @@ async function boot(): Promise<void> {
     scene,
     tweens: () => activeTweenCount(),
     shaking: () => rig.shaking,
+    /** Yapım aracı: döngüyü durdurup sabit adımla kare kare oynatır (null: olağan akışa döner). tests/e2e/gezi.mjs film */
+    step: (dt: number | null) => {
+      renderer.setAnimationLoop(dt === null ? frame : null);
+      if (dt === null) return;
+      stepDt = dt; frame(); stepDt = null;
+    },
   };
 
   // --- Döngü ---
@@ -2127,6 +2133,7 @@ async function boot(): Promise<void> {
   timer.connect(document);
   let time = 0;
   let fpsAcc = 0, fpsFrames = 0, fps = 0;
+  let stepDt: number | null = null;
   const move = new THREE.Vector3();
   const tmpArrow = new THREE.Vector3();
   const tmpFollow = new THREE.Vector3();
@@ -2164,7 +2171,7 @@ async function boot(): Promise<void> {
   const traderObstacle = [{ x: TRADER_POS.x, z: TRADER_POS.z, r: 0.55 }];
   const frame = () => {
     timer.update();
-    const rawDt = Math.max(timer.getDelta(), 0);
+    const rawDt = stepDt ?? Math.max(timer.getDelta(), 0);
     watchQuality(rawDt);
     const dt = Math.min(rawDt, 0.05);
     time += dt;
@@ -2219,6 +2226,7 @@ async function boot(): Promise<void> {
       if (trader.root.visible) pushOut(traderObstacle);
       clampWalk(p, game.bridgeOpen());
     }
+    player.setGround(where === 'out' ? groundAt(p.x, p.z, (i) => !!game.state.plots[i]?.unlocked) : 0);
 
     // Kamerayı önce güncelle: ekrana bağlı butonlar aynı karede doğru yerde dursun.
     const chatting = !!talking && (dialog.isOpen || talkWalk);

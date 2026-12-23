@@ -41,6 +41,8 @@ function limb(model: string): THREE.Group {
 /** Çiftçi: parçaları Blender'da modellendi (tools/blender/player.py), hareketleri kodla. */
 export class Player {
   readonly root = new THREE.Group();
+  /** Bastığı yer: tarlaya çıkınca toprağın yüksekliğine kalkar. */
+  private readonly stand = new THREE.Group();
   private hop = new THREE.Group();
   private body = new THREE.Group();
   private legL: THREE.Group;
@@ -117,7 +119,8 @@ export class Player {
     this.body.add(this.basket, this.armL, this.armR);
     this.hop.add(this.body, this.legL, this.legR);
     this.root.userData.hero = true;
-    this.root.add(this.hop);
+    this.stand.add(this.hop);
+    this.root.add(this.stand);
     this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.isOutline) o.castShadow = true; });
     if (this.bake) addOutlines(this.root);
   }
@@ -153,6 +156,12 @@ export class Player {
       this.armL.rotation.x = -k * 1.2;
       this.armR.rotation.x = -k * 1.2;
     }, { ease: ease.linear, done: () => { this.body.rotation.x = 0; } });
+  }
+
+  /** Bastığı yerin yüksekliği (tarla toprağı): çiftçi toprağa gömülmesin. */
+  private ground = 0;
+  setGround(y: number): void {
+    this.ground = y;
   }
 
   /** Belirtilen noktaya anında döner (ör. ağaca, Nine'ye). */
@@ -286,6 +295,9 @@ export class Player {
     const accel = move.lengthSq() > 0 ? 14 : 18;
     this.velocity.lerp(target, Math.min(1, accel * dt));
     this.root.position.addScaledVector(this.velocity, dt);
+
+    this.stand.position.y += (this.ground - this.stand.position.y) * Math.min(1, 16 * dt);
+    this.root.userData.floor = this.stand.position.y;
 
     const sp = this.velocity.length();
     const moving = sp > 0.3;

@@ -132,6 +132,16 @@ export const VALLEY_FIELD_BOUNDS = { minX: -5.6, maxX: 5.6, minZ: -43.2, maxZ: -
 /** Bütün tarlalar: 0-8 çiftlik, 9-14 vadi. */
 export const PLOT_POSITIONS: THREE.Vector3[] = [...FARM_PLOTS, ...VALLEY_PLOTS];
 export const FARM_PLOT_COUNT = FARM_PLOTS.length;
+/** Tarlanın toprağı çevresinden yüksektir: ekili tarla ve kilitli arsa (otlu tümsek). */
+const SOIL_Y = 0.26, WILD_Y = 0.13;
+/** Oyuncunun bastığı yerin yüksekliği. `open`: tarla açık mı. */
+export function groundAt(x: number, z: number, open: (i: number) => boolean): number {
+  for (let i = 0; i < PLOT_POSITIONS.length; i++) {
+    const p = PLOT_POSITIONS[i], d = Math.max(Math.abs(x - p.x), Math.abs(z - p.z));
+    if (d < 1.7) return (open(i) ? SOIL_Y : WILD_Y) * (1 - THREE.MathUtils.smoothstep(d, 1.3, 1.7));
+  }
+  return 0;
+}
 
 /** Vadinin süsleri: model, x, y, z, dönüş, temas gölgesinin yarıçapı, çarpışma yarıçapı (0: yok). */
 export const VALLEY_DECOR: [name: string, x: number, y: number, z: number, turn: number, size: number, round: number][] = [

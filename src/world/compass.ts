@@ -65,7 +65,8 @@ export class Compass {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.angle += d * Math.min(1, dt * 8);
     }
-    const r = 1.45 + Math.sin(time * 4) * 0.1;
+    // Kuzeyde (ekranın yukarısında) daha açıkta: yoksa büyük şapkanın arkasında kaybolur.
+    const r = 1.45 + Math.max(0, -Math.cos(this.angle)) * 1.15 + Math.sin(time * 4) * 0.1;
     this.group.position.copy(from);
     this.arrow.position.set(Math.sin(this.angle) * r, 0.45, Math.cos(this.angle) * r);
     this.arrow.rotation.y = this.angle;

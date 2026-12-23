@@ -78,13 +78,18 @@ export function bendNear<T extends THREE.Material>(mat: T, amount = 0.42, radius
           #ifdef USE_INSTANCING
             bm = modelMatrix * instanceMatrix;
           #endif
-          vec2 bw = (bm * vec4(transformed, 1.0)).xz;
-          float bh = clamp(transformed.y / ${height.toFixed(2)}, 0.0, 1.3);
+          // Bitki bütün olarak yana yatar: yön ve güç kökünden okunur (köşe köşe itilince çiçek parçalanıyordu).
+          #ifdef USE_INSTANCING
+            vec2 bw = bm[3].xz;
+          #else
+            vec2 bw = (bm * vec4(transformed, 1.0)).xz;
+          #endif
+          float bh = clamp(transformed.y / ${height.toFixed(2)}, 0.0, 1.0);
           bh *= bh;
           vec2 bd = bw - uPush.xy;
           float bl = length(bd);
           float near = 1.0 - smoothstep(0.15, ${radius.toFixed(2)}, bl);
-          vec2 off = bd / max(bl, 0.05) * near * uPushPow.x;
+          vec2 off = bd / max(bl, 0.3) * near * uPushPow.x;
           float wl = length(bw - uPush.zw);
           float wake = (1.0 - smoothstep(0.1, ${(radius * 1.25).toFixed(2)}, wl)) * uPushPow.y;
           off += vec2(sin(uPushTime * 13.0 + bw.x * 3.0), cos(uPushTime * 11.0 + bw.y * 3.0)) * wake * 0.35;

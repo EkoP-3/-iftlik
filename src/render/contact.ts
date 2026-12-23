@@ -84,7 +84,7 @@ export class ContactShadows {
     this.walkers.forEach(({ o, r }, i) => {
       const on = inScene(o, v.scene);
       const p = o.position;
-      this.write(i, p.x, 0, p.z, r, r * 0.92, 0, 0, on ? 0.7 / (1 + Math.max(0, p.y) * 2.5) : 0);
+      this.write(i, p.x, (o.userData.floor as number | undefined) ?? 0, p.z, r, r * 0.92, 0, 0, on ? 0.7 / (1 + Math.max(0, p.y) * 2.5) : 0);
     });
     if (w) {
       for (const [a, k] of [[this.mesh.instanceMatrix, 16], [this.shape, 2]] as const) {

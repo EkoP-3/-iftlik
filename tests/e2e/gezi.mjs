@@ -93,18 +93,20 @@ async function gez(view, level, season) {
 
 /** Hareketler: her biri [hazırla, başlat, kare sayısı, ara (ms)]. */
 const FILM = {
-  yuru: { sv: 16, at: [0, 3, 0], run: () => window.__farm.walkTo(-5, 7), n: 8, ms: 160 },
-  kucak: { sv: 16, at: [0, 3, 0], pre: () => { const g = window.__farm.game; g.state.basket = { pumpkin: 3, wheat: 8, egg: 3, milk: 4 }; g.touch(); }, run: () => window.__farm.walkTo(4, 8), n: 8, ms: 160 },
-  ek: { sv: 16, tarla: 'bos', run: () => window.__farm.action(), n: 8, ms: 130 },
-  topla: { sv: 16, tarla: 'olgun', run: () => window.__farm.action(), n: 9, ms: 130 },
-  kes: { sv: 16, agac: true, run: () => window.__farm.action(), n: 14, ms: 160 },
-  yumurta: { sv: 16, at: 'coop', pre: () => { const s = window.__farm.game.state; s.coop.startedAt = 1; }, run: () => window.__farm.action(), n: 9, ms: 150 },
-  sag: { sv: 29, room: 'dairy', inek: 0, run: () => window.__farm.action(), n: 12, ms: 160 },
-  sat: { sv: 16, at: 'market', run: () => document.querySelector('[data-action="sell"]')?.click() ?? window.__farm.action(), n: 9, ms: 150 },
-  seviye: { sv: 16, at: [0, 3, 0], run: () => window.__farm.game.gainXp(3000), n: 12, ms: 170 },
-  insa: { sv: 29, at: 'jam', pre: () => { const s = window.__farm.game.state; s.factories.jam.built = false; s.coins = 99999; s.wood = 99; s.level = Math.max(s.level, 34); window.__farm.game.touch(); }, run: () => window.__farm.action(), n: 14, ms: 200 },
-  otur: { sv: 16, at: [0, 3, 0], run: () => {}, n: 16, ms: 900 },
-  konus: { sv: 38, at: '@diken', dz: 1.4, run: () => window.__farm.action(), n: 10, ms: 250 },
+  yuru: { sv: 16, at: [0, 3, 0], run: () => window.__farm.walkTo(-9, 4), n: 12, ms: 80 },
+  kucak: { sv: 16, at: [0, 3, 0], pre: () => { const g = window.__farm.game; g.state.basket = { pumpkin: 3, wheat: 8, egg: 3, milk: 4 }; g.touch(); }, run: () => window.__farm.walkTo(-9, 4), n: 12, ms: 80 },
+  ek: { sv: 16, tarla: 'bos', run: () => window.__farm.action(), n: 12, ms: 80 },
+  topla: { sv: 16, tarla: 'olgun', run: () => window.__farm.action(), n: 14, ms: 80 },
+  kes: { sv: 16, agac: true, run: () => window.__farm.action(), again: 8, n: 32, ms: 80 },
+  yumurta: { sv: 16, at: 'coop', pre: () => { const s = window.__farm.game.state; s.coop.startedAt = 1; }, run: () => window.__farm.action(), n: 14, ms: 80 },
+  sag: { sv: 29, room: 'dairy', inek: 0, run: () => window.__farm.action(), n: 18, ms: 120 },
+  sat: { sv: 16, at: 'market', run: () => document.querySelector('[data-action^="sell"]')?.click() ?? window.__farm.action(), n: 14, ms: 80 },
+  seviye: { sv: 16, at: [0, 3, 0], run: () => window.__farm.game.gainXp(3000), n: 18, ms: 120 },
+  insa: { sv: 29, at: 'jam', pre: () => { const s = window.__farm.game.state; s.factories.jam.built = false; s.coins = 99999; s.wood = 99; s.level = Math.max(s.level, 34); window.__farm.game.touch(); }, run: () => window.__farm.action(), n: 24, ms: 120 },
+  kumes: { sv: 16, at: 'coop', pre: () => { const s = window.__farm.game.state; s.coop.level = 2; s.coins = 99999; s.wood = 99; s.gems = 50; s.level = 30; window.__farm.game.touch(); }, run: () => { window.__farm.game.upgradeCoop?.(); }, n: 24, ms: 120 },
+  otur: { sv: 16, at: [0, 3, 0], run: () => {}, n: 30, ms: 1000 },
+  konus: { sv: 38, at: '@diken', dz: 1.4, run: () => window.__farm.action(), n: 14, ms: 160 },
+  kapi: { sv: 16, at: 'door', run: () => window.__farm.action(), n: 14, ms: 80 },
 };
 async function film(name) {
   const F = FILM[name], dir = `${OUT}/film/${name}`;
@@ -125,7 +127,8 @@ async function film(name) {
     const clip = { x: Math.max(0, Math.min(W - 300, c.x - 150)), y: Math.max(0, Math.min(H - 340, c.y - 200)), width: 300, height: 340 };
     await p.screenshot({ path: `${dir}/00.png`, clip });
     await p.evaluate(F.run);
-    for (let i = 1; i <= F.n; i++) { await p.waitForTimeout(F.ms); await p.screenshot({ path: `${dir}/${String(i).padStart(2, '0')}.png`, clip }); }
+    // Yavaş makinede de gerçek hareket görünsün: oyun 0,04 sn'lik adımlarla elle ilerletilir.
+    for (let i = 1; i <= F.n; i++) { await p.evaluate((n) => { for (let k = 0; k < n; k++) window.__farm.step(0.04); }, Math.max(1, Math.round(F.ms / 40))); await p.waitForTimeout(40); if (F.again && i % F.again === 0) await p.evaluate(F.run); await p.screenshot({ path: `${dir}/${String(i).padStart(2, '0')}.png`, clip }); }
   } catch (e) { console.log(`film ${name}: ${e.stack}`); } finally { await b.close(); }
   console.log(`film ${name}`);
 }
