@@ -115,7 +115,7 @@ const PARAMS: Record<SurfKind, [scale: number, strength: number]> = {
   wood: [0.85, 0.6],
   stone: [0.6, 2.2],
   soil: [0.5, 0.75],
-  grass: [0.2, 0.7],
+  grass: [0.2, 0.55],
   sand: [0.3, 2.4],
 };
 
@@ -181,7 +181,20 @@ float surfTop(sampler2D t, vec2 p, vec2 dx, vec2 dy) {
 }
 `;
 
-/** Geniş alanlarda (çimen, toprak) döşemenin tekrarı görünmesin diye ikinci, döndürülmüş ve büyük ölçekli örnek. */
+/** Ucuz değer gürültüsü (0..1), dünya koordinatında. */
+export const NOISE = /* glsl */ `
+float whash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float wnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(whash(i), whash(i + vec2(1.0, 0.0)), f.x), mix(whash(i + vec2(0.0, 1.0)), whash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+
+/**
+ * Geniş alanlarda (çimen, toprak) döşemenin tekrarı görünmesin: aynı dokunun döndürülmüş ikinci örneğiyle gürültü
+ * maskesine göre karışır.
+ */
 const ANTI_TILE: Partial<Record<SurfKind, true>> = { grass: true, soil: true };
 
 function branch(kind: SurfKind, sampler: string, first: boolean): string {
@@ -192,8 +205,9 @@ function branch(kind: SurfKind, sampler: string, first: boolean): string {
   } else if (ANTI_TILE[kind]) {
     body = `const mat2 R = mat2(0.799, 0.602, -0.602, 0.799);
       float a = surfTop(${sampler}, vSWPos.xz * ${f(scale)}, dpx.xz * ${f(scale)}, dpy.xz * ${f(scale)});
-      float b = surfTop(${sampler}, R * vSWPos.xz * ${f(scale * 0.23)} + vec2(0.37, 0.71), R * dpx.xz * ${f(scale * 0.23)}, R * dpy.xz * ${f(scale * 0.23)});
-      d = mix(1.0, a, ${f(strength)}) * mix(1.0, b, 0.35);`;
+      float b = surfTop(${sampler}, R * vSWPos.xz * ${f(scale * 1.17)} + vec2(0.37, 0.71), R * dpx.xz * ${f(scale * 1.17)}, R * dpy.xz * ${f(scale * 1.17)});
+      float mask = smoothstep(0.36, 0.64, wnoise(vSWPos.xz * 0.42));
+      d = mix(1.0, mix(a, b, mask), ${f(strength)});`;
   } else {
     body = `d = mix(1.0, surfTop(${sampler}, vSWPos.xz * ${f(scale)}, dpx.xz * ${f(scale)}, dpy.xz * ${f(scale)}), ${f(strength)});`;
   }

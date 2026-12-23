@@ -1,33 +1,30 @@
 import * as THREE from 'three';
 import { buildBeach } from './water';
-import { setSurf, tagWood } from '../render/surfaces';
+import { tagWood } from '../render/surfaces';
 import { seasonLook } from './season';
 import { ease, tween } from '../core/tween';
-import { G, merge, part, seeded, vcMesh } from '../render/build';
-import { toon } from '../render/toon';
-import { sign, type Obstacle } from './environment';
+import { G, merge, part, seeded, worldMesh } from '../render/build';
+import { outdoorContact } from '../render/contact';
+import { Flock } from '../render/flock';
+import { hasModel, modelGeo } from '../render/models';
+import { toon, worldToon } from '../render/toon';
+import { fallenLeaves, fenceGeometry, flowerFlocks, grassTufts, islandTop, pathMesh, scatterExtras, sign, type Obstacle } from './environment';
 import {
-  BRIDGE_FRONT, BRIDGE_HALF_W, BRIDGE_X, BRIDGE_Z0, BRIDGE_Z1, isValleyReserved, VALLEY_CENTER, VALLEY_FIELD_BOUNDS,
+  BRIDGE_FRONT, BRIDGE_HALF_W, BRIDGE_X, BRIDGE_Z0, BRIDGE_Z1, isValleyReserved, VALLEY_CENTER, VALLEY_FIELD_BOUNDS, VALLEY_PLOTS,
   VALLEY_RADIUS, VALLEY_SIDE_PATH_Z,
 } from './layout';
+import { bushGeometry, decorTree } from './trees';
 
 /**
  * Arka Vadi: ana adanın kuzeyinde, köprüyle bağlanan ikinci küçük ada.
  * Kalp uyanana kadar köprü kırıktır ve vadinin üstünde sis durur; uyanınca köprü
  * kök ve çiçeklerle onarılır, sis dağılır.
  */
-const vc = () => toon(0xffffff, { vertexColors: true });
 const PLANK = 0xd9a066, PLANK_DARK = 0xa8703f, ROPE = 0xe8c48a, ROOT = 0x9a6440;
 
 function islandMeshes(): THREE.Object3D[] {
   const R = VALLEY_RADIUS;
-  const top: THREE.Vector2[] = [new THREE.Vector2(0, 0)];
-  for (let i = 0; i <= 10; i++) {
-    const a = (i / 10) * (Math.PI / 2);
-    top.push(new THREE.Vector2(R - 1.2 + Math.sin(a) * 1.2, -1.2 + Math.cos(a) * 1.2));
-  }
-  const grass = new THREE.Mesh(new THREE.LatheGeometry(top.reverse(), 48), toon(seasonLook().valleyGrass, { rim: 0.1, surf: 'grass' }));
-  grass.receiveShadow = true;
+  const grass = islandTop(R, 48, seasonLook().valleyGrass, true);
   const dirt = new THREE.Mesh(new THREE.LatheGeometry([
     new THREE.Vector2(R - 0.05, -1.0), new THREE.Vector2(R - 0.4, -2.6),
     new THREE.Vector2(R - 2, -4), new THREE.Vector2(R - 5, -5.2), new THREE.Vector2(0, -5.6),
@@ -84,38 +81,10 @@ function bridge(broken: boolean, r: () => number): THREE.BufferGeometry {
 /** Vadi tarlalarının çiti: alçak, yuvarlak direkli (çiftlikteki gibi). */
 function fieldFence(obstacles: Obstacle[]): THREE.BufferGeometry {
   const f = VALLEY_FIELD_BOUNDS;
-  const parts: THREE.BufferGeometry[] = [];
-  const post = (x: number, z: number) => parts.push(
-    part(G.cylinderLow, 0xd9a066, [x, 0.35, z], [0, 0, 0], [0.09, 0.7, 0.09]),
-    part(G.sphereLow, 0xe8b47a, [x, 0.72, z], [0, 0, 0], 0.11),
-  );
   const x0 = f.minX - 0.3, x1 = f.maxX + 0.3, z0 = f.minZ - 0.3, z1 = f.maxZ + 0.2;
-  for (let i = 0; i <= 8; i++) {
-    const x = x0 + (i * (x1 - x0)) / 8;
-    post(x, z0);
-    obstacles.push({ x, z: z0, r: 0.45 });
-  }
-  for (const x of [x0, x1]) {
-    for (let i = 0; i <= 4; i++) {
-      const z = z0 + (i * (z1 - z0)) / 4;
-      post(x, z);
-      obstacles.push({ x, z, r: 0.45 });
-    }
-    parts.push(part(G.rbox, 0xe8b47a, [x, 0.48, (z0 + z1) / 2], [0, 0, 0], [0.08, 0.1, z1 - z0]));
-  }
-  parts.push(part(G.rbox, 0xe8b47a, [(x0 + x1) / 2, 0.48, z0], [0, 0, 0], [x1 - x0, 0.1, 0.08]));
-  return merge(parts);
-}
-
-function tree(r: () => number): THREE.BufferGeometry {
-  const L = seasonLook().leaves;
-  const leaf = L[Math.floor(r() * L.length)];
-  return merge([
-    part(G.cylinderLow, 0x9a6440, [0, 0.8, 0], [0, 0, 0], [0.22, 1.6, 0.22]),
-    part(G.sphere, leaf, [0, 2.1, 0], [0, 0, 0], [1.1, 1.0, 1.1]),
-    part(G.sphere, leaf, [0.5, 1.75, 0.2], [0, 0, 0], 0.7),
-    part(G.sphere, leaf, [-0.45, 1.8, -0.15], [0, 0, 0], 0.66),
-  ]);
+  for (let i = 0; i <= 8; i++) obstacles.push({ x: x0 + (i * (x1 - x0)) / 8, z: z0, r: 0.45 });
+  for (const x of [x0, x1]) for (let i = 0; i <= 4; i++) obstacles.push({ x, z: z0 + (i * (z1 - z0)) / 4, r: 0.45 });
+  return fenceGeometry([[x0, z0, x1, z0, 8], [x0, z0, x0, z1, 5], [x1, z0, x1, z1, 5]]);
 }
 
 export class ValleyView {
@@ -131,14 +100,14 @@ export class ValleyView {
   constructor() {
     const r = seeded(7070);
     this.group.add(...islandMeshes());
-    this.broken = vcMesh(tagWood(bridge(true, seeded(5))), vc());
-    this.fixed = vcMesh(tagWood(bridge(false, seeded(5))), vc());
+    this.broken = worldMesh(hasModel('bridge_broken') ? modelGeo('bridge_broken') : tagWood(bridge(true, seeded(5))));
+    this.fixed = worldMesh(hasModel('bridge') ? modelGeo('bridge') : tagWood(bridge(false, seeded(5))));
     this.fixed.visible = false;
     this.group.add(this.broken, this.fixed);
 
     // Patika: köprüden vadinin ortasına, oradan atölyelere
-    const stones: THREE.BufferGeometry[] = [];
-    const stone = (x: number, z: number) => stones.push(part(G.cylinder, 0xf3e2b8, [x, 0.02, z], [0, r() * 3, 0], [0.55 + r() * 0.15, 0.05, 0.45 + r() * 0.15]));
+    const stones: [number, number][] = [];
+    const stone = (x: number, z: number) => stones.push([x, z]);
     for (let i = 0; i < 5; i++) stone(BRIDGE_X - i * 0.18, BRIDGE_Z1 - 0.9 - i * 1.35);
     for (let i = 0; i < 4; i++) stone(-1.2 - i * 1.25, -30.2 - i * 0.05);
     for (let i = 0; i < 4; i++) stone(1.4 + i * 1.25, -30.3 - i * 0.05);
@@ -147,47 +116,59 @@ export class ValleyView {
     for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) stone(sx * (1.5 + i * 1.3), VALLEY_SIDE_PATH_Z + 0.6 - i * 0.3);
     // Köprünün ana ada tarafındaki yol
     for (let i = 0; i < 2; i++) stone(BRIDGE_X, -16.2 - i * 1.2);
-    const path = vcMesh(setSurf(merge(stones), 'stone'), vc());
-    path.castShadow = false;
-    this.group.add(path);
+    this.group.add(pathMesh(stones, r));
+    this.group.add(worldMesh(tagWood(fieldFence(this.obstacles))));
+    const contact = outdoorContact();
+    for (const p of VALLEY_PLOTS) contact.add(p.x, p.z, 1.95, 1.95, 1, 0.55);
 
-    this.group.add(vcMesh(tagWood(fieldFence(this.obstacles)), vc()));
-
-    // Kenarlarda ağaçlar
-    const geos = [tree(r), tree(r), tree(r)];
+    // Kenarlarda ağaçlar ve çalılar
+    const kinds = [0, 1].map(() => new Flock(decorTree(r), worldToon({ sway: 0.006 })));
+    const spots: [number, number][] = [];
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + r() * 0.25;
       const d = VALLEY_RADIUS - 2.4 - r() * 1.6;
       const x = VALLEY_CENTER.x + Math.cos(a) * d, z = VALLEY_CENTER.z + Math.sin(a) * d;
       if (z > -26 && Math.abs(x - BRIDGE_X) < 4) continue; // köprü girişi açık
       if (isValleyReserved(x, z, 0.8)) continue;
-      const t = vcMesh(tagWood(geos[Math.floor(r() * 3)]), toon(0xffffff, { vertexColors: true, sway: 0.006 }));
       const s = 0.75 + r() * 0.45;
-      t.scale.setScalar(s);
-      t.position.set(x, 0, z);
-      t.rotation.y = r() * 6;
-      this.group.add(t);
+      kinds[i % 2].at(x, 0, z, r() * 6, s);
+      contact.add(x, z, 0.95 * s, 0.9 * s, 0, 0.7);
+      spots.push([x, z]);
       this.obstacles.push({ x, z, r: 0.5 * s + 0.25 });
     }
-    // Çiçekler
-    const flowerGeo = merge([
-      part(G.sphereLow, 0xffffff, [0, 0.18, 0], [0, 0, 0], [0.11, 0.07, 0.11]),
-      part(G.sphereLow, 0xffe066, [0, 0.21, 0], [0, 0, 0], 0.04),
-    ]);
-    const colors = [0xff9ec7, 0xffffff, 0xc9a7ff, 0xffd45c, 0x9be7ff];
-    const flowers = new THREE.InstancedMesh(flowerGeo, toon(0xffffff, { vertexColors: true, rim: 0 }), 70);
-    const m4 = new THREE.Matrix4();
-    const col = new THREE.Color();
-    for (let i = 0, guard = 0; i < 70 && guard < 2000; guard++) {
-      const a = r() * Math.PI * 2, d = 1 + r() * (VALLEY_RADIUS - 2.5);
-      const x = VALLEY_CENTER.x + Math.cos(a) * d, z = VALLEY_CENTER.z + Math.sin(a) * d;
-      if (isValleyReserved(x, z, 0.3)) continue;
-      m4.makeScale(1, 1, 1).setPosition(x, 0, z);
-      flowers.setMatrixAt(i, m4);
-      flowers.setColorAt(i, col.setHex(colors[i % colors.length]));
-      i++;
+    for (const f of kinds) this.group.add(f.occlude().group);
+    const place = (pad: number, min = 1): [number, number] | null => {
+      for (let guard = 0; guard < 60; guard++) {
+        const a = r() * Math.PI * 2, d = min + r() * (VALLEY_RADIUS - 1.5 - min);
+        const x = VALLEY_CENTER.x + Math.cos(a) * d, z = VALLEY_CENTER.z + Math.sin(a) * d;
+        if (!isValleyReserved(x, z, pad)) return [x, z];
+      }
+      return null;
+    };
+    const bushes = new Flock(bushGeometry(), worldToon());
+    for (let i = 0; i < 9; i++) {
+      const p = place(0.8, 7), s = 0.65 + r() * 0.5;
+      if (!p) continue;
+      bushes.at(p[0], 0, p[1], r() * 6, s);
+      contact.add(p[0], p[1], 0.75 * s, 0.7 * s, 0, 0.6);
     }
-    this.group.add(flowers);
+    this.group.add(bushes.group);
+    // Çiçek kümeleri (kışın yok), çimen öbekleri, taş ve mantarlar
+    if (seasonLook().id !== 'winter') {
+      const colors = [0xff9ec7, 0xffffff, 0xc9a7ff, 0xffd45c, 0x9be7ff];
+      const plant = flowerFlocks(this.group);
+      for (let i = 0; i < 22; i++) {
+        const c = place(0.6);
+        if (!c) continue;
+        for (let k = 0, n = 2 + Math.floor(r() * 3); k < n; k++) {
+          const x = c[0] + (r() - 0.5) * 1.1, z = c[1] + (r() - 0.5);
+          if (!isValleyReserved(x, z, 0.25)) plant(x, z, colors[r() > 0.8 ? Math.floor(r() * 5) : i % 5], r);
+        }
+      }
+    }
+    this.group.add(grassTufts(seasonLook().valleyGrass, 120, () => place(0.3), r));
+    fallenLeaves(this.group, spots, r);
+    scatterExtras(this.group, 5, spots, (pad) => place(pad, 3), r);
 
     // Sis: vadinin üstünde yumuşak bulut kümeleri (kalp uyanınca dağılır)
     for (let i = 0; i < 9; i++) {
@@ -203,7 +184,7 @@ export class ValleyView {
 
     // Köprü başında tabela
     this.closedSign = new THREE.Group();
-    const post = vcMesh(tagWood(merge([part(G.cylinderLow, PLANK_DARK, [0, 0.6, 0], [0, 0, 0], [0.1, 1.2, 0.1])])), vc());
+    const post = worldMesh(tagWood(merge([part(G.cylinderLow, PLANK_DARK, [0, 0.6, 0], [0, 0, 0], [0.1, 1.2, 0.1])])));
     const s = sign('KAPALI', '#a8703f');
     s.scale.setScalar(0.55);
     s.position.set(0, 1.3, 0.06);

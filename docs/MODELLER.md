@@ -12,6 +12,10 @@ npm run build && npm run look -- models=crop_wheat_3,crop_corn_3        # oyunun
 - Modül `build()` ile **adlandırılmış** nesneler döndürür; isteğe bağlı `pose(objs)` yalnızca önizleme dizilişidir.
 - Yeni modül `build.py` içindeki `MODULES` listesine eklenir. Her modülün GLB'si ayrıdır; iki kişi aynı GLB'ye dokunmaz.
 - Yardımcılar `lib.py` içinde: `lathe` (yumuşak dönel gövde), `fuse` (parçaları kil gibi tek yüzeyde kaynaştırır), `tube`, `leaf`, `blend` / `shade` (renk geçişi), `wobble` (el yapımı hava), `ao` (temas gölgesi). Önce bunlara, sonra `house.py` ve `player.py` örneklerine bak.
+- Az üçgenli parçalar da `lib.py` içinde: `patch` (renkli ızgara yüzey), `blade` (kıvrık yaprak), `stem` (dal, ip), `spindle` (tane, yaprakçık), `fan` (yassı yaprak ya da kapak), `brick` (pahsız kutu), `pad` (dolgun, yumuşak kenarlı yaprak). `o['aci'] = 60` nesnenin keskin kenar eşiğini değiştirir (varsayılan 38).
+- Yumuşak normal: `soften(o, merkez, k)` köşeleri kütlenin normaliyle aydınlatır, yaprak kümesi kırık cam gibi parlamaz; `soft_normals(o, çekirdek)` aynı işi kaynaşmış bir kütleden okur. Parçaya `join`'den **önce** verilir, `finish` uygular; sert parça kendi normaliyle kalır. Yumuşak nesnede `o['aci'] = 180`.
+- `cull(o)`: kameranın hiç göremeyeceği üçgenleri siler, gölgesini korur (tezgâhlarda yaklaşık dörtte bir kazanç). Yalnız dış dünyada **yönü sabit duran** nesnelerde, en son adım olarak kullan; böyle nesne oyunda döndürülmez.
+- Ortak yapı takımı `kit.py` içinde: tahta, direk, tente, kiremit çatı, kasa, sepet, fıçı, çuval, fener, terazi, aletler, ürünler, sarmaşık, çiçek kümesi. Yeni bina ve iç mekânlar önce buradan alır.
 
 ## Ölçü ve yön
 - Koordinat oyunundur: +x sağ, +y yukarı, +z öne (kameraya). 1 birim ≈ 1 metre. Oyuncu 1,9 birim boyundadır.
@@ -29,9 +33,9 @@ Sınırlar "en çok"tur. Aynı anda ekranda çok bulunanlar sıkı tutulur.
 
 | Modül | Adlar | Sınır (tek parça) |
 |---|---|---|
-| `crops` | `crop_<ekin>_<0..3>`; tek bitki, ekinler: wheat carrot corn strawberry sunflower lavender tulip watermelon pumpkin cabbage. Tarlaya 9 tane konur | aşama 0–1: 120, 2: 260, 3: 420 |
+| `crops` | `crop_<ekin>_<0..3>`; tek bitki, ekinler: wheat carrot corn strawberry sunflower lavender tulip watermelon pumpkin cabbage. Tarlaya 9 tane konur | aşama 0: 160, 1: 220, 2: 380, 3: 600 |
 | `stalls` | `stall_market`, `stall_shop`, `board`, `board_note` | 6000 |
-| `props` | `fence_post`, `fence_rail` (1 birim, +x yönünde), `fence_white_post`, `fence_white_rail`, `path_stone_0..3`, `flower_0..3` (yaprak kısmı beyaz, oyunda boyanır), `grass_tuft`, `mushroom_0..1`, `rock_0..2`, `cloud_0..1` | direk 200, taş 90, çiçek 90, öbek 60, bulut 500 |
+| `props` | `fence_post`, `fence_rail` (1 birim, +x yönünde), `fence_white_post`, `fence_white_rail`, `path_stone_0..3`, `flower_0..3` (yaprak kısmı beyaz, oyunda boyanır), `grass_tuft`, `mushroom_0..1`, `rock_0..2`, `cloud_0..1` | direk ve ray 200, taş 90, çiçek 130, öbek 60, mantar 500, kaya 260, bulut 500 |
 | `nine` | `n_body`, `n_head`, `n_hat`, `n_arm` (sol, +x; sağ kol aynalanır) | toplam 9000 |
 | `guests` | `g_<kimlik>_body`, `_head`, `_hat` (varsa), `_arm`, `_tail` (varsa). Kimlikler: diken pamuk virak findik bilge mirnav cingil | misafir başına 7000 |
 | `wear` | `w_scarf`, `w_beanie`, `w_mitten`, `w_bootie` ve Nine için `w_n_scarf`, `w_n_beanie`; gövdesi çok farklı misafir için `w_<kimlik>_<hediye>` | 900 |

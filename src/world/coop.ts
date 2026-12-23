@@ -1,11 +1,15 @@
 import * as THREE from 'three';
-import { addOutlines } from '../render/outline';
 import { setSurf, tagWood } from '../render/surfaces';
 import { COOP_LEVELS } from '../data/animals';
 import { ease, squash, tween, tweenOn } from '../core/tween';
 import type { CoopPhase } from '../game/rules';
-import { G, merge, part, seeded, vcMesh } from '../render/build';
+import { G, merge, part, seeded, worldMesh } from '../render/build';
+import { outdoorContact } from '../render/contact';
+import { Flock } from '../render/flock';
+import { hasModel, modelGeo } from '../render/models';
+import { dropOccluder } from '../render/peek';
 import { toon } from '../render/toon';
+import { fenceGeometry } from './environment';
 import { COOP_POS, YARD } from './layout';
 import type { Obstacle } from './environment';
 
@@ -141,15 +145,9 @@ function yardGeometry(): THREE.BufferGeometry {
   const { minX, maxX, minZ, maxZ } = YARD;
   const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
   parts.push(setSurf(part(G.cylinder, 0xe8cc96, [cx, 0.012, cz - 0.3], [0, 0, 0], [(maxX - minX) / 2 + 0.3, 0.02, (maxZ - minZ) / 2 + 0.5]), 'sand'));
-  // Doğu kenarında çit
+  // Doğu kenarında alçak beyaz çit
   const fx = maxX + 0.6;
-  const z0 = minZ - 1.6, z1 = maxZ + 0.2;
-  const n = 6;
-  for (let i = 0; i <= n; i++) {
-    const z = z0 + (i * (z1 - z0)) / n;
-    parts.push(part(G.cylinderLow, WHITE, [fx, 0.32, z], [0, 0, 0], [0.08, 0.64, 0.08]), part(G.sphereLow, 0xffe0e8, [fx, 0.66, z], [0, 0, 0], 0.1));
-  }
-  for (const y of [0.28, 0.5]) parts.push(part(G.rbox, WHITE, [fx, y, (z0 + z1) / 2], [0, 0, 0], [0.06, 0.08, z1 - z0]));
+  parts.push(fenceGeometry([[fx, minZ - 1.6, fx, maxZ + 0.2, 5]], true));
   // Su kabı ve yem tepsisi
   parts.push(part(G.rbox, 0x7fc8f8, [TROUGH.x, 0.12, TROUGH.z], [0, 1.4, 0], [0.9, 0.2, 0.35]));
   parts.push(part(G.rbox, 0xbfe9ff, [TROUGH.x, 0.2, TROUGH.z], [0, 1.4, 0], [0.74, 0.04, 0.22]));
@@ -197,29 +195,34 @@ function chickenGeometry(body: number): THREE.BufferGeometry {
   ]);
 }
 
-let geos: { white: THREE.BufferGeometry; brown: THREE.BufferGeometry } | null = null;
+/** Bütün tavuklar iki sürüde (beyaz, kahverengi): kaç tavuk olursa olsun birkaç çizim. */
+let flocks: { white: Flock; brown: Flock } | null = null;
+function chickenFlocks(): { white: Flock; brown: Flock } {
+  const make = (name: string, c: number) => new Flock(hasModel(name) ? modelGeo(name) : chickenGeometry(c), toon(0xffffff, { vertexColors: true }), { outline: true });
+  return (flocks ??= { white: make('chicken_white', 0xffffff), brown: make('chicken_brown', 0xf2c48d) });
+}
 
 /** Bahçede gezinen, eşelenen, mutlu olunca zıplayan tavuk. */
 class Chicken {
   readonly root = new THREE.Group();
-  private body: THREE.Mesh;
+  private body = new THREE.Object3D();
   private target = new THREE.Vector3();
   private wait = 0;
   private peck = 0;
   private walkT = 0;
   private r: () => number;
 
-  constructor(seed: number, mat: THREE.Material) {
-    geos ??= { white: chickenGeometry(0xffffff), brown: chickenGeometry(0xf2c48d) };
+  constructor(seed: number) {
     this.r = seeded(seed);
-    this.body = vcMesh(seed % 3 === 1 ? geos.brown : geos.white, mat);
+    const f = chickenFlocks();
+    (seed % 3 === 1 ? f.brown : f.white).follow(this.body);
+    outdoorContact().follow(this.root, 0.42);
     this.root.add(this.body);
     this.root.scale.setScalar(0.9 + this.r() * 0.2);
     this.pickTarget();
     this.root.position.copy(this.target);
     this.root.rotation.y = this.r() * Math.PI * 2;
     this.wait = this.r() * 2;
-    addOutlines(this.root);
   }
 
   private speed = 0.75;
@@ -300,36 +303,38 @@ export class CoopView {
   private building = new THREE.Group();
   private houseMesh: THREE.Mesh | null = null;
   private site: THREE.Mesh;
-  private eggs: THREE.Mesh[] = [];
+  private eggs: THREE.Object3D[] = [];
   private nest = new THREE.Group();
   private chickens: Chicken[] = [];
   private chickenLayer = new THREE.Group();
   private ring: THREE.Mesh;
-  private mat = toon(0xffffff, { vertexColors: true });
   private level = -1;
   private eggsShown = -1;
 
   constructor() {
     this.building.position.copy(COOP_POS);
     this.group.add(this.building, this.chickenLayer);
-    this.site = vcMesh(tagWood(siteGeometry()), this.mat);
+    this.site = worldMesh(hasModel('coop_site') ? modelGeo('coop_site') : tagWood(siteGeometry()));
     this.building.add(this.site);
-    const yard = vcMesh(tagWood(yardGeometry()), this.mat);
-    yard.castShadow = false;
+    const yard = worldMesh(hasModel('coop_yard') ? modelGeo('coop_yard') : tagWood(yardGeometry()));
     this.group.add(yard);
+    const { white, brown } = chickenFlocks();
+    this.group.add(white.group, brown.group);
 
     // Yuva: kümesin önünde, sol tarafta
     this.nest.position.set(-1.45, 0, 1.75);
-    this.nest.add(vcMesh(tagWood(nestGeometry()), this.mat));
-    const eggGeo = G.sphere;
+    this.nest.add(worldMesh(hasModel('nest') ? modelGeo('nest') : tagWood(nestGeometry())));
+    // Yumurtalar tek sürü: renkleri kopya başına.
+    const eggs = new Flock(part(G.sphere, 0xffffff, [0, 0, 0], [0, 0, 0], 1), toon(0xffffff, { vertexColors: true, rim: 0.25 }), { far: 34 });
+    this.group.add(eggs.group);
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + (i > 3 ? 0.4 : 0);
       const rr = i < 5 ? 0.26 : 0.1;
-      const m = new THREE.Mesh(eggGeo, toon(EGG_COLORS[i % EGG_COLORS.length], { rim: 0.25 }));
+      const m = new THREE.Object3D();
+      eggs.follow(m, EGG_COLORS[i % EGG_COLORS.length]);
       m.scale.set(0.11, 0.14, 0.11);
       m.position.set(Math.cos(a) * rr, 0.26 + (i >= 5 ? 0.06 : 0), Math.sin(a) * rr);
       m.rotation.z = (i % 3 - 1) * 0.3;
-      m.castShadow = true;
       m.visible = false;
       this.eggs.push(m);
       this.nest.add(m);
@@ -361,11 +366,11 @@ export class CoopView {
     this.nest.visible = level > 0;
     if (this.houseMesh) {
       this.building.remove(this.houseMesh);
-      this.houseMesh.geometry.dispose();
+      dropOccluder(this.houseMesh);
       this.houseMesh = null;
     }
     if (level > 0) {
-      this.houseMesh = vcMesh(tagWood(coopGeometry(level)), this.mat);
+      this.houseMesh = worldMesh(hasModel(`coop_${level}`) ? modelGeo(`coop_${level}`) : tagWood(coopGeometry(level)), { hides: true });
       this.building.add(this.houseMesh);
       if (animate) {
         if (prev <= 0) {
@@ -378,7 +383,7 @@ export class CoopView {
     const want = level > 0 ? COOP_LEVELS[level - 1].chickens : 0;
     let k = 0;
     while (this.chickens.length < want) {
-      const c = new Chicken(31 + this.chickens.length * 13, this.mat);
+      const c = new Chicken(31 + this.chickens.length * 13);
       this.chickens.push(c);
       this.chickenLayer.add(c.root);
       if (animate) c.popIn(0.3 + k++ * 0.15);

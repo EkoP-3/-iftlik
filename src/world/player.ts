@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { addOutlines } from '../render/outline';
+import { addOutlines } from '../render/rig';
 import { ease, squash, tweenOn } from '../core/tween';
-import { G, vcMesh } from '../render/build';
+import { G, merge, part, vcMesh } from '../render/build';
 import { modelGeo } from '../render/models';
 import { toon } from '../render/toon';
 import { cropFruitColor } from './crops3d';
@@ -77,24 +77,26 @@ export class Player {
 
     this.body.add(this.basket, this.armL, this.armR);
     this.hop.add(this.body, this.legL, this.legR);
+    this.root.userData.hero = true;
     this.root.add(this.hop);
     this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.isOutline) o.castShadow = true; });
     addOutlines(this.root);
   }
 
-  /** Sepetteki ürünleri küçük küreler olarak gösterir (taşıma hissi). */
+  /** Sepetteki ürünleri küçük küreler olarak gösterir (taşıma hissi); hepsi tek geometri. */
   setBasket(items: string[], capacity: number): void {
+    const old = this.basketItems.children[0] as THREE.Mesh | undefined;
     this.basketItems.clear();
+    old?.geometry.dispose();
     const shown = items.slice(0, 18);
-    shown.forEach((id, i) => {
-      const layer = Math.floor(i / 6);
-      const a = (i % 6) / 6 * Math.PI * 2 + layer * 0.5;
-      const r = layer === 0 ? 0.13 : 0.08;
-      const m = new THREE.Mesh(G.sphereLow, toon(cropFruitColor(id), { rim: 0.2 }));
-      m.scale.setScalar(0.085);
-      m.position.set(Math.cos(a) * r, 0.17 + layer * 0.09, Math.sin(a) * r);
-      this.basketItems.add(m);
-    });
+    if (shown.length) {
+      this.basketItems.add(vcMesh(merge(shown.map((id, i) => {
+        const layer = Math.floor(i / 6);
+        const a = (i % 6) / 6 * Math.PI * 2 + layer * 0.5;
+        const r = layer === 0 ? 0.13 : 0.08;
+        return part(G.sphereLow, cropFruitColor(id), [Math.cos(a) * r, 0.17 + layer * 0.09, Math.sin(a) * r], [0, 0, 0], 0.085);
+      })), toon(0xffffff, { vertexColors: true, rim: 0.2 })));
+    }
     void capacity;
   }
 
