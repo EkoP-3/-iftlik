@@ -50,7 +50,8 @@ Her sahnenin görüntüsünü `build/ekran/` altına koyar ve kendisi ölçer: e
 | B | Yatayda paneller, başlangıç ekranı ve seviye kartı ekrana sığmıyor, çentiğin altına giriyordu. | Düzeltildi. |
 | B | Sipariş, sandık ve şenlik süreleri "108sa 27dk" diye yazıyordu. | Düzeltildi: "4 gün 12sa". |
 | B | İlk görevlerde ne kadar bekleneceği belli değildi ("biraz bekle"); "40 altın kazan" görevinde hiç ipucu yoktu; tarlalar boşken ok büyüyen tarlayı gösteriyordu. | Düzeltildi: "Buğday büyüyor · 12sn sonra hasat et", "Kırmızı tenteli pazara git", ekili olan yetmeyecekse boş tarla gösterilir. |
-| B | Asıl kayıtta da görünen anahtar (admin) düğmesi ve Nine'nin "Yarına atla (test)" seçeneği oyunun gerçeğini bozuyor. | **Öneri:** ikisi yalnız "Test kaydı"nda kalsın. Kullanıcı istediği için eklenmiş olabilir; karar onun. |
+| A | Asıl kayıtta da görünen anahtar (admin) düğmesi ve Nine'nin "Yarına atla (test)" seçeneği oyunun gerçeğini bozuyordu; `?slot=main&reset` adresi asıl kaydı silebiliyordu. | Düzeltildi (kullanıcı kararı): test araçları yalnız Test kaydında. Asıl kayıtta daha önce zorlanmış mevsim, festival ya da garantili nadir eşya ayarı açılışta takvime döner; ilerlemeye dokunulmaz. |
+| B | Yatayda konuşma kutusu göstergelerin üstüne biniyordu. | Düzeltildi: kısa ekranda konuşurken göstergeler çekilir. |
 
 ## 3. Metinler
 

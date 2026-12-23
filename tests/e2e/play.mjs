@@ -792,6 +792,8 @@ async function run(name, part) {
     const pl = await f(() => window.__farm.plots[0]);
     await walk(pl.x, pl.z);
     await page.waitForTimeout(1000);
+    await f(() => window.__farm.game.touch()); // seviyenin getirdiği rozet elmasları önce gelsin
+    await page.waitForTimeout(300);
     const gems = (await state()).gems;
     await f(() => {
       document.querySelector('[data-action="plant-wheat"]').click();
@@ -799,7 +801,7 @@ async function run(name, part) {
       return new Promise((res) => { const t = setInterval(() => { document.querySelector('[data-action^="speed"]')?.click(); if (performance.now() > until) { clearInterval(t); res(); } }, 30); });
     });
     s = await state();
-    if (s.plots[0].cropId !== 'wheat' || s.gems !== gems) throw new Error(`çift dokunuş elmas yaktı: ${JSON.stringify({ gems, now: s.gems, plot: s.plots[0] })}`);
+    if (s.plots[0].cropId !== 'wheat' || s.gems < gems || (await f(() => window.__farm.plotLeft(0))) <= 0) throw new Error(`çift dokunuş elmas yaktı: ${JSON.stringify({ gems, now: s.gems, plot: s.plots[0] })}`);
     // Defter: ✕'e çift dokunuş altta kalan düğmeyi yeniden açmaz; açan çift dokunuş perdeye gidip kapatmaz; Esc kapatır.
     await page.locator('.book-btn').click();
     await f(() => document.querySelector('.modal-back').click());
@@ -887,6 +889,34 @@ async function run(name, part) {
     for (const k of ['level', 'coins', 'gems', 'wood']) if (s[k] !== was[k]) throw new Error(`eski kayıt değişti: ${k} ${was[k]} → ${s[k]}`);
     if (JSON.stringify(s.basket) !== JSON.stringify(was.basket)) throw new Error('eski kaydın sepeti değişti');
     await shot('52-old-save-play');
+    // Test araçları asıl kayıtta hiçbir yoldan yok: anahtar, FPS göstergesi (?debug), "Yarına atla", ?reset.
+    if (await page.locator('.admin-btn, .admin-panel, .debug, .slot-tag').count()) throw new Error('asıl kayıtta test aracı görünüyor');
+    await f(() => {
+      const w = window.__farm, q = w.game.questState('nine');
+      Object.assign(q, { status: 'new', done: 99, cur: undefined });
+      return w.go('house');
+    });
+    await page.waitForFunction(() => window.__farm.inside && !window.__farm.switching, null, { timeout: 5000 });
+    if ((await f(() => window.__farm.game.giverStatus('nine'))) !== 'resting') throw new Error('Nine dinlenmede olmalıydı');
+    const nn = await f(() => window.__farm.ninePos);
+    await walk(nn.x, nn.z + 1.5);
+    await act();
+    let said = '';
+    for (let k = 0, shut = 0; k < 60 && shut < 4; k++) {
+      const d = await f(() => ({ open: window.__farm.dialogOpen, text: document.querySelector('.dialog').textContent, labels: [...document.querySelectorAll('.dlg-choice')].map((b) => b.textContent) }));
+      if (d.labels.some((l) => /test|Yarına atla/i.test(l))) throw new Error(`asıl kayıtta test seçeneği var: ${d.labels}`);
+      if (d.open) { said += d.text; shut = 0; await f(() => (window.__farm.hasChoices ? window.__farm.choose(0) : window.__farm.advance())); } else shut++;
+      await page.waitForTimeout(120);
+    }
+    if (!/keyfine bak/.test(said)) throw new Error('Nine dinlenme cümlesini söylemedi');
+    await page.waitForTimeout(1200);
+    await page.goto(url + '?slot=main&reset&nopop');
+    await page.waitForFunction(() => window.__farm, null, { timeout: 15000 });
+    if ((await f(() => window.__farm.game.state.level)) !== was.level) throw new Error('?reset asıl kaydı sildi');
+    // Test kaydında araçlar yerinde.
+    await page.goto(url + '?debug&slot=test&nopop');
+    await page.waitForFunction(() => window.__farm, null, { timeout: 15000 });
+    await page.locator('.admin-btn').waitFor({ timeout: 3000 });
     await f(() => localStorage.removeItem('ciftlik.save'));
   }
 

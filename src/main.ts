@@ -128,16 +128,22 @@ async function boot(): Promise<void> {
   const forced = params.get('slot');
   const pick = forced === 'main' || forced === 'test' ? { slot: forced as Slot, fresh: false } : await chooseSlot(uiRoot, testReset);
   setSlot(pick.slot);
-  if (params.has('reset') || pick.fresh) clearSave();
+  /**
+   * Test araçları (admin paneli, "Yarına atla", FPS göstergesi, ?reset) yalnız Test kaydında vardır;
+   * "Oyunum"da hiçbir yoldan açılmaz.
+   */
+  const testSlot = pick.slot === 'test';
+  if (testSlot && (params.has('reset') || pick.fresh)) clearSave();
   const wasReset = pick.slot === 'test' && testReset;
-  const debug = params.has('debug');
-  if (pick.slot === 'test') uiRoot.insertAdjacentHTML('beforeend', '<div class="slot-tag">TEST</div>');
+  const debug = testSlot && params.has('debug');
+  if (testSlot) uiRoot.insertAdjacentHTML('beforeend', '<div class="slot-tag">TEST</div>');
 
   const labelLayer = document.createElement('div');
   const hudRoot = document.createElement('div');
   uiRoot.append(labelLayer, hudRoot);
 
   const loaded = loadState(now());
+  if (!testSlot) admin.clearOverrides(loaded); // eskiden asıl kayıtta da admin vardı: zorlanmış mevsim vb. takılı kalmasın
   // İleri sarılmış oyun saati kayıtla gelir: oyundan çıkıp girince bekleme süreleri geri gitmez.
   setOffset(clockOffsetFor(loaded, Date.now()));
   const game = new Game(loaded);
@@ -934,7 +940,7 @@ async function boot(): Promise<void> {
       who: 'nine', mood: 'happy',
       text: `${voiceOf('nine').rest} ${busy ? 'Misafirlerimize de bir uğra. ' : ''}${wait?.minLevel ? `Seviye ${wait.minLevel} olunca sana anlatacağım bir şey var. ` : 'Yarın yine gel! '}Şimdilik ek, biç, keyfine bak.`,
     };
-    const choices: Choice[] | undefined = RESET_ON_UPDATE
+    const choices: Choice[] | undefined = testSlot
       ? [{ label: 'Tamam Nine', say: 'Tamam Nine, yarın görüşürüz!', icon: ICONS.heart, style: 'green' }, { label: 'Yarına atla (test)', say: null, icon: ICONS.moon, style: 'ghost' }]
       : undefined;
     const pick = await dialog.play([line], { ...dlgOpts(g), choices });
@@ -1962,7 +1968,7 @@ async function boot(): Promise<void> {
   };
   setFps(debug);
 
-  // --- Admin paneli (iki kayıtta da) ---
+  // --- Admin paneli (yalnız Test kaydında) ---
   const reloadTo = (q: string) => {
     const ps = new URLSearchParams(q);
     if (debug) ps.set('debug', '');
@@ -2014,7 +2020,8 @@ async function boot(): Promise<void> {
       wear: () => admin.wearNext(game),
     });
   };
-  hud.onAdmin = openAdmin;
+  if (testSlot) hud.onAdmin = openAdmin;
+  else hud.removeAdmin();
   (window as unknown as { __farm: unknown }).__farm = {
     game,
     gfx: { scene, sun, surf: surfUniforms, renderer },

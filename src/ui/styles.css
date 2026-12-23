@@ -48,6 +48,7 @@ html, body {
   border: 4px solid #fff; box-shadow: var(--shadow); position: relative; z-index: 1;
 }
 .xp-bar { width: 96px; height: 20px; margin-left: -16px; padding-left: 14px; border-radius: 0 12px 12px 0; background: #fff; box-shadow: var(--shadow); overflow: hidden; position: relative; }
+@media (max-width: 380px) { .xp-bar { width: 80px; } }
 .xp-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#a6ec7c, var(--green)); border-radius: 0 12px 12px 0; transition: width 0.4s cubic-bezier(.34,1.56,.64,1); }
 .xp-text { position: relative; font-size: 12px; font-weight: 600; line-height: 20px; color: var(--ink); padding-left: 6px; }
 .pills { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
@@ -98,6 +99,8 @@ html, body {
 .joy-base { position: absolute; left: 0; top: 0; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; background: rgba(255,255,255,0.28); border: 4px solid rgba(255,255,255,0.7); opacity: 0; transition: opacity 0.15s; }
 .joy-base.idle { opacity: 0.45; }
 .joy-base.on { opacity: 1; transition: none; }
+/* Kısa (yatay) ekranda konuşma kutusu göstergelere sığmaz: konuşurken göstergeler çekilir. */
+@media (max-height: 480px) { #ui .top { transition: opacity 0.15s; } #ui:has(.dialog.open) .top { opacity: 0; pointer-events: none; } #ui:has(.dialog.open) .top * { pointer-events: none; } }
 #ui:has(.modal-back) .joy-base, #ui:has(.dialog.open) .joy-base { opacity: 0 !important; transition: none; }
 .joy-zone { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; border-top: 2px dashed rgba(255,255,255,0.0); pointer-events: none; }
 .joy-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #ffe9c7); box-shadow: 0 4px 10px rgba(0,0,0,0.2); transform: translate(-50%, -50%); }
@@ -584,7 +587,7 @@ html, body {
 /* Defter paneli */
 .panel.book-panel { width: min(96vw, 520px); display: flex; flex-direction: column; overflow: hidden; padding: 12px; max-height: 86vh; }
 .bk-tabs { display: flex; gap: 5px; margin: 8px 0; }
-.bk-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; border: 3px solid #fff; border-radius: 14px; padding: 5px 2px; background: #f3e6d4; font-family: inherit; font-weight: 700; font-size: 12.5px; color: var(--ink-soft); cursor: pointer; box-shadow: 0 3px 0 #d9c3a3; }
+.bk-tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; border: 3px solid #fff; border-radius: 14px; padding: 5px 2px; background: #f3e6d4; font-family: inherit; font-weight: 700; font-size: 12.5px; color: var(--ink-soft); cursor: pointer; box-shadow: 0 3px 0 #d9c3a3; }
 .bk-tab .icon { width: 22px; height: 22px; }
 .bk-tab.on { background: linear-gradient(#fff7cf, #ffe07a); color: var(--ink); box-shadow: 0 3px 0 #c9970c; }
 .bk-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 2px 6px; }

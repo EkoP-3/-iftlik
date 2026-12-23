@@ -56,7 +56,7 @@ function measure([st, sr, sb, sl]) {
     for (const n of e.childNodes) if (n.nodeType === 3 && n.textContent.trim()) {
       const rg = document.createRange(); rg.selectNodeContents(n);
       const t = rg.getBoundingClientRect();
-      const box = e.closest('.panel,.toast,.quest-card,.pill,.dlg-sheet,.act-cell,button,.bubble,.hint,.ctx-title,.up-row,.ord,.fr-card')?.getBoundingClientRect();
+      const box = e.closest('.chip,.wk-chest small,.panel,.toast,.quest-card,.pill,.dlg-sheet,.act-cell,button,.bubble,.hint,.ctx-title,.up-row,.ord,.fr-card')?.getBoundingClientRect();
       if (box && !scroller(e)?.classList.contains('scroll') && (t.left < box.left - 2 || t.right > box.right + 2)) out.push(`kutudan taşan yazı: ${name(e)}`);
       const fs = parseFloat(c.fontSize);
       if (fs < 11.5) out.push(`küçük yazı ${fs}px: ${name(e)}`);

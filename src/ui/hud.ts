@@ -195,7 +195,9 @@ export class Hud {
     const t = performance.now();
     if (t - this.blocksAt > 400) {
       this.blocksAt = t;
-      const els = [...this.root.querySelectorAll<HTMLElement>('.level, .pill, .bag-btn, .book-btn, .slot-tag')];
+      const els = [...this.root.querySelectorAll<HTMLElement>('.level, .pill, .bag-btn, .book-btn, .slot-tag, .toast.level-card')];
+      const talk = document.querySelector<HTMLElement>('.dialog.open .dlg-sheet');
+      if (talk) els.push(talk);
       if (this.questsVisible) els.push(...this.root.querySelectorAll<HTMLElement>('.quest-card, .q-chip'));
       this.blockRects = els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
     }
@@ -530,6 +532,12 @@ export class Hud {
     wrap.style.transform = `translate(${b.left.toFixed(1)}px, ${b.top.toFixed(1)}px)`;
   }
 
+  /** Asıl kayıtta admin düğmesi hiç yoktur. */
+  removeAdmin(): void {
+    this.onAdmin = null;
+    this.el.admin.remove();
+  }
+
   /** Oyuncunun dokunuşu: çift dokunuş koruması buradan geçer. */
   private tap(a: Action): void {
     if (this.panelJustChanged || !this.guard.accept(a.id, performance.now(), a.costly)) return;
@@ -714,7 +722,7 @@ export class Hud {
     this.onShopChange?.();
   }
 
-  /** Admin paneli (iki kayıtta da). İşlemler main.ts'ten gelir; panel değer değişince yeniden çizilir. */
+  /** Admin paneli (yalnız Test kaydında). İşlemler main.ts'ten gelir; panel değer değişince yeniden çizilir. */
   openAdmin(h: AdminHandlers): void {
     const game = this.game;
     let sure = '';

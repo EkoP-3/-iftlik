@@ -9,23 +9,24 @@ npm install
 npm run dev        # geliştirme sunucusu (telefondan aynı ağdaki IP ile açılabilir)
 npm run build      # dist/ klasörüne üretim build'i
 npm test           # oyun mantığı testleri (Vitest)
-npx vitest run --config tests/sim/vitest.config.ts   # ilerleme benzetimi: seviye 1-40, dört oyuncu tipi (tablo build/sim/ilerleme.txt)
 ```
 
 Oynanış testi (bot oyunu oynar, `build/screens/` altına ekran görüntüsü kaydeder):
 
 ```bash
 npx vite preview --port 4173 &
-npm run e2e
+npm run e2e        # oynanış testi; ONLY=mobile|desktop PART=temel,ciftlik,vadi,mevsim,dostluk,gecis
+npm run ekran      # ekran denetimi: her panel dört ekran boyunda (build/ekran)
+npm run sim        # ilerleme benzetimi: seviye 1–40, dört oyuncu tipi (build/sim)
 ```
 
-URL seçenekleri: `?debug` FPS / draw call / üçgen sayısını gösterir, `?slot=main|test` açılış ekranını atlayıp o kaydı açar, `?reset` seçili kaydı siler.
+URL seçenekleri: `?slot=main|test` açılış ekranını atlayıp o kaydı açar, `?saat=20` selamları ve akşam seslerini o saatte dener. Yalnız Test kaydında: `?debug` FPS / draw call / üçgen sayısını gösterir, `?reset` kaydı siler.
 
 **İki kayıt:** açılışta iki kart çıkar.
 - **Oyunum** (`ciftlik.save`): asıl kayıt; güncellemelerde **hiç silinmez**.
 - **Test kaydı** (`ciftlik.save.test`): `src/config.ts` içindeki `RESET_ON_UPDATE = true` iken her yeni build'de kendiliğinden sıfırlanır (kartta "yeni sürüm: sıfırlandı" rozeti). "Sıfırdan" düğmesiyle elle de sıfırlanabilir. Test kaydındayken ekranın üstünde "TEST" etiketi durur.
 
-**Admin paneli:** iki kayıtta da seviye rozetinin yanındaki anahtar düğmesiyle açılır. Kayıt değiştir / sıfırla; seviye –1, +1, +4 ve Bölüm 1–6'ya atla (seviye atlarken gerçek seviye olayları çalışır, açılımlar ve misafirler doğru gelir); altın, elmas, odun, kalp; sepeti doldur / boşalt; zamanı +1 dk / +10 dk / +1 sa / yarına sar; Nine'nin görevini hazırla, hikâyede atla, günlük sınırları sıfırla, misafir ricalarını hazırla; FPS göstergesi. Mantık `src/game/admin.ts` içinde.
+**Admin paneli:** yalnız Test kaydında, seviye rozetinin yanındaki anahtar düğmesiyle açılır. "Oyunum"da admin paneli, "Yarına atla (test)" seçeneği, `?debug` ve `?reset` yoktur; daha önce orada zorlanmış mevsim, festival ya da garantili nadir eşya ayarı açılışta takvime döner. Kayıt değiştir / sıfırla; seviye –1, +1, +4 ve Bölüm 1–6'ya atla (seviye atlarken gerçek seviye olayları çalışır, açılımlar ve misafirler doğru gelir); altın, elmas, odun, kalp; sepeti doldur / boşalt; zamanı +1 dk / +10 dk / +1 sa / yarına sar; Nine'nin görevini hazırla, hikâyede atla, günlük sınırları sıfırla, misafir ricalarını hazırla; FPS göstergesi. Mantık `src/game/admin.ts` içinde.
 
 **Zaman ve kayıt:** zamanı ileri saran her şey (admin, "yarına atla") ofsetini kayda yazar; oyun yeniden açılınca saat asla geri gitmez, bu yüzden bekleme süreleri gir-çık yapınca bozulmaz. Oyun her değişiklikten 1 sn sonra, ayrıca 15 sn'de bir ve sayfa gizlenince kaydedilir.
 
