@@ -223,6 +223,8 @@ async function run(name, part) {
     await f(() => { window.__farm.game.state.basket.carrot = 2; });
     await page.locator('[data-action="bag"]').click();
     await page.locator('.bag-stall').waitFor({ timeout: SURE });
+    // Panel büyüyerek açılır: kutucuğun yeri animasyon bitince ölçülür.
+    await f(() => Promise.all(document.getAnimations().filter((x) => x.effect?.target?.closest?.('.modal-back') && x.effect.getComputedTiming().iterations !== Infinity).map((x) => x.finished.catch(() => {}))).then(() => 0));
     {
       const tile = await page.locator('.bag-tile[data-id="wheat"]').boundingBox();
       const stall = await page.locator('.bag-stall').boundingBox();
