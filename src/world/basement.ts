@@ -3,6 +3,7 @@ import { ease, squash, tweenOn } from '../core/tween';
 import { ROOT_MAX, ROOTS, type RootId } from '../data/heart';
 import { glowMesh, merge, roomMesh, seeded, vcMesh } from '../render/build';
 import { ContactShadows } from '../render/contact';
+import { derive } from '../render/lod';
 import { modelGeo } from '../render/models';
 import { Motes } from '../render/motes';
 import { toon } from '../render/toon';
@@ -106,7 +107,22 @@ export function buildBasement(): Basement {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x24160f);
   const r = seeded(777);
-  scene.add(roomMesh(modelGeo('ba_room')), glowMesh(modelGeo('ba_glow')));
+  const glow = derive(modelGeo('ba_glow'), () => {});
+  scene.add(roomMesh(modelGeo('ba_room')), glowMesh(glow));
+
+  // Kalbin önündeki ışık havuzu ba_glow'un içindedir: kalp uyurken onunla birlikte söner.
+  const spot = glow.getAttribute('position'), tint = glow.getAttribute('color');
+  const pool = Array.from({ length: spot.count }, (_, i) => i)
+    .filter((i) => spot.getY(i) < 0.35 && Math.hypot(spot.getX(i) - HEART_POS.x, spot.getZ(i) - HEART_POS.z) < 0.62)
+    .map((i) => ({ i, c: new THREE.Color().fromBufferAttribute(tint, i) }));
+  let poolLit = 1;
+  const lightPool = (k: number) => {
+    if (Math.abs(k - poolLit) < 0.01) return;
+    poolLit = k;
+    const dim = new THREE.Color().lerpColors(ASLEEP, LIGHT, k);
+    for (const { i, c } of pool) tint.setXYZ(i, c.r * dim.r, c.g * dim.g, c.b * dim.b);
+    tint.needsUpdate = true;
+  };
 
   // Beslenen basamaklar: açık olanlar tek geometride birleşir (tek çizim), yeni yanan ayrı parlar.
   const lit = glowMesh(modelGeo('ba_soil_0')), fresh = glowMesh(modelGeo('ba_soil_0'));
@@ -194,6 +210,7 @@ export function buildBasement(): Basement {
       heartRoot.rotation.y = Math.sin(time * 0.5) * 0.25;
       flash = Math.max(0, flash - dt * 0.8);
       wake += ((awake ? 1 : 0) - wake) * Math.min(1, dt * 1.6);
+      lightPool(wake > 0.985 ? 1 : wake < 0.015 ? 0 : wake);
       heart.material.color.lerpColors(ASLEEP, LIGHT, wake).multiplyScalar(1 + thump * 0.10 * wake + flash * 0.35);
       light.intensity = 2.2 + 2.8 * wake + thump * 2 + flash * 14;
       halo.material.color.setScalar((0.62 + thump * 0.38 + flash * 1.2) * wake);
