@@ -9,17 +9,18 @@ alınmadı.
 
 ## 1. Küçük dokunuşlar
 
-Ekonomiye, seviyeye ve kayda dokunmaz. "Durum" sütunu bu dalda bitenleri gösterir.
+Ekonomiye, seviyeye ve kayda dokunmaz. "Durum" sütunu bu dalda bitenleri gösterir; oyuna bağlanması
+`src/main.ts` içindeki ayrı deneme kaydındadır.
 
 | # | Dokunuş | Neden iyi hissettirir | Yer | Durum |
 |---|---|---|---|---|
-| 1 | Çiçeklerin üstünde kelebekler; yaklaşınca kaçışır | Dünya oyuncuyu fark eder | `src/world/ambient.ts` | yapılıyor |
-| 2 | Çitlere ve çimene konan, seken, eşelenen, yaklaşınca havalanan serçeler | Yürümek bile bir şey yapar | `ambient.ts` | yapılıyor |
-| 3 | Akşam 19.00'dan sonra (yerel saat) ateş böcekleri, gündüz uğur böcekleri | Farklı saatte girene küçük ödül | `ambient.ts` | yapılıyor |
-| 4 | Kıyıda ara sıra sıçrayan balık, düştüğü yerde halka | Deniz boş durmaz | `ambient.ts` | yapılıyor |
-| 5 | Ağaç altından geçerken üstten birkaç yaprak süzülmesi | Yakınlık tepkisi, mevsim rengi | `ambient.ts` | yapılıyor |
-| 6 | Ekinlerin arasından geçince bitkiler oyuncudan yana eğilir | En sık yapılan iş canlanır | `ambient.ts` verir, `plots.ts` uygular | arayüz hazır, bağlanacak |
-| 7 | Koşarken ayak altında minik toz; durunca bir "puf" | Ağırlık hissi | `ambient.ts` | yapılıyor |
+| 1 | Çiçeklerin üstünde kelebekler; yaklaşınca kaçışır | Dünya oyuncuyu fark eder | `src/world/ambient.ts` | yapıldı |
+| 2 | Çitlere ve çimene konan, seken, eşelenen, yaklaşınca havalanan serçeler | Yürümek bile bir şey yapar | `ambient.ts` | yapıldı |
+| 3 | Akşam 19.00'dan sonra (yerel saat) ateş böcekleri, gündüz uğur böcekleri | Farklı saatte girene küçük ödül | `ambient.ts` | yapıldı |
+| 4 | Kıyıda ara sıra sıçrayan balık, düştüğü yerde halka | Deniz boş durmaz | `ambient.ts` | yapıldı |
+| 5 | Ağaç altından geçerken üstten birkaç yaprak süzülmesi | Yakınlık tepkisi, mevsim rengi | `ambient.ts` | yapıldı |
+| 6 | Ekinlerin arasından geçince bitkiler oyuncudan yana eğilir | En sık yapılan iş canlanır | `ambient.ts` `bendNear()` | yapıldı |
+| 7 | Koşarken ayak altında minik toz; durunca bir "puf" | Ağırlık hissi | `ambient.ts` | yapıldı |
 | 8 | Art arda hasatta "pıt" sesi her tarlada yarım ton yükselsin | Zincir hissi, para etkisi yok | `src/core/sfx.ts` | öneri |
 | 9 | Kuş cıvıltısı, kanat, su "şıp", gece cırcır böceği (çok kısık) | Sessiz dünya boş gelir | `src/core/sfx.ts` | öneri |
 | 10 | Nine ve misafirler saate göre selam versin ("Günaydın", "Bu saatte uyumadın mı?") | Zamanı fark eden metin sıcak gelir | `src/data` metinleri | öneri |
