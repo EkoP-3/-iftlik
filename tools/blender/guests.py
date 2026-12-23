@@ -7,6 +7,9 @@ Eklem yerleri bu dosyadaki YER tablosundadır (oyun birimi, look.scale uygulanma
   kol    (±.285, .60, .03) omuz; sağ kol scale.x = -1. Duruş rot.z = ±.36 (eskiden ±.38,.66,.02 ve .40)
   kuyruk misafire göre (tabloda), dönüş tabloda; sallanma rot.z ile
 El merkezi kolda (0,-.25,.015). Ayak merkezi (±.17,.07,.08).
+Genelden ayrılanlar: findik kol (±.365,.60,.02) duruş .34, el (.004,-.30,.015), _hat = perçem; bilge kol = kanat (±.335,.60,0) duruş .20,
+  ucu (0,-.40,-.01), kuyruğu gövdede; mirnav _hat = fiyonk; cingil _hat yok, sırt çantası ve boyun atkısı gövdede.
+  Kuyruk eklemi: pamuk (0,.27,-.31), findik (0,.27,-.37), mirnav (0,.25,-.27), cingil (0,.20,-.30); kavisi modelde, dönüş 0.
 """
 from canli import *
 

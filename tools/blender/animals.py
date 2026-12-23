@@ -5,7 +5,7 @@ TAVUK  chicken_white, chicken_brown: tek kütle, (0,0,0) zeminde. chicken_wing (
 İNEK   cow_body_<0..5>  (0,0,0) zeminde (bacak, meme, tasma dahil)
        cow_head_<0..5>  (0,1.42,.82) kafanın ortası (eskisiyle aynı); çene kafanın çocuğu
        cow_jaw          kafada (0,-.16,.30) (eskisiyle aynı); geviş y -.03, rot.y ±.08
-       cow_bell         (0,.990,.925), askı noktası; eskiden (0,.78,.98)
+       cow_bell         (0,.990,.905), askı noktası; eskiden (0,.78,.98)
        cow_tail_<0..5>  (0,1.22,-.76); eskiden (0,1.25,-.78). Kavisi modelde: rotation.x SIFIR olmalı (eskiden -.25)
 """
 from canli import *
@@ -15,7 +15,7 @@ def _g(v): return Vector((v[0], v[2], -v[1]))
 
 
 YER = {
-    'inek': dict(kafa=(0, 1.42, .82), cene=(0, -.16, .30), can=(0, .990, .925), kuyruk=(0, 1.22, -.76), olcek=.92),
+    'inek': dict(kafa=(0, 1.42, .82), cene=(0, -.16, .30), can=(0, .990, .905), kuyruk=(0, 1.22, -.76), olcek=.92),
     'tavuk': dict(kanat=(.235, .50, .06)),
 }
 
@@ -30,6 +30,9 @@ def kes(o, f, renk, eps=.007, sik=.085):
     for q in getattr(f, 'yuvar', ()):                                               # yuvarlak benek ortası yüzeye otursun
         q[0] = tuple(_g(yuz.find_nearest(P(q[0]))[0]))
     K = lambda vs: np.array([(v.co.x, v.co.z, -v.co.y) for v in vs])
+    for q, _ in getattr(f, 'yuvar', ()):                                            # küçük benek bir üçgenin içinde kaybolmasın
+        bm.faces.ensure_lookup_table(); T_ = BVHTree.FromBMesh(bm); c, _, k, _ = T_.find_nearest(P(q)); y = bm.faces[k]
+        if (f(K(y.verts)) > -eps).all() and min((v.co - c).length for v in y.verts) > eps: bmesh.ops.poke(bm, faces=[y])['verts'][0].co = c
     def bol(es, ts, ust=()):
         ust = list(ust)
         for e, t in zip(es, ts): ust.append(bmesh.utils.edge_split(e, e.verts[0], float(np.clip(t, .05, .95)))[1])
@@ -109,6 +112,17 @@ def kalp(c, R):
     return f
 
 
+def _sos(L, ust, r=.085, k=.07):
+    """Sırttan akan karamel sosu: `ust` üstü sos, L: [(x, z, alt uç, en)] damlalar. Sos OLMAYAN yer < 0 döner."""
+    def f(g):
+        d = ust - g[:, 1]
+        for x, z, y, e in L:
+            q = np.hypot(np.hypot((g[:, 0] - x) * .55, g[:, 2] - z), np.maximum(y - g[:, 1], 0)) - r * e
+            h = np.clip(.5 + .5 * (d - q) / k, 0, 1); d = d * (1 - h) + q * h - k * h * (1 - h)
+        return -d
+    return f
+
+
 def _yildiz(g):
     a = np.arctan2(g[:, 0], g[:, 1] - .165); return np.where(g[:, 2] > 0, np.hypot(g[:, 0], g[:, 1] - .165) - .060 * (1 + .34 * np.cos(5 * a)), .5)
 
@@ -130,7 +144,7 @@ def _noktalar():
     r = random.Random(12); P_ = []
     aday = [((s * .50, y, z), q) for s, y, z, q in ((1, 1.10, .52, .125), (1, .82, .30, .09), (1, 1.12, .10, .15), (1, .74, -.06, .075), (1, .98, -.30, .10), (1, 1.16, -.56, .12), (1, .78, -.60, .10),
                                                (-1, 1.02, .50, .10), (-1, 1.16, .24, .10), (-1, .84, .08, .135), (-1, 1.12, -.14, .085), (-1, .96, -.44, .15), (-1, .70, -.30, .07), (-1, 1.15, -.63, .10), (-1, .74, .44, .075))]
-    aday += [((x, 1.37, z), q) for x, z, q in ((.20, .34, .085), (-.12, .08, .115), (.17, -.22, .09), (-.16, -.44, .10), (.10, -.62, .07))] + [((.12, 1.0, -.88), .10), ((-.18, .82, -.85), .07)]
+    aday += [((x, 1.37, z), q) for x, z, q in ((.20, .34, .085), (-.12, .08, .115), (.17, -.22, .09), (-.16, -.44, .10))] + [((.12, 1.0, -.88), .10), ((-.18, .82, -.85), .07)]
     return lekeler([(c, q) for c, q in aday], .006, .01)
 
 
@@ -145,9 +159,11 @@ INEK = [
     # Benekli: yuvarlak puantiyeler, tek gözünde kahverengi leke
     dict(ad='Benekli', renk=BEYAZ, benek=0x8a5a36, kulak=2, percem=1, sik=.078, sikk=.058, govde=_noktalar(),
          kafa=lekeler([D((.225, .07, .24), (.135, .150, .22)), D((-.12, .22, .22), .045), D((-.25, .15, .10), .055), D((-.32, -.06, .12), .05), D((.10, .26, -.22), .08), D((-.18, .08, -.30), .07)], .004, .01)),
-    # Karamel: karamel gövde, beyaz karın, beyaz çorap, alnından burnuna inen beyaz akıtma
-    dict(ad='Karamel', renk=0xe8b07a, benek=0xfffaf2, kulak=0, percem=0, sac=0xc98a52,
-         govde=ve(lambda g: g[:, 1] - (.665 + .035 * np.sin(g[:, 2] * 7 + 1) + .02 * np.sin(g[:, 2] * 15 + np.sign(g[:, 0]))), lekeler([D((0, .98, .92), (.24, .24, .20))], .012)),
+    # Karamel: sırtından akan karamel sosu, altı krema beyazı; alnından burnuna inen beyaz akıtma
+    dict(ad='Karamel', renk=0xe8b07a, benek=0xfffaf2, kulak=0, percem=0, sac=0xc98a52, sik=.085,
+         govde=_sos([(.50, .50, .86, 1.0), (.50, .20, .68, 1.15), (.50, -.10, .90, .9), (.50, -.40, .74, 1.1), (.50, -.68, .92, .9),
+                     (-.50, .54, .72, 1.1), (-.50, .26, .90, .9), (-.50, -.03, .70, 1.15), (-.50, -.33, .88, .95), (-.50, -.62, .66, 1.1),
+                     (.14, .84, .84, 1.1), (.10, -.86, .74, 1.1)], 1.06, .085, .055),
          kafa=lekeler([D((0, .20, .26), (.062, .20, .24)), D((0, -.12, .30), (.27, .13, .26))], .006, .06)),
     # Sütlaç: krem, sırtına tarçın serpilmiş
     dict(ad='Sütlaç', renk=0xfff0d8, benek=0xb98a5e, kulak=1, percem=0, sik=.080,
@@ -159,7 +175,7 @@ INEK = [
     dict(ad='Pamukçuk', renk=BEYAZ, benek=0x7a688e, kulak=2, percem=2, sac=0xfffaf2,
          govde=ve(kalp((0, .98, .14), .40), lekeler([D((0, 1.16, -.80), (.60, .42, .27))], .03, .05, .6)),
          kafa=lekeler([D((.40, .12, -.12), (.17, .20, .22)), D((-.40, .12, -.12), (.17, .20, .22))], .01)),
-    # Kakao: kakao rengi, ortasında krem kuşak; krem perçem ve alnında yıldız gibi leke
+    # Kakao: kakao rengi, ortasında krem kuşak; krem perçem, alnında yıldız
     dict(ad='Kakao', renk=0xa9724a, benek=0xffe8d0, kulak=0, percem=1,
          govde=lambda g: np.abs(g[:, 2] - .02 - .03 * np.sin(g[:, 1] * 8 + np.sign(g[:, 0]) * 1.2)) - (.215 + .025 * np.sin(g[:, 1] * 13 + g[:, 0] * 5)),
          sikk=.055, kafa=ve(_yildiz, lekeler([D((0, -.13, .32), (.25, .11, .24))], .004, .02))),
