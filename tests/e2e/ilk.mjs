@@ -85,7 +85,9 @@ try {
     const there = !u.dest || u.dist < 3.4;
     if (there && act && !act.includes('kapalı') && !act.startsWith('Hızlandır')) {
       say(`   bas: "${act}"${u.title ? ` (${u.title})` : ''}`);
-      await p.evaluate(() => window.__farm.action());
+      // Bilmecenin (7. görev) cevabını bilen oyuncu gibi davranır.
+      const carrot = u.quest === 7 && u.btns.some((x) => x.startsWith('Havuç ek'));
+      await p.evaluate((c) => (c ? [...document.querySelectorAll('.actions .act')].find((e) => e.getAttribute('aria-label')?.startsWith('Havuç ek')).click() : window.__farm.action()), carrot);
       await p.waitForTimeout(80);
       await run(0.8); played += 0.8;
     } else if (Number.isFinite(u.grow)) {

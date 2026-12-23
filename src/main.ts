@@ -1843,7 +1843,7 @@ async function boot(): Promise<void> {
       }
       case 'deliver':
         // Bilmecede cevap ok ile verilmesin.
-        if (q.riddle) return { dest: plotTarget, y: 2.4, in: 'out' };
+        if (q.riddle) return { dest: plotTarget, y: 2.4, in: 'out', tip: `Bilmecenin cevabını ek, ${goal.count} tane topla` };
       {
         // Seçmeli görevde eksiği az olan seçenek.
         let crop = goal.crop;
