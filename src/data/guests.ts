@@ -159,7 +159,7 @@ export const GUESTS: GuestDef[] = [
     templates: [
       {
         feasible: () => true,
-        pick: (n) => ({ count: 120 + n * 40 }),
+        pick: (n) => ({ count: 120 + Math.min(n, 20) * 40 }),
         make: (count) => ({
           title: `Pazarda ${count} altın kazan`, goal: { type: 'earn', count },
           reward: { coins: Math.round(count * 0.35), xp: 12 + Math.round(count / 25), gems: 1 },
@@ -186,7 +186,8 @@ export const GUESTS: GuestDef[] = [
       }),
       {
         feasible: () => true,
-        pick: (n) => ({ count: 100 + n * 30 }),
+        // Süre sabit (8 dakika): hedef sınırsız büyürse bonus bir gün imkânsız olurdu.
+        pick: (n) => ({ count: 100 + Math.min(n, 20) * 30 }),
         make: (count) => ({
           title: `Acele! Pazarda ${count} altın kazan`, goal: { type: 'earn', count },
           reward: { coins: Math.round(count * 0.3), xp: 12 + Math.round(count / 25) },

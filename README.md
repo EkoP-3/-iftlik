@@ -9,6 +9,7 @@ npm install
 npm run dev        # geliştirme sunucusu (telefondan aynı ağdaki IP ile açılabilir)
 npm run build      # dist/ klasörüne üretim build'i
 npm test           # oyun mantığı testleri (Vitest)
+npx vitest run --config tests/sim/vitest.config.ts   # ilerleme benzetimi: seviye 1-40, dört oyuncu tipi (tablo build/sim/ilerleme.txt)
 ```
 
 Oynanış testi (bot oyunu oynar, `build/screens/` altına ekran görüntüsü kaydeder):
@@ -71,7 +72,7 @@ Tarlalar da seviyeyle açılır (4. tarla sv 2, sonra 4, 6, 9, 12, 17). Güçlen
   - **Sayaç görevleri** (ek, kazan, kes, aç, güçlendir) bir önceki görevin bittiği andan itibaren sayılır. Görev verilmeden önce zaten yapılmışsa hikâye anlatısı tekrar edilmez: hikâye görevlerinde Nine'nin kendine özgü "fark etme" satırları (`early`), günlük ricalarda tek kısa cümle söylenir ve ödül doğrudan verilir.
   - **Yön oku:** görev kimliğine ve eksik kalan adıma bakar: teslim görevinde istenen ekinin olgun tarlasını, yoksa büyüyenini, yoksa boş tarlayı gösterir; seçmeli görevde eksiği az olan seçeneğe gider. İpucu yazısı yalnızca ilk hikâye görevlerinde ve görev bitmemişken çıkar.
   - **Bildirimler** üst barın altında küçük ve tek satırdır; en fazla 3 tanesi görünür, fazlası sıraya girer, aynısı art arda gelirse "×2" olur. Seviye atlayınca tek bir **seviye kartı** çıkar (açılan ekin, yer, gelen misafir altında kısa satırlar).
-  - **Çanta:** sağ üstte sepetin yanındaki çanta simgesi. Sepetteki ürünler kutucuklarda görünür; pazarın yanındayken bir kutucuğu **tezgâha sürüklemek** o ürünün hepsini satar, kutucuğa dokunmak –/+ adet seçici açar. "Hepsini sat" da durur. Diyalog açıkken joystick gizlenir.
+  - **Çanta:** sağ üstte sepetin yanındaki çanta simgesi. Sepetteki ürünler kutucuklarda görünür; pazarın yanındayken bir kutucuğu **tezgâha sürüklemek** o ürünün hepsini satar, kutucuğa dokunmak –/+ adet seçici açar. "Hepsini sat" da durur; kabul edilmiş ricalara ayrılan ürünler işaretlenir ve düğme "Fazlasını sat" olur (ayrılan ürün yine de seçerek satılabilir). Diyalog açıkken joystick gizlenir.
   - **Güçlendirmeler:** alınabilecek bir güçlendirme varsa dükkânın üstünde balon çıkar; dükkânda en uygun olanı **"Önerilen"** rozetiyle başta durur ve kartlarda "şu an → sonra" farkı yazar. İlk fiyatlar: sepet 20, hız 25, gübre 50 altın. Seviyesi gelmemiş kademe dükkânda kilitli görünür ("Sv 13").
   - Sol üstteki görev kartları (Nine + istekte bulunan misafirler, telefonda en fazla 3 kart) mantar evin içinde gizlenir.
   - **Görev çeşitleri** (hepsi `src/data/quests.ts` içinde, Nine'nin ve misafirlerin rastgele ricalarında karışık gelir):
@@ -152,7 +153,7 @@ Tarlalar da seviyeyle açılır (4. tarla sv 2, sonra 4, 6, 9, 12, 17). Güçlen
 
   İşlenmiş ürünler pazarda satılır, panodaki karışık siparişlerde ve Nine'nin ricalarında da istenir. Peynirhane taş duvarlı, yuvarlak peynir tabelalı; Reçelhane bakır kazanlı, kavanoz raflı bir kulübe. İkisi de Arka Vadi'de değirmen ve fırının yanında durur. Hikâyenin son dört görevi bu iki atölyeyi kurdurur ve ilk ürünlerini yaptırır.
 - **Yön oku:** yeni oyuncunun karakterinin yanında, gidilecek yeri (mantar ev, tarla, koru, pazar, dükkân, kümes, mandıra, pano) gösteren küçük altın bir ok döner. Bu yerlerin hepsi bir kez kullanılınca ok kaybolur (kümes, mandıra ve pano, açıldıktan sonra listeye girer).
-- **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir.
+- **Tarla, pazar, dükkân:** ek → hasat → sat → güçlendir. Bir buğday tohumluk altını bile kalmayana buğday bedavadır; oyun parasızlıktan kilitlenmez.
 
 ## Uzun vadeli oyun (Faz 4)
 Aylarca oynanan çiftlik oyunlarından (FarmVille, Hay Day, Stardew Valley, Animal Crossing) alınan dersler: geri dönme nedeni, uzun hedefler, takvim ve sürpriz. Hepsi sağ üstteki **Defter** düğmesinden izlenir. Hazır ödül varsa düğmede kırmızı sayı çıkar.

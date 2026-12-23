@@ -445,6 +445,9 @@ html, body {
 .bag-tile.dragging { opacity: 0.35; }
 .bt-ic { width: 38px; height: 38px; margin: 0 auto; }
 .bt-n { position: absolute; top: 4px; right: 7px; font-size: 15px; }
+.bt-k { position: absolute; top: 5px; left: 6px; display: flex; align-items: center; gap: 1px; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+.bt-k .icon { width: 15px; height: 15px; }
+.bag-hint .icon { width: 17px; height: 17px; vertical-align: -3px; }
 .bt-p { font-size: 12px; font-weight: 600; color: var(--ink-soft); display: flex; align-items: center; justify-content: center; gap: 2px; }
 .bt-p .icon { width: 14px; height: 14px; }
 .bag-ghost { position: fixed; width: 76px; margin: -40px 0 0 -38px; pointer-events: none; z-index: 50; transform: scale(1.1) rotate(-4deg); box-shadow: 0 10px 20px rgba(0,0,0,0.25); }

@@ -30,11 +30,11 @@ import {
 } from './data/quests';
 import type { Mood } from './data/quests';
 import { HATS } from './data/seasons';
-import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_LEVELS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES } from './data/upgrades';
+import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_LEVELS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason, type GiverId } from './game/game';
 import {
-  basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, factorySlots, factoryStatus, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, sellPrice, treePhase, upgradeLevelNeed,
-  upgradeCost, type CoopPhase, type CowPhase, type PlotPhase, type TreePhase,
+  basketCapacity, basketCount, cheapestUpgrade, CHOP_HITS, coopPhase, cowPhase, factorySlots, factoryStatus, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, seedCost, sellPrice, treePhase, upgradeLevelNeed,
+  type CoopPhase, type CowPhase, type PlotPhase, type TreePhase,
 } from './game/rules';
 import { G, vcMesh } from './render/build';
 import { Particles } from './render/particles';
@@ -314,6 +314,7 @@ async function boot(): Promise<void> {
   let lastCrop = 'wheat';
 
   const plant = (i: number, cropId: string) => {
+    const cost = seedCost(game.state, cropId);
     const r = game.plant(i, cropId);
     if (!r.ok) return fail(r.reason);
     lastCrop = cropId;
@@ -323,7 +324,7 @@ async function boot(): Promise<void> {
     sfx.plant();
     feedback('small');
     const s = toScreen(PLOT_POSITIONS[i].clone().setY(1));
-    hud.floater(s.x, s.y, `-${CROP_BY_ID[cropId].seedCost} ${ICONS.coin}`);
+    hud.floater(s.x, s.y, cost ? `-${cost} ${ICONS.coin}` : 'Nine\'den tohum');
   };
 
   /** Sepet dolu uyarısı oturumda bir kez; sıradaki Büyük Sepet kademesi seviyeyle açıldıysa dükkânı hatırlatır. */
@@ -370,9 +371,13 @@ async function boot(): Promise<void> {
     });
   };
   const sell = () => {
-    const colors = Object.entries(game.state.basket).flatMap(([id, n]) => Array(Math.min(n, 4)).fill(cropFruitColor(id)));
-    const r = game.sellAll();
-    if (!r.ok) return fail(r.reason);
+    const keep = game.promised();
+    const colors = Object.entries(game.state.basket).flatMap(([id, n]) => Array(Math.max(0, Math.min(n - (keep[id] ?? 0), 4))).fill(cropFruitColor(id)));
+    const r = game.sellSurplus();
+    if (!r.ok) {
+      sfx.error();
+      return hud.toast(basketCount(game.state) ? 'Hepsi ricalara ayrıldı. Yine de satmak için <b>Seç</b>' : 'Satacak ürün yok');
+    }
     sellFx(colors, r.coins);
   };
   const sellOne = (id: string, n?: number) => {
@@ -1521,12 +1526,14 @@ async function boot(): Promise<void> {
     if (!t) return { title: '', actions: [] };
     switch (t.kind) {
       case 'market': {
-        const value = Object.entries(s.basket).reduce((a, [id, n]) => a + n * sellPrice(s, id), 0);
+        const keep = game.promised();
+        const kept = Object.values(keep).reduce((a, n) => a + n, 0);
+        const value = Object.entries(s.basket).reduce((a, [id, n]) => a + (n - (keep[id] ?? 0)) * sellPrice(s, id), 0);
         return {
-          title: `Pazar · ${basketCount(s)} ürün`,
+          title: kept ? `${kept} ürün ricalara ayrıldı` : basketCount(s) ? `Pazar · ${basketCount(s)} ürün` : 'Pazar · sepetin boş',
           actions: [
-            { id: 'bag', icon: ICONS.bag, label: 'Seç', style: 'green', disabled: value === 0, run: openBag },
-            { id: 'sell', icon: ICONS.coin, label: 'Hepsini sat', sub: value ? `+${value}` : undefined, style: 'gold', disabled: value === 0, run: sell },
+            { id: 'bag', icon: ICONS.bag, label: 'Seç', style: 'green', disabled: basketCount(s) === 0, run: openBag },
+            { id: 'sell', icon: ICONS.coin, label: kept ? 'Fazlasını sat' : 'Hepsini sat', sub: value ? `+${value.toLocaleString('tr-TR')}` : undefined, style: 'gold', disabled: value === 0, run: sell },
           ],
         };
       }
@@ -1625,8 +1632,8 @@ async function boot(): Promise<void> {
         return {
           title: '',
           actions: crops.map((c) => ({
-            id: `plant-${c.id}`, icon: cropIcon(c.id), label: `${c.name} ek`, name: c.name, sub: coinChip(c.seedCost),
-            disabled: s.coins < c.seedCost, run: () => plant(i, c.id),
+            id: `plant-${c.id}`, icon: cropIcon(c.id), label: `${c.name} ek`, name: c.name, sub: seedCost(s, c.id) ? coinChip(c.seedCost) : 'Bedava',
+            disabled: s.coins < seedCost(s, c.id), run: () => plant(i, c.id),
           })),
         };
       }
@@ -1769,8 +1776,8 @@ async function boot(): Promise<void> {
         return { dest: DAIRY_FRONT, y: 5.8, in: 'out' };
       }
       case 'upgrade': {
-        const cheapest = Math.min(...UPGRADES.map((u) => upgradeCost(u.id, s.upgrades[u.id])));
-        return s.coins >= cheapest ? { dest: SHOP_POS, y: 4.6, in: 'out', tip: 'Mavi tenteli dükkâna git, bir güçlendirme al' } : { ...money(), tip: 'Biraz altın biriktir: ek, hasat et, pazarda sat' };
+        const cheapest = cheapestUpgrade(s);
+        return cheapest !== null && s.coins >= cheapest ? { dest: SHOP_POS, y: 4.6, in: 'out', tip: 'Mavi tenteli dükkâna git, bir güçlendirme al' } : { ...money(), tip: 'Biraz altın biriktir: ek, hasat et, pazarda sat' };
       }
       case 'offer': return heartRoute();
       case 'workshop': {
@@ -2186,8 +2193,9 @@ async function boot(): Promise<void> {
       else if (!game.boardUnlocked()) labels.set('board', BOARD_POS.clone().setY(2.0).setZ(BOARD_POS.z + 0.4), `<div class="bubble">${ICONS.lock}Sv ${BOARD_UNLOCK_LEVEL}</div>`, 'lock');
       else if (readyOrd) labels.set('board', BOARD_POS.clone().setY(3.7), `<div class="bubble">${ICONS.board}✓${readyOrd}</div>`, 'ripe');
       else labels.remove('board');
-      // Dükkân: alınabilecek bir güçlendirme varsa balon (ilk aşamalarda öne çıksın).
-      const affordable = UPGRADES.some((u) => s.upgrades[u.id] < u.maxLevel && s.coins >= upgradeCost(u.id, s.upgrades[u.id]));
+      // Dükkân: alınabilecek bir güçlendirme varsa balon (ilk aşamalarda öne çıksın). İlk rica bitmeden çıkmaz:
+      // başlangıç altını tohum içindir, balon oyuncuyu onu dükkânda harcamaya çağırmasın.
+      const affordable = game.questState('nine').index > 0 && s.coins >= (cheapestUpgrade(s) ?? Infinity);
       if (target?.kind === 'shop' || !affordable) labels.remove('shop');
       else labels.set('shop', SHOP_POS.clone().setY(4.3), `<div class="bubble icon-bubble shop-bubble">${ICONS.shop}<b>↑</b></div>`, s.learned.includes('shop') ? 'timer' : 'ripe');
       // Arka Vadi: köprü kilidi, vadi tarlaları, atölyeler

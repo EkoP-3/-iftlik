@@ -741,9 +741,11 @@ export class Hud {
       if (sel && !s.basket[sel]) sel = null;
       if (sel) qty = Math.max(1, Math.min(qty, s.basket[sel]));
       const bc = basketCount(s), cap = basketCapacity(s);
-      const total = items.reduce((a, [id, n]) => a + n * sellPrice(s, id), 0);
+      const keep = game.promised();
+      const kept = Object.keys(keep).length > 0;
+      const total = items.reduce((a, [id, n]) => a + (n - (keep[id] ?? 0)) * sellPrice(s, id), 0);
       const tiles = items.map(([id, n]) => `<div class="bag-tile ${sel === id ? 'sel' : ''}" data-id="${id}">
-          <div class="bt-ic">${cropIcon(id)}</div><b class="bt-n">${n}</b>
+          <div class="bt-ic">${cropIcon(id)}</div><b class="bt-n">${n}</b>${keep[id] ? `<span class="bt-k">${ICONS.quest}${keep[id]}</span>` : ''}
           <div class="bt-p">${ICONS.coin}${sellPrice(s, id)}</div></div>`).join('');
       const near = this.nearMarket;
       const fill = Math.min(100, Math.round((bc / cap) * 100));
@@ -756,7 +758,8 @@ export class Hud {
             <button class="buy small" data-sell-one>Sat ${ICONS.coin}${qty * sellPrice(s, sel)}</button></div>` : '';
         foot = `<div class="bag-stall ${bounce ? 'bump' : ''}" data-k2="stall">${ICONS.shop}<span>Satmak istediğin ürünü <b>tezgâha sürükle</b></span></div>
           ${step}
-          <button class="buy wide" data-sell-all>Hepsini sat<span class="c-cost">${ICONS.coin}${fmt(total)}</span></button>`;
+          ${kept ? `<div class="bag-hint">${ICONS.quest} işaretliler ricalar için ayrıldı</div>` : ''}
+          <button class="buy wide" data-sell-all ${total ? '' : 'disabled'}>${kept ? 'Fazlasını sat' : 'Hepsini sat'}<span class="c-cost">${ICONS.coin}${fmt(total)}</span></button>`;
       } else {
         foot = '<div class="bag-hint">Satmak için pazar tezgâhının yanına git.</div>';
       }

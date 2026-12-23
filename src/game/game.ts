@@ -21,7 +21,7 @@ import { taskXp } from '../data/rewards';
 import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_LEVELS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID, UPGRADES, type UpgradeId } from '../data/upgrades';
 import {
   basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, craftMultiplier, cropAvailable, dayKey, factorySlots, factoryStatus,
-  harvestYield, herdMultiplier, plotPhase, sellPrice, treePhase, upgradeCost, upgradeLevelNeed, woodPerTree, xpToNext,
+  harvestYield, herdMultiplier, plotPhase, seedCost, sellPrice, treePhase, upgradeCost, upgradeLevelNeed, woodPerTree, xpToNext,
 } from './rules';
 import { checkProgress, festHarvest, tryDrop } from './meta';
 import { addFriendPts } from './friends';
@@ -166,8 +166,9 @@ export class Game {
     if (!plot || !crop) return { ok: false, reason: 'empty' };
     if (!plot.unlocked || !cropAvailable(s, cropId, now())) return { ok: false, reason: 'locked' };
     if (plot.cropId) return { ok: false, reason: 'busy' };
-    if (s.coins < crop.seedCost) return { ok: false, reason: 'no_coins' };
-    s.coins -= crop.seedCost;
+    const cost = seedCost(s, cropId);
+    if (s.coins < cost) return { ok: false, reason: 'no_coins' };
+    s.coins -= cost;
     plot.cropId = cropId;
     plot.plantedAt = now();
     this.count('plant');
@@ -229,6 +230,38 @@ export class Game {
   /** Sepetteki her şeyi pazarda satar. Satılan ürünler teslim görevlerinden de düşer. */
   sellAll(): Result<{ amount: number; coins: number }> {
     return this.sell(Object.entries(this.state.basket));
+  }
+
+  /**
+   * Kabul edilmiş teslim ricaları için sepette ayrılan ürünler (pazarda "Fazlasını sat" bunlara dokunmaz).
+   * Bitmeye en yakın ricadan başlanır; hepsi birden sepete sığmayacaksa kalanlar ayrılmaz (yoksa sepet
+   * yarım kalmış ricalarla dolar, hiçbiri bitmezdi). Bilmece ancak cevabı tamamlanınca ayrılır: ipucu vermesin.
+   */
+  promised(): Record<string, number> {
+    const have = this.state.basket;
+    const picks: { crop: string; count: number; ratio: number }[] = [];
+    for (const giver of this.givers()) {
+      if (this.questState(giver).status !== 'active') continue;
+      const q = this.quest(giver);
+      if (q.goal.type !== 'deliver') continue;
+      const ratio = (o: { crop: string; count: number }) => Math.min(1, (have[o.crop] ?? 0) / o.count);
+      const o = q.goal.alt && ratio(q.goal.alt) > ratio(q.goal) ? q.goal.alt : q.goal;
+      if (ratio(o) > 0 && (!q.riddle || ratio(o) === 1)) picks.push({ crop: o.crop, count: o.count, ratio: ratio(o) });
+    }
+    const out: Record<string, number> = {};
+    let room = basketCapacity(this.state);
+    for (const p of picks.sort((x, y) => y.ratio - x.ratio)) {
+      if (p.count > room) continue;
+      room -= p.count;
+      out[p.crop] = Math.min(have[p.crop] ?? 0, (out[p.crop] ?? 0) + p.count);
+    }
+    return out;
+  }
+
+  /** Ricalara ayrılanlar dışında sepetteki her şeyi satar (istenen ürün yanlışlıkla elden çıkmasın). */
+  sellSurplus(): Result<{ amount: number; coins: number }> {
+    const keep = this.promised();
+    return this.sell(Object.entries(this.state.basket).map(([id, n]) => [id, n - (keep[id] ?? 0)]));
   }
 
   /** Sepetten tek bir ürünü (n adet; verilmezse hepsini) satar. */
@@ -681,10 +714,13 @@ export class Game {
 
   /**
    * Kurulu atölyelerin ürettiği ürünler (görev ve sipariş üretimi için).
-   * Girdisi başka bir atölye ürünü olan tarif (kurabiye → tereyağı) yalnızca o ürün de yapılabiliyorsa sayılır.
+   * Girdisi başka bir atölye ürünü olan tarif (kurabiye → tereyağı) yalnızca o ürün de yapılabiliyorsa,
+   * yumurta / süt isteyen tarif yalnızca tavuk / inek varsa sayılır.
    */
   availableGoods(): string[] {
-    let ok = FACTORIES.filter((f) => this.state.factories[f.id]?.built).flatMap((f) => this.recipesOf(f.id));
+    const s = this.state;
+    const lacks = (id: string) => (id === 'egg' && s.coop.level <= 0) || (id === 'milk' && !s.dairy.cows.length);
+    let ok = FACTORIES.filter((f) => s.factories[f.id]?.built).flatMap((f) => this.recipesOf(f.id)).filter((r) => !Object.keys(r.inputs).some(lacks));
     for (;;) {
       const made = new Set(ok.map((r) => r.output));
       const next = ok.filter((r) => Object.keys(r.inputs).every((k) => !GOODS.includes(k) || made.has(k)));
@@ -817,6 +853,19 @@ export class Game {
     return 'new';
   }
 
+  /** Oyunun başından beri bu hedefe sayılan iş (hikâye görevlerinin `total` ölçüsü). */
+  private lifetime(goal: Goal): number {
+    const s = this.state;
+    switch (goal.type) {
+      case 'upgrade': return Object.values(s.upgrades).reduce((a, n) => a + n, 0);
+      case 'unlock': return s.plots.filter((p) => p.unlocked).length;
+      case 'orders': return Math.max(s.stats.orders, s.counters.order ?? 0);
+      case 'offer': return s.heart.total;
+      case 'earn': return s.stats.earned;
+      default: return s.counters[goalKey(goal) ?? ''] ?? 0;
+    }
+  }
+
   /** Hedefin şu anki durumu (görev kabul edilmemiş olsa da). */
   goalProgress(g: GiverId = 'nine'): number {
     const s = this.state;
@@ -838,9 +887,9 @@ export class Game {
       default: {
         const k = goalKey(goal)!;
         v = (s.counters[k] ?? 0) - (st.base[k] ?? 0);
-        // Hikâye görevleri: görevden önce alınan güçlendirme / açılan tarla da sayılır (yoksa takılı kalınabiliyordu).
-        if (goal.type === 'upgrade' && goal.total && Object.values(s.upgrades).reduce((a, n) => a + n, 0) >= goal.total) v = goal.count;
-        if (goal.type === 'unlock' && goal.total && s.plots.filter((p) => p.unlocked).length >= goal.total) v = goal.count;
+        // Hikâye görevleri: görevden önce yapılan iş de sayılır (yoksa "zaten yaptım" denen iş yeniden isteniyor, tek seferlikse takılıyordu).
+        const total = 'total' in goal ? goal.total : undefined;
+        if (total) v = Math.max(v, goal.count - (total - this.lifetime(goal)));
       }
     }
     return Math.max(0, Math.min(goal.count, v));

@@ -19,13 +19,15 @@ export interface Line {
 /**
  * Görev hedefleri.
  * - Sayaç hedefleri (plant, earn, chop, unlock, upgrade): bir önceki görevin ödülünden beri yapılanlar sayılır.
- *   Böylece bekleme sırasında erkenden yapılan işler de geçerli olur.
+ *   Böylece bekleme sırasında erkenden yapılan işler de geçerli olur. Hikâye görevlerinde total verilir:
+ *   oyunun başından beri yapılanlar sayılır, görevden çok önce yapılmış iş yeniden istenmez.
  * - Teslim hedefleri (deliver, deliverWood): eldeki ürün / odun sayılır; satılırsa düşer, teslimde alınır.
  * - Durum hedefleri (build, cows): kümes seviyesi / inek sayısı.
  */
 export type Goal =
-  | { type: 'plant'; count: number; crop?: string }
-  | { type: 'earn'; count: number }
+  /** total: bugüne kadarki toplam da sayılır (hikâye; önceden ekilen, üretilen, teslim edilen boşa gitmez). */
+  | { type: 'plant'; count: number; crop?: string; total?: number }
+  | { type: 'earn'; count: number; total?: number }
   | { type: 'chop'; count: number }
   /** total: toplam açık tarla bu sayıya ulaştıysa da tamam (önceden açılmış tarla da sayılır). */
   | { type: 'unlock'; count: number; total?: number }
@@ -45,13 +47,13 @@ export type Goal =
   /** İyilik: hediyeyi başka birine (who) götür, sonra görev verene dön. */
   | { type: 'visit'; count: 1; who: string; gift: string }
   /** Sipariş panosundan count sipariş tamamla (sayaç). */
-  | { type: 'orders'; count: number }
+  | { type: 'orders'; count: number; total?: number }
   /** Adanın Kalbi'ne count ikram sun (sayaç). */
-  | { type: 'offer'; count: number }
+  | { type: 'offer'; count: number; total?: number }
   /** Atölyeyi kur (durum). */
   | { type: 'workshop'; count: 1; id: FactoryId }
   /** Atölyede count ürün üret ve topla (sayaç; item verilirse yalnızca o ürün). */
-  | { type: 'craft'; count: number; item?: string };
+  | { type: 'craft'; count: number; item?: string; total?: number };
 
 export const isDeliver = (g: Goal): g is Extract<Goal, { type: 'deliver' | 'deliverWood' }> =>
   g.type === 'deliver' || g.type === 'deliverWood';
@@ -158,7 +160,7 @@ export function dative(name: string): string {
  */
 export const STORY_QUESTS: QuestDef[] = [
   {
-    id: 'q1', title: '3 tarlaya buğday ek', goal: { type: 'plant', count: 3, crop: 'wheat' },
+    id: 'q1', title: '3 tarlaya buğday ek', goal: { type: 'plant', count: 3, crop: 'wheat', total: 3 },
     reward: { coins: 15, xp: 8 },
     intro: [
       { who: 'nine', mood: 'surprised', text: 'Aaa! Kapı mı çaldı? Yoksa... sen misin evladım?' },
@@ -210,7 +212,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'q4', title: 'Pazarda 40 altın kazan', goal: { type: 'earn', count: 40 },
+    id: 'q4', title: 'Pazarda 40 altın kazan', goal: { type: 'earn', count: 40, total: 40 },
     reward: { coins: 30, xp: 8 },
     intro: [
       { who: 'nine', mood: 'neutral', text: 'Fazla ürünü pazara götür, çizgili tenteli tezgâha. Orada satarsın.' },
@@ -290,7 +292,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'o1', title: 'Panodan 1 sipariş tamamla', goal: { type: 'orders', count: 1 }, minLevel: 3,
+    id: 'o1', title: 'Panodan 1 sipariş tamamla', goal: { type: 'orders', count: 1, total: 1 }, minLevel: 3,
     reward: { coins: 60, xp: 11, gems: 1 },
     intro: [
       { who: 'nine', mood: 'surprised', text: 'Haber duydun mu? Köylüler pazarın yanındaki panoya sipariş asmaya başlamış!' },
@@ -411,7 +413,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'f1', title: 'Bir tarlaya ay çiçeği ek', goal: { type: 'plant', count: 1, crop: 'sunflower' }, minLevel: 11,
+    id: 'f1', title: 'Bir tarlaya ay çiçeği ek', goal: { type: 'plant', count: 1, crop: 'sunflower', total: 1 }, minLevel: 11,
     reward: { coins: 120, xp: 20, gems: 1 },
     intro: [
       { who: 'nine', mood: 'neutral', text: 'Ay çiçeği acele etmeyi sevmez evladım. Sabah ekersin, akşama güneş gibi açar.' },
@@ -457,7 +459,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'l1', title: 'Bir tarlaya lavanta ek', goal: { type: 'plant', count: 1, crop: 'lavender' }, minLevel: 16,
+    id: 'l1', title: 'Bir tarlaya lavanta ek', goal: { type: 'plant', count: 1, crop: 'lavender', total: 1 }, minLevel: 16,
     reward: { coins: 200, xp: 27, gems: 1 },
     intro: [
       { who: 'nine', mood: 'love', text: 'Lavanta kokusunu bilir misin? Deden yastığımın altına hep bir demet koyardı.' },
@@ -487,7 +489,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'h1', title: "Adanın Kalbi'ne ilk ikramı sun", goal: { type: 'offer', count: 1 }, minLevel: 20,
+    id: 'h1', title: "Adanın Kalbi'ne ilk ikramı sun", goal: { type: 'offer', count: 1, total: 1 }, minLevel: 20,
     reward: { coins: 150, xp: 33, gems: 2 },
     intro: [
       { who: 'nine', mood: 'surprised', text: 'Evladım, geceleri evin altından bir ses geliyor... Tık, tık... sanki bir kalp atıyor!' },
@@ -517,7 +519,7 @@ export const STORY_QUESTS: QuestDef[] = [
     outro: [{ who: 'nine', mood: 'love', text: 'Kanatları dönüyor! Deden de böyle bir değirmen hayal ederdi.' }],
   },
   {
-    id: 'm2', title: 'Değirmende 3 un öğüt', goal: { type: 'craft', count: 3, item: 'flour' }, minLevel: 21,
+    id: 'm2', title: 'Değirmende 3 un öğüt', goal: { type: 'craft', count: 3, item: 'flour', total: 3 }, minLevel: 21,
     reward: { coins: 120, xp: 34, gems: 1 },
     intro: [
       { who: 'nine', mood: 'wink', text: 'Değirmene buğday götür, un öğüt. Biten unu "Topla" ile al, yoksa değirmende bekler!' },
@@ -545,7 +547,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'b2', title: 'Fırında 2 ekmek pişir', goal: { type: 'craft', count: 2, item: 'bread' }, minLevel: 24,
+    id: 'b2', title: 'Fırında 2 ekmek pişir', goal: { type: 'craft', count: 2, item: 'bread', total: 2 }, minLevel: 24,
     reward: { coins: 180, xp: 38, gems: 1 },
     intro: [
       { who: 'nine', mood: 'wink', text: 'Fırına un götür, ekmek pişir. Pişen ekmeği "Topla" ile almayı unutma!' },
@@ -574,7 +576,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'p2', title: 'Peynirhanede 2 peynir yap', goal: { type: 'craft', count: 2, item: 'cheese' }, minLevel: 27,
+    id: 'p2', title: 'Peynirhanede 2 peynir yap', goal: { type: 'craft', count: 2, item: 'cheese', total: 2 }, minLevel: 27,
     reward: { coins: 260, xp: 42, gems: 1 },
     intro: [
       { who: 'nine', mood: 'wink', text: 'Peynirhaneye süt götür. Tekerlek peynir sabır ister ama tadı her şeye değer!' },
@@ -602,7 +604,7 @@ export const STORY_QUESTS: QuestDef[] = [
     ],
   },
   {
-    id: 'r2', title: 'Reçelhanede 2 çilek reçeli kaynat', goal: { type: 'craft', count: 2, item: 'strawberryjam' }, minLevel: 31,
+    id: 'r2', title: 'Reçelhanede 2 çilek reçeli kaynat', goal: { type: 'craft', count: 2, item: 'strawberryjam', total: 2 }, minLevel: 31,
     reward: { coins: 340, xp: 47, gems: 2 },
     intro: [
       { who: 'nine', mood: 'wink', text: 'Reçelhaneye çilek götür, iki kavanoz kaynat. Biri kahvaltıya, biri kışa!' },
