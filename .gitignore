@@ -6,3 +6,4 @@ build/
 android/app/build/
 android/.gradle/
 __pycache__/
+.claude/worktrees/

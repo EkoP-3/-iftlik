@@ -1,13 +1,22 @@
-"""Bütün modelleri üretir: python tools/blender/build.py  ->  src/assets/models/farm.glb
-Gerekli: Python 3.13 + `pip install bpy`. Sonra `npm run models:pack` dosyayı küçültür."""
-import sys, importlib, os
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+"""Modelleri üretir: her modül kendi dosyasına yazılır ve küçültülür -> src/assets/models/<modül>.glb
+  python tools/blender/build.py                 # hepsi
+  python tools/blender/build.py crops stalls    # yalnız bunlar
+Bir modül: `build()` işlevi adlandırılmış nesneler döndüren dosya. Yeni modülü MODULES listesine ekle."""
+import sys, importlib, os, subprocess
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import lib
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/assets/models/farm.glb')
-lib.reset()
-objs = []
-for m in ('player', 'hats', 'house', 'nature'):
-    objs += importlib.import_module(m).build()
-for o in objs: print(f'{o.name:14s} {lib.tris(o):6d} üçgen')
-lib.export(objs, OUT)
-print('toplam', sum(lib.tris(o) for o in objs), os.path.getsize(OUT) // 1024, 'KB')
+MODULES = ['player', 'hats', 'house', 'nature']
+OUT = os.path.join(HERE, '../../src/assets/models')
+os.makedirs(OUT, exist_ok=True)
+total = size = 0
+for m in sys.argv[1:] or MODULES:
+    assert m in MODULES, f'{m} MODULES listesinde yok'
+    lib.reset()
+    objs = importlib.import_module(m).build()
+    for o in objs: print(f'{m:9s} {o.name:18s} {lib.tris(o):6d} üçgen')
+    path = os.path.join(OUT, m + '.glb')
+    lib.export(objs, path)
+    subprocess.run(['npx', '-y', '@gltf-transform/cli@4.2.1', 'quantize', path, path, '--quantize-color', '8'], check=True, stdout=subprocess.DEVNULL)
+    total += sum(lib.tris(o) for o in objs); size += os.path.getsize(path)
+print('toplam', total, 'üçgen,', size // 1024, 'KB')

@@ -36,7 +36,7 @@ import {
   basketCapacity, basketCount, CHOP_HITS, coopPhase, cowPhase, factorySlots, factoryStatus, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, sellPrice, treePhase, upgradeLevelNeed,
   upgradeCost, type CoopPhase, type CowPhase, type PlotPhase, type TreePhase,
 } from './game/rules';
-import { G } from './render/build';
+import { G, vcMesh } from './render/build';
 import { Particles } from './render/particles';
 import { toon } from './render/toon';
 import { Dialog, portraitState, type Choice } from './ui/dialog';
@@ -66,7 +66,7 @@ import {
 } from './world/layout';
 import { FactoryView } from './world/factories';
 import { ValleyView } from './world/valley';
-import { loadModels } from './render/models';
+import { loadModels, modelGeo, modelNames } from './render/models';
 import { buildMushroomHouse } from './world/mushroomHouse';
 import { Player } from './world/player';
 import { PlotView } from './world/plots';
@@ -1944,6 +1944,28 @@ async function boot(): Promise<void> {
   (window as unknown as { __farm: unknown }).__farm = {
     game,
     gfx: { scene, sun, surf: surfUniforms, renderer },
+    /** Yapım aracı: modelleri oyunun ışığında, boş bir zeminde yan yana gösterir (tests/e2e/look.mjs). */
+    showModels: (names: string[], gap = 0) => {
+      for (const o of scene.children) if (!(o as THREE.Light).isLight && o !== sun.target) o.visible = false;
+      const g = new THREE.Group();
+      const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 32).rotateX(-Math.PI / 2), toon(0x8fd16a));
+      ground.receiveShadow = true;
+      g.add(ground);
+      let x = 0;
+      const sizes = names.map((n) => modelGeo(n).boundingSphere!.radius);
+      const total = sizes.reduce((a, b) => a + 2 * b + gap, 0);
+      names.forEach((n, i) => {
+        const m = vcMesh(modelGeo(n), toon(0xffffff, { vertexColors: true }));
+        m.position.set(x + sizes[i] - total / 2, 0, 0);
+        x += 2 * sizes[i] + gap;
+        g.add(m);
+      });
+      scene.add(g);
+      return total;
+    },
+    models: modelNames,
+    /** Yapım aracı: kapıya yürümeden sahne değiştirir. */
+    go: (to: Where) => switchScene(to, { out: SPAWN, house: INTERIOR_ENTRY, dairy: DAIRY_ENTRY, basement: BASEMENT_ENTRY }[to], Math.PI),
     player,
     rig,
     plots: PLOT_POSITIONS,

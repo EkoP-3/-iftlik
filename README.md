@@ -206,14 +206,14 @@ Veri `src/data/friends.ts`, mantık `src/game/friends.ts` içinde. Kayıt sürü
 
 ### 3D modeller (Blender)
 
-Modeller `tools/blender` altındaki Python betikleriyle Blender'da kurulur ve tek dosyaya (`src/assets/models/farm.glb`) çıkar. Doku yoktur: renk, geçiş ve ortam gölgesi köşe rengine işlenir. Kışın çatıya ve yapraklara kar, `src/render/models.ts` içinde eklenir.
+Modeller `tools/blender` altındaki Python betikleriyle Blender'da kurulur ve her modül kendi dosyasına (`src/assets/models/<modül>.glb`) çıkar. Kurallar `docs/MODELLER.md` dosyasında. Doku yoktur: renk, geçiş ve ortam gölgesi köşe rengine işlenir. Kışın çatıya ve yapraklara kar, `src/render/models.ts` içinde eklenir.
 
 ```bash
 bash tools/blender/setup.sh            # Blender 5.3.1 (~/.blender-env; Python 3.13 ister)
 ~/.blender-env/bin/python tools/blender/prev.py house onizleme 0,45   # tek modülün önizlemesi (yön,eğim)
-~/.blender-env/bin/python tools/blender/build.py        # hepsini üretir
-npm run models:pack                  # GLB'yi küçültür
-node tests/e2e/look.mjs summer       # oyundan ekran görüntüleri (önce: npx vite preview --port 4173)
+npm run models                         # hepsini üretir (tek modül: npm run models -- crops)
+npm run build && npm run look -- summer   # oyundan ekran görüntüleri
+npm run look -- models=house,h_door       # modelleri oyunun ışığında yan yana gösterir
 ```
 
 ## Yapı

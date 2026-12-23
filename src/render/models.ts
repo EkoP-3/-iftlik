@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import farmUrl from '../assets/models/farm.glb?inline';
+
+const files = import.meta.glob<string>('../assets/models/*.glb', { query: '?inline', import: 'default', eager: true });
 
 /**
- * Blender'da yapılan modeller (tools/blender). Tek GLB içinde adlarıyla durur; doku yoktur,
- * renk ve gölge köşe rengindedir. Dosya JS'e gömülüdür: ağ isteği olmadan her yerde açılır.
+ * Blender'da yapılan modeller. Her `tools/blender/<modül>.py` kendi `<modül>.glb` dosyasını üretir; buradaki
+ * bütün GLB'ler yüklenir, modeller adıyla çağrılır (adlar bütün dosyalarda tek olmalı). Doku yoktur, renk ve gölge
+ * köşe rengindedir. Dosyalar JS'e gömülüdür: ağ isteği olmadan her yerde açılır. Kurallar: docs/MODELLER.md
  */
 const geos = new Map<string, THREE.BufferGeometry>();
 
@@ -17,7 +19,11 @@ function toFloat3(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): 
 
 export async function loadModels(): Promise<void> {
   if (geos.size) return;
-  const bin = atob(farmUrl.slice(farmUrl.indexOf(',') + 1));
+  await Promise.all(Object.values(files).map(loadFile));
+}
+
+async function loadFile(url: string): Promise<void> {
+  const bin = atob(url.slice(url.indexOf(',') + 1));
   const buf = Uint8Array.from(bin, (c) => c.charCodeAt(0)).buffer;
   const gltf = await new GLTFLoader().parseAsync(buf, '');
   gltf.scene.updateMatrixWorld(true);
@@ -29,9 +35,14 @@ export async function loadModels(): Promise<void> {
     g.setIndex(m.geometry.index);
     g.applyMatrix4(m.matrixWorld);
     g.computeBoundingSphere();
+    if (geos.has(m.name)) throw new Error(`model adı iki kez kullanılmış: ${m.name}`);
     geos.set(m.name, g);
   });
 }
+
+/** Model var mı (isteğe bağlı parçalar için)? */
+export const hasModel = (name: string): boolean => geos.has(name);
+export const modelNames = (): string[] => [...geos.keys()];
 
 /** Adıyla model geometrisi (paylaşılır: değiştirmeden önce clone). */
 export function modelGeo(name: string): THREE.BufferGeometry {
