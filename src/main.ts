@@ -52,7 +52,7 @@ import { itemIcon, type BookTab } from './ui/book';
 import { cropIcon, ICONS } from './ui/icons';
 import { Input } from './ui/input';
 import { WorldLabels } from './ui/labels';
-import { CameraRig } from './world/camera';
+import { CameraRig, type RoomFrame } from './world/camera';
 import { Compass } from './world/compass';
 import { CoopView } from './world/coop';
 import { Critter } from './world/critter';
@@ -273,6 +273,12 @@ async function boot(): Promise<void> {
   let where: Where = 'out';
   let switching = false;
   let outsideZoom = rig.distance;
+  /** Odaların kadrajı: dik telefonda iki yandaki inekler, isim tahtaları, köşedeki kişiler de görünür. */
+  const ROOM_FRAME: Record<Exclude<Where, 'out'>, RoomFrame> = {
+    house: { half: 4.9, walk: ROOM_WALK_R, mid: -0.8, near: 14.5 },
+    dairy: { half: 6, walk: AISLE.maxX, mid: -0.8, near: 14.5 },
+    basement: { half: 5, walk: BASEMENT_WALK_R, mid: -0.6, near: 13 },
+  };
   const sceneOf = (w: Where) => (w === 'house' ? interior.scene : w === 'dairy' ? dairy.scene : w === 'basement' ? basement.scene : scene);
   const fxOf = (w: Where) => (w === 'house' ? particlesIn : w === 'dairy' ? particlesDairy : w === 'basement' ? particlesCellar : particlesOut);
   const fx = () => fxOf(where);
@@ -635,8 +641,8 @@ async function boot(): Promise<void> {
       player.velocity.set(0, 0, 0);
       player.facing = facing;
       player.root.rotation.y = facing;
-      // Mandıra geniş: dikey ekranda iki yandaki bölmeler de görünsün diye biraz uzaktan bak.
-      rig.distance = to === 'out' ? outsideZoom : to === 'dairy' && window.innerWidth < window.innerHeight ? 16.5 : to === 'basement' ? 13 : 14.5;
+      if (to === 'out') rig.distance = outsideZoom;
+      rig.frameRoom(to === 'out' ? null : ROOM_FRAME[to]);
       rig.snap();
       autoWalk = null;
       // Mantar evde (ve bodrumda) Nine zaten yakında: sol üstteki görev kartları gizlenir.
@@ -2133,6 +2139,7 @@ async function boot(): Promise<void> {
     // Dikey telefonda biraz daha geniş görüş.
     rig.camera.fov = w < h ? 52 : 38;
     rig.camera.updateProjectionMatrix();
+    if (where !== 'out') rig.frameRoom(ROOM_FRAME[where]);
   };
   window.addEventListener('resize', resize);
   resize();
@@ -2230,7 +2237,7 @@ async function boot(): Promise<void> {
       }
       follow = tmpFollow.copy(p).lerp(np, 0.5).setZ(Math.max(p.z, np.z) + 0.6 + talkShift);
     } else talkShift = 0;
-    rig.update(dt, follow);
+    rig.update(dt, follow, chatting);
     rig.camera.updateMatrixWorld();
 
     const s = game.state;
