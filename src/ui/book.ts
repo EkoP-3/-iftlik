@@ -72,7 +72,7 @@ function roadTab(game: Game): string {
       <p class="bk-p">XP yalnızca işlerden gelir: Nine'nin ve misafirlerin ricaları, panodaki siparişler, Kalbe ikramlar.</p></div>` : '';
   const ahead = road.filter((r) => r.level > s.level + 1).map((r) => row(r.level, r.items, '')).join('');
   const past = road.filter((r) => r.level <= s.level).reverse().map((r) => row(r.level, r.items, 'past')).join('');
-  return `${top}<div class="bk-sub">İleride</div><div class="bk-card rd-list">${ahead}</div>
+  return `${top}${ahead ? `<div class="bk-sub">İleride</div><div class="bk-card rd-list">${ahead}</div>` : ''}
     ${past ? `<div class="bk-sub">Açtıkların</div><div class="bk-card rd-list">${past}</div>` : ''}`;
 }
 
@@ -285,7 +285,7 @@ export function traderHtml(game: Game): string {
     ? traderOffers(game, visit).map((o, i) => offerHtml(o, i, traderBought(game, visit).includes(i), game.state.coins)).join('')
     : '<p class="bk-p">Çıngıl yola çıktı.</p>';
   return `<div class="modal-back"><div class="panel interactive trader-panel">
-    <div class="panel-head"><span style="width:42px"></span><h2>${TRADER_NAME}</h2><button class="close">✕</button></div>
+    <div class="panel-head"><span class="ph-gap"></span><h2>${TRADER_NAME}</h2><button class="close">✕</button></div>
     <div class="tr-top"><div class="tr-face">${face}</div><p>"Uzak adalardan getirdim! Her şeyden yalnızca bir tane, kaçırma." <small>${ICONS.clock}${tm.here ? `${formatDuration(tm.seconds)} sonra gidiyor` : ''}</small></p></div>
     <div class="bk-offers col">${body}</div>
   </div></div>`;

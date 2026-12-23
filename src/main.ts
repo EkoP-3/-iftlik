@@ -793,6 +793,8 @@ async function boot(): Promise<void> {
 
   // --- Konuşmalar ve görevler (Nane Nine + misafirler) ---
   let talking: GiverId | null = null;
+  /** Konuşma kutusu karakterleri örtmesin diye kameranın aşağı kayması (dünya birimi). */
+  let talkShift = 0;
   const dlgOpts = (g: GiverId) => ({
     hearts: g === 'nine' ? game.state.hearts : 0,
     friend: isFriend(g) ? { who: g as string, hearts: friends.friendHearts(game.state, g) } : undefined,
@@ -1834,7 +1836,9 @@ async function boot(): Promise<void> {
       if (s.stats.milk === 0 && ready >= 0) return { text: 'İneğin yanına git, süt sağ', dest: cowTop(ready, 0), marker: true, y: 2.9 };
     }
     // Ziyaret bekleyen biri: önce bu sahnedeki, sonra Nine, sonra misafirler.
-    const visit = needs.find((g) => giverHome(g) === where) ?? (needs.includes('nine') ? 'nine' : needs[0]);
+    // Oyuncu görev kartından birini seçtiyse rehber onu izler.
+    const picked = hud.pickedGiver;
+    const visit = picked ? needs.find((g) => g === picked) : needs.find((g) => giverHome(g) === where) ?? (needs.includes('nine') ? 'nine' : needs[0]);
     if (visit) {
       const { dest, y } = giverDest(visit);
       const first = visit === 'nine' && idx === 0 && st.status === 'new';
@@ -1854,7 +1858,8 @@ async function boot(): Promise<void> {
       return { text: 'Pazarın yanında sipariş panosu açıldı!', dest: BOARD_POS, marker: true, y: 3.6 };
     }
     // Aktif görev: önce Nine'ninki, sonra misafirlerinki.
-    const focus = givers.find((g) => game.questState(g).status === 'active');
+    const active = givers.filter((g) => game.questState(g).status === 'active');
+    const focus = picked && active.includes(picked) ? picked : active[0];
     if (!focus) return NO_GUIDE;
     const gd = goalDest(game.quest(focus), plotPh, treePh, nowMs);
     const story = focus === 'nine' && game.inStory() && idx < 6;
@@ -2129,13 +2134,22 @@ async function boot(): Promise<void> {
     }
 
     // Kamerayı önce güncelle: ekrana bağlı butonlar aynı karede doğru yerde dursun.
-    rig.lookAhead = where !== 'out' ? 0 : window.innerWidth > window.innerHeight ? 2.4 : 0.8;
+    const chatting = !!talking && (dialog.isOpen || talkWalk);
+    rig.lookAhead = where !== 'out' || chatting ? 0 : window.innerWidth > window.innerHeight ? 2.4 : 0.8;
     // Konuşurken kamera oyuncu ile konuşulanın ortasına bakar.
+    // Konuşma kutusu onları örtüyorsa kamera biraz aşağı kayar, ikisi de kutunun üstünde kalır.
     let follow = p;
-    if (talking && (dialog.isOpen || talkWalk)) {
-      const np = npcPos(talking);
-      follow = tmpFollow.copy(p).lerp(np, 0.5).setZ(Math.max(p.z, np.z) + 0.6);
-    }
+    if (chatting) {
+      const np = npcPos(talking!);
+      const front = p.z > np.z ? p : np, back = p.z > np.z ? np : p;
+      if (dialog.isOpen) {
+        const feet = toScreen(tmpArrow.copy(front).setY(0)).y, head = toScreen(tmpArrow.copy(back).setY(1.8)).y;
+        const room = dialog.top() - feet;
+        if (room < 6 && head > 24) talkShift = Math.min(6, talkShift + dt * 5);
+        else if (room > 90) talkShift = Math.max(0, talkShift - dt * 3);
+      }
+      follow = tmpFollow.copy(p).lerp(np, 0.5).setZ(Math.max(p.z, np.z) + 0.6 + talkShift);
+    } else talkShift = 0;
     rig.update(dt, follow);
     rig.camera.updateMatrixWorld();
 
@@ -2341,7 +2355,9 @@ async function boot(): Promise<void> {
         case 'tent': anchor = FEST_POS.clone().setY(4.4); break;
       }
       const a = toScreen(anchor);
-      hud.placeActions(a.x, a.y);
+      const head = toScreen(tmpArrow.copy(p).setY(1.75)), foot = toScreen(tmpArrow.copy(p).setY(-0.1));
+      const half = Math.max(16, (foot.y - head.y) * 0.3);
+      hud.placeActions(a.x, a.y, { left: head.x - half, right: head.x + half, top: head.y, bottom: foot.y });
     }
     if (inp.action) {
       if (dialog.isOpen) {
@@ -2382,7 +2398,7 @@ async function boot(): Promise<void> {
     }
     hud.update();
     renderer.render(activeScene(), rig.camera);
-    labels.update(rig.camera, window.innerWidth, window.innerHeight);
+    labels.update(rig.camera, window.innerWidth, window.innerHeight, hud.blocks());
 
     fpsAcc += dt; fpsFrames++;
     if (fpsAcc >= 0.5) { fps = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }

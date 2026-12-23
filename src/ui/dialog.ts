@@ -337,6 +337,11 @@ export class Dialog {
     });
   }
 
+  /** Konuşma kutusunun ekrandaki üst kenarı (portre dışarı taşar, onu saymaz). */
+  top(): number {
+    return window.innerHeight - this.el.offsetHeight;
+  }
+
   /** Konuşulan misafir ve dostluk kalbi (Faz 5): o konuşurken adının yanında görünür. */
   private friend: { who: string; hearts: number } | null = null;
 

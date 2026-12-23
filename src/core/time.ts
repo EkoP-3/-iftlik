@@ -26,5 +26,6 @@ export function formatDuration(totalSeconds: number): string {
   const r = s % 60;
   if (m < 60) return r ? `${m}dk ${r}sn` : `${m}dk`;
   const h = Math.floor(m / 60);
-  return `${h}sa ${m % 60}dk`;
+  if (h >= 24) return h % 24 ? `${Math.floor(h / 24)} gün ${h % 24}sa` : `${h / 24} gün`;
+  return m % 60 ? `${h}sa ${m % 60}dk` : `${h}sa`;
 }
