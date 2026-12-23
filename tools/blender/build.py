@@ -6,7 +6,7 @@ import sys, importlib, os, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import lib
-MODULES = ['player', 'hats', 'house', 'nature', 'ambient', 'nine', 'guests', 'wear', 'animals']
+MODULES = ['player', 'hats', 'house', 'nature', 'ambient', 'nine', 'guests']
 OUT = os.path.join(HERE, '../../src/assets/models')
 os.makedirs(OUT, exist_ok=True)
 total = size = 0
