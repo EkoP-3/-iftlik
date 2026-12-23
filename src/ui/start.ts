@@ -19,7 +19,7 @@ const ago = (ms: number): string => {
 };
 
 const summary = (i: SaveInfo | null): string =>
-  i ? `Seviye ${i.level} · Bölüm ${chapterOf(i.level).n} · ${ICONS.coin}${i.coins}${i.savedAt ? ` · ${ago(i.savedAt)}` : ''}` : 'Henüz kayıt yok';
+  i ? `Seviye ${i.level} · Bölüm ${chapterOf(i.level).n} · ${ICONS.coin}${i.coins.toLocaleString('tr-TR')}${i.savedAt ? ` · ${ago(i.savedAt)}` : ''}` : 'Henüz kayıt yok';
 
 /**
  * Kayıt seçimini bekler. testWasReset: bu açılışta yeni sürüm yüzünden test kaydı silindi mi.
