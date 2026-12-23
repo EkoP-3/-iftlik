@@ -1,13 +1,26 @@
 /** Oyun saati. Tüm süreler gerçek zamanlıdır (Unix ms); test ve debug için ileri sarılabilir. */
 let offsetMs = 0;
+/** Son okunan oyun saati. */
+let lastMs = 0;
 
+/**
+ * Oyun saati geri gitmez: telefonun saati oyun açıkken geri alınırsa (yanlış saat düzeltilince) aradaki fark eklenir.
+ * Yoksa ekili tarla ve atölye saatlerce "büyüyor"da kalırdı. Küçük düzeltmeler (1 dakikaya kadar) olduğu gibi geçer.
+ */
 export function now(): number {
-  return Date.now() + offsetMs;
+  let t = Date.now() + offsetMs;
+  if (t < lastMs - 60_000) {
+    offsetMs += lastMs - t;
+    t = lastMs;
+  }
+  lastMs = Math.max(lastMs, t);
+  return t;
 }
 
 /** Kayıttan gelen ofseti kurar (ileri sarılmış saat oyundan çıkıp girince geri gitmesin). */
 export function setOffset(ms: number): void {
   offsetMs = Math.max(0, Number.isFinite(ms) ? ms : 0);
+  lastMs = 0;
 }
 
 export function getOffset(): number {

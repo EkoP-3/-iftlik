@@ -33,7 +33,7 @@ import { HATS } from './data/seasons';
 import { PLOT_UNLOCK_COSTS, PLOT_UNLOCK_LEVELS, PLOT_UNLOCK_WOOD, UPGRADE_BY_ID } from './data/upgrades';
 import { Game, SPEED_UP_GEMS, type FailReason, type GiverId } from './game/game';
 import {
-  basketCapacity, basketCount, cheapestUpgrade, CHOP_HITS, coopPhase, cowPhase, dayKey, factorySlots, factoryStatus, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, seedCost, sellPrice, treePhase, upgradeLevelNeed,
+  basketCapacity, basketCount, cheapestUpgrade, CHOP_HITS, coopPhase, cowPhase, dayKey, factorySlots, factoryStatus, harvestYield, herdMultiplier, itemName, moveSpeed, plotPhase, seasonDef, secondsToNextDay, seedCost, sellPrice, treePhase, upgradeLevelNeed,
   type CoopPhase, type CowPhase, type PlotPhase, type TreePhase,
 } from './game/rules';
 import { G, vcMesh } from './render/build';
@@ -1219,12 +1219,18 @@ async function boot(): Promise<void> {
     }
   };
 
+  /** Ekranda konuşma, panel ya da sahne geçişi var mı? Kartlar araya girmez, bitmesini bekler. */
+  const busyNow = () => hud.shopOpen || dialog.isOpen || !!talking || talkWalk || switching;
+  let freeFor = 0;
+  const cardQueue: (() => void)[] = [];
+  const whenFree = (show: () => void) => { cardQueue.push(show); };
+
   // --- Oyun olayları ---
   // Seviye atlayınca tek kart: açılanlar kısa satırlar olarak altında (misafir gelişi de eklenir).
   // Aynı anda birden çok seviye atlanırsa (admin) tek kart; bölüm başlarsa büyük bölüm kartı.
   type CardLine = { icon: string; text: string; major?: boolean };
   let levelCardLines: CardLine[] | null = null;
-  let pendingLevel: { level: number; chapter: ChapterDef | null } | null = null;
+  let pendingLevel: { level: number; ups: number; chapter: ChapterDef | null } | null = null;
   game.events.on('levelUp', (e) => {
     sfx.levelUp();
     feedback('large');
@@ -1242,10 +1248,11 @@ async function boot(): Promise<void> {
     const ch = chapterStartingAt(e.level);
     if (pendingLevel && levelCardLines) {
       pendingLevel.level = e.level;
+      pendingLevel.ups += 1;
       if (ch) pendingLevel.chapter = ch;
       levelCardLines.push(...lines);
     } else {
-      pendingLevel = { level: e.level, chapter: ch };
+      pendingLevel = { level: e.level, ups: 1, chapter: ch };
       levelCardLines = lines;
       setTimeout(() => {
         const p = pendingLevel!;
@@ -1256,14 +1263,15 @@ async function boot(): Promise<void> {
         // Büyük yenilikler önce; fazlası için Defter'deki Yol sekmesine yönlendir.
         const sorted = [...all].sort((a, b) => Number(!!b.major) - Number(!!a.major));
         const shown = sorted.length > 4 ? [...sorted.slice(0, 3), { icon: ICONS.book, text: `+${sorted.length - 3} yenilik daha · Defter'de <b>Yol</b>` }] : sorted;
-        hud.levelCard(p.level, shown, p.chapter ? 9000 : 4200);
+        hud.levelCard(p.level, shown, p.chapter ? 9000 : 4200, p.ups);
         if (p.chapter) {
           const chap = p.chapter;
-          setTimeout(() => {
+          // Konuşma ya da panel açıksa bitmesini bekler: kart cümlenin ortasına girmesin.
+          whenFree(() => {
             sfx.reward();
             for (let k = 0; k < 4; k++) fx().burst(player.position.clone().setY(2.4), { color: [0xff6b8a, 0xffc93c, 0x5aa8ff, 0x7be07c][k], count: 12, speed: 3.5, up: 7, size: 0.1, life: 1.5 });
             hud.chapterCard(chap, () => sfx.tap());
-          }, dialog.isOpen ? 0 : 500);
+          });
         }
       }, 0);
     }
@@ -1419,7 +1427,7 @@ async function boot(): Promise<void> {
   /** Açılış kartları: önce giriş takvimi, sonra yeni mevsim. Ekranda başka bir şey yokken. */
   let popupBusy = false;
   const autoPopups = (force = false) => {
-    if (popupBusy || hud.shopOpen || dialog.isOpen || levelCardLines) return;
+    if (popupBusy || busyNow() || levelCardLines) return;
     if (!force && game.state.level < meta.LOGIN_LEVEL) return;
     if (meta.loginReady(game)) {
       popupBusy = true;
@@ -1682,7 +1690,7 @@ async function boot(): Promise<void> {
         const c = CROP_BY_ID[phase.cropId];
         return {
           title: `${c.name} · ${formatDuration(phase.secondsLeft)}`,
-          actions: [{ id: `speed${i}`, icon: ICONS.bolt, label: 'Hızlandır', sub: gemChip(SPEED_UP_GEMS), style: 'blue', disabled: s.gems < SPEED_UP_GEMS, run: () => speedUp(i) }],
+          actions: [{ id: `speed${i}`, icon: ICONS.bolt, label: 'Hızlandır', sub: gemChip(SPEED_UP_GEMS), style: 'blue', costly: true, disabled: s.gems < SPEED_UP_GEMS, run: () => speedUp(i) }],
         };
       }
       case 'ripe':
@@ -1722,20 +1730,34 @@ async function boot(): Promise<void> {
   const goalDest = (q: QuestDef, plotPh: PlotPhase[], treePh: TreePhase[], nowMs: number): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
     const s = game.state;
     const goal = q.goal;
-    /** İstenen ekinin tarlası: önce olgun (hasat), sonra büyüyen (bekle), yoksa boş tarla (ek). */
-    const cropPlot = (crop: string) => {
+    /** İlk olgunlaşacak tarla (crop verilirse yalnız o ekin). */
+    const soonest = (crop?: string) => {
+      let best = -1, left = Infinity;
+      plotPh.forEach((p, i) => { if (p.kind === 'growing' && (!crop || p.cropId === crop) && p.secondsLeft < left) { best = i; left = p.secondsLeft; } });
+      return best < 0 ? null : { i: best, text: formatDuration(left) };
+    };
+    /** İstenen ekinin tarlası: önce olgun (hasat); ekili olan yetmeyecekse boş tarla (ek); yetecekse büyüyen (bekle). */
+    const cropPlot = (crop: string, need = 0) => {
       const name = CROP_BY_ID[crop]?.name ?? itemLabel(crop);
       const r = plotPh.findIndex((p) => p.kind === 'ripe' && p.cropId === crop);
       if (r >= 0) return { dest: PLOT_POSITIONS[r], y: 2.4, in: 'out' as Where, tip: `${name} hasat et, sepette biriktir` };
-      const g = plotPh.findIndex((p) => p.kind === 'growing' && p.cropId === crop);
-      if (g >= 0) return { dest: PLOT_POSITIONS[g], y: 2.4, in: 'out' as Where, tip: `${name} büyüyor, biraz bekle` };
+      const g = soonest(crop);
+      const coming = plotPh.filter((p) => p.kind === 'growing' && p.cropId === crop).length * (CROP_BY_ID[crop] ? harvestYield(s, crop) : 0);
+      const enough = (s.basket[crop] ?? 0) + coming >= need;
+      if (g && (enough || empty < 0)) return { dest: PLOT_POSITIONS[g.i], y: 2.4, in: 'out' as Where, tip: `${name} büyüyor · ${g.text} sonra hasat et` };
       if (empty >= 0) return { dest: PLOT_POSITIONS[empty], y: 2.4, in: 'out' as Where, tip: `Boş tarlaya ${name.toLocaleLowerCase('tr')} ek` };
       return { dest: plotTarget, y: 2.4, in: 'out' as Where };
     };
     const ripe = plotPh.findIndex((p) => p.kind === 'ripe');
     const empty = plotPh.findIndex((p) => p.kind === 'empty');
     const plotTarget = ripe >= 0 ? PLOT_POSITIONS[ripe] : empty >= 0 ? PLOT_POSITIONS[empty] : null;
-    const money = () => (basketCount(s) > 0 && ripe < 0 ? { dest: MARKET_POS, y: 4.6, in: 'out' as Where } : { dest: plotTarget, y: 2.4, in: 'out' as Where });
+    const money = (): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+      if (basketCount(s) > 0 && ripe < 0) return { dest: MARKET_POS, y: 4.6, in: 'out', tip: 'Kırmızı tenteli pazara git, ürünlerini sat' };
+      if (ripe >= 0) return { dest: plotTarget, y: 2.4, in: 'out', tip: 'Olgun ekinleri hasat et, sonra pazarda sat' };
+      if (empty >= 0) return { dest: plotTarget, y: 2.4, in: 'out', tip: 'Boş tarlalara tohum ek' };
+      const g = soonest();
+      return { dest: g ? PLOT_POSITIONS[g.i] : null, y: 2.4, in: 'out', tip: g ? `Ekinler büyüyor · ${g.text} sonra hasat et` : undefined };
+    };
     const wood = () => ({ dest: nearestTree(treePh), y: 3.9, in: 'out' as Where });
     const atFactory = (id: FactoryId) => ({ dest: FACTORY_POS[id], y: 5.2, in: 'out' as Where });
     /** Ham ürünün kaynağı: yumurta kümeste, süt mandırada, ekin tarlada. */
@@ -1793,7 +1815,7 @@ async function boot(): Promise<void> {
         }
         const rc = recipeFor(crop);
         if (rc) return craftRoute(rc.id);
-        return cropPlot(crop);
+        return cropPlot(crop, crop === goal.crop ? goal.count : goal.alt?.count ?? 0);
       }
       case 'unlock': {
         const n = game.nextLockedPlot();
@@ -1818,7 +1840,7 @@ async function boot(): Promise<void> {
       }
       case 'upgrade': {
         const cheapest = cheapestUpgrade(s);
-        return cheapest !== null && s.coins >= cheapest ? { dest: SHOP_POS, y: 4.6, in: 'out', tip: 'Mavi tenteli dükkâna git, bir güçlendirme al' } : { ...money(), tip: 'Biraz altın biriktir: ek, hasat et, pazarda sat' };
+        return cheapest !== null && s.coins >= cheapest ? { dest: SHOP_POS, y: 4.6, in: 'out', tip: 'Mavi tenteli dükkâna git, bir güçlendirme al' } : money();
       }
       case 'offer': return heartRoute();
       case 'workshop': {
@@ -1923,6 +1945,7 @@ async function boot(): Promise<void> {
     saveTimer = window.setTimeout(save, 1000);
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else resumeAudio(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hud.escape(); });
   window.addEventListener('pagehide', save);
 
   // --- Debug / test kancaları ---
@@ -2410,11 +2433,14 @@ async function boot(): Promise<void> {
     }
     if (inp.action) {
       if (dialog.isOpen) {
-        if (dialog.hasChoices) dialog.choose(0);
+        if (dialog.hasChoices) dialog.tapChoice(0);
         else dialog.advance();
-      } else if (!frozen) hud.runPrimary();
+      } else if (!frozen) hud.pressPrimary();
     }
     if (!frozen) watchDeliveries();
+    // Bekleyen kart: ortalık yarım saniye sakinse açılır.
+    freeFor = busyNow() ? 0 : freeFor + dt;
+    if (cardQueue.length && freeFor > 0.5) { freeFor = 0; cardQueue.shift()!(); }
 
     const gd = frozen ? NO_GUIDE : guide(plotPh, treePh, nowMs);
     hud.hint(gd.text);

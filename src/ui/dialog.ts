@@ -3,6 +3,7 @@ import { GUEST_BY_ID, type CritterLook } from '../data/guests';
 import { NPC_NAME, PLAYER_NAME, type Line, type Mood } from '../data/quests';
 import { WEAR_COLORS, type Wearable } from '../data/wearables';
 import { ICONS } from './icons';
+import { GHOST_MS } from './tap';
 
 const O = '#5a3b28';
 
@@ -406,7 +407,16 @@ export class Dialog {
     r?.();
   }
 
-  /** Testler / klavye için: n. seçeneği seç. */
+  /** Seçenekler ekrana geldiği an: konuşmayı hızlı geçen dokunuş, okumadan seçim yapmasın. */
+  private askedAt = -Infinity;
+  /** Oyuncunun seçimi (dokunma / E): seçenekler yeni belirdiyse sayılmaz. */
+  tapChoice(i: number): void {
+    if (performance.now() - this.askedAt < GHOST_MS) return;
+    sfx.tap();
+    this.choose(i);
+  }
+
+  /** n. seçeneği seç (test kancası buradan girer). */
   choose(i: number): void {
     const r = this.resolveChoice;
     this.resolveChoice = null;
@@ -476,9 +486,10 @@ export class Dialog {
       b.dataset.choice = String(i);
       b.innerHTML = `${c.icon ?? ''}<span>${c.label}</span>`;
       b.style.animationDelay = `${i * 0.06}s`;
-      b.addEventListener('click', () => { sfx.tap(); this.choose(i); });
+      b.addEventListener('click', () => this.tapChoice(i));
       this.choicesEl.appendChild(b);
     });
+    this.askedAt = performance.now();
     return new Promise((res) => { this.resolveChoice = res; });
   }
 

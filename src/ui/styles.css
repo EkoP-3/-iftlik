@@ -284,9 +284,9 @@ html, body {
 .dialog.you .dlg-sheet { flex-direction: row-reverse; background: #eef8ff; }
 .dlg-body { flex: 1; min-width: 0; }
 .dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.dlg-name { display: inline-block; background: #d94f86; color: #fff; font-weight: 700; font-size: 15px; padding: 1px 12px; border-radius: 10px; }
+.dlg-name { display: inline-block; background: #d94f86; color: #fff; font-weight: 700; font-size: 15px; padding: 1px 12px; border-radius: 10px; white-space: nowrap; }
 .dialog.you .dlg-name { background: #2f7fd9; }
-.dlg-hearts { display: flex; align-items: center; gap: 1px; }
+.dlg-hearts { flex: none; display: flex; align-items: center; gap: 1px; }
 .dlg-hearts .icon { width: 16px; height: 16px; }
 .dlg-hearts b { font-size: 12px; margin-left: 3px; color: #e8709a; }
 .dlg-text { margin-top: 6px; font-size: 17px; font-weight: 500; line-height: 1.35; min-height: 46px; }

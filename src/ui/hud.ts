@@ -18,6 +18,7 @@ import type { SeasonDef } from '../data/seasons';
 import { BOOK_TABS, bookBody, loginCardHtml, seasonCardHtml, traderHtml, type BookTab } from './book';
 import { critterPortrait, ninePortrait } from './dialog';
 import { cropIcon, ICONS, type IconName } from './icons';
+import { GHOST_MS, TapGuard } from './tap';
 
 const UP_ICONS: Record<string, IconName> = { speed: 'bolt', basket: 'basket', growth: 'sprout', yield: 'star' };
 
@@ -56,6 +57,8 @@ export interface Action {
   sub?: string;
   style?: 'green' | 'gold' | 'blue' | 'pink';
   disabled?: boolean;
+  /** Elmas harcar: art arda dokunuşla yanlışlıkla basılmasın. */
+  costly?: boolean;
   run(): void;
 }
 
@@ -78,7 +81,17 @@ export class Hud {
   private last = { coins: -1, gems: -1, basket: -1, level: -1, wood: -1 };
   private questSig = '';
   private questsVisible = true;
-  shopOpen = false;
+  /** Panel açık mı. Açılma / kapanma anı da tutulur: çift dokunuşun ikincisi altta kalan düğmeye ya da perdeye gitmesin. */
+  private panelOpen = false;
+  private panelAt = -Infinity;
+  get shopOpen(): boolean { return this.panelOpen; }
+  set shopOpen(v: boolean) {
+    if (v !== this.panelOpen) this.panelAt = performance.now();
+    this.panelOpen = v;
+  }
+  /** Panel az önce açıldı / kapandı: bu dokunuş ona değil, az öncekine aitti. */
+  private get panelJustChanged(): boolean { return performance.now() - this.panelAt < GHOST_MS; }
+  private guard = new TapGuard();
   /** Sipariş panosu açıkken: değişince yeniden çizilir, sayaçlar her karede güncellenir. */
   private boardRender: (() => void) | null = null;
   private boardSig = '';
@@ -142,9 +155,9 @@ export class Hud {
       <div data-k="modal"></div>
     `;
     root.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => (this.el[e.dataset.k!] = e));
-    this.el.bag.addEventListener('click', () => this.onBag?.());
-    this.el.admin.addEventListener('click', () => this.onAdmin?.());
-    this.el.book.addEventListener('click', () => this.onBook?.());
+    this.el.bag.addEventListener('click', () => { if (!this.panelJustChanged) this.onBag?.(); });
+    this.el.admin.addEventListener('click', () => { if (!this.panelJustChanged) this.onAdmin?.(); });
+    this.el.book.addEventListener('click', () => { if (!this.panelJustChanged) this.onBook?.(); });
     this.el.quest.addEventListener('click', (e) => {
       const chip = (e.target as HTMLElement).closest<HTMLElement>('.q-chip');
       if (chip) this.pickGiver(chip.dataset.giver!);
@@ -442,7 +455,7 @@ export class Hud {
       b.title = a.label;
       b.innerHTML = `<span class="ic">${a.icon}</span>${a.sub ? `<span class="chip">${a.sub}</span>` : ''}`;
       b.style.animationDelay = `${scroll ? 0 : i * 0.05}s`;
-      b.addEventListener('click', () => this.actions.find((x) => x.id === a.id)?.run());
+      b.addEventListener('click', () => { const x = this.actions.find((y) => y.id === a.id); if (x) this.tap(x); });
       if (scroll) {
         const cell = document.createElement('div');
         cell.className = 'act-cell';
@@ -483,11 +496,17 @@ export class Hud {
     const cx = (who.left + who.right) / 2;
     const row = wrap.querySelector<HTMLElement>('.btn-row.scroll');
     let h = wrap.offsetHeight;
-    let l = pad.left, r = W - pad.right;
+    let l = pad.left, r = W - pad.right, below = false;
     if (row) {
       // Uzun ekin şeridi: karakterin üstündeki boş aralığa sığacak kadar geniş, gerisi yana kayar.
-      const top = Math.max(who.top - 10 - h, pad.top), bottom = top + h;
-      for (const b of hud) if (b.bottom > top && b.top < bottom) { if (b.left > cx) r = Math.min(r, b.left - 6); else if (b.right < cx) l = Math.max(l, b.right + 6); }
+      const between = (top: number): [number, number] => {
+        let a = pad.left, z = W - pad.right;
+        for (const b of hud) if (b.bottom > top && b.top < top + h) { if (b.left > cx) z = Math.min(z, b.left - 6); else if (b.right < cx) a = Math.max(a, b.right + 6); }
+        return [a, z];
+      };
+      [l, r] = between(Math.max(who.top - 10 - h, pad.top));
+      // Üstte üç tohum bile sığmıyorsa (küçük telefon) şerit karakterin altına, tam genişliğe iner.
+      if (r - l < 200 && who.bottom + 12 + h < H - pad.bottom) { [l, r] = between(who.bottom + 12); below = true; }
       const mw = `${Math.round(r - l)}px`;
       if (row.style.maxWidth !== mw) { row.style.maxWidth = mw; row.dispatchEvent(new Event('scroll')); }
       h = wrap.offsetHeight;
@@ -499,18 +518,34 @@ export class Hud {
       return { left: x0, top: y0, right: x0 + w, bottom: y0 + h };
     };
     const mid = (who.top + who.bottom) / 2 - h / 2;
-    const spots = [at(x - w / 2, y - h), at(cx - w / 2, who.top - 10 - h, l, r), at(who.right + 12, mid), at(who.left - 12 - w, mid), at(cx - w / 2, who.bottom + 12)];
+    const spots = [at(x - w / 2, y - h), at(cx - w / 2, who.top - 10 - h, l, r), at(who.right + 12, mid), at(who.left - 12 - w, mid), at(cx - w / 2, who.bottom + 12, l, r)];
     const bad = spots.map((b) => overlap(b, who) * 2 + hud.reduce((a, r) => a + overlap(b, r), 0));
     let best = this.spot;
     if (bad[best] > 0) bad.forEach((v, i) => { if (v < bad[best] - 60) best = i; });
     if (bad[0] === 0) best = 0;
+    if (below) best = 4;
     this.spot = best;
     const b = spots[best];
     this.actRect = b;
     wrap.style.transform = `translate(${b.left.toFixed(1)}px, ${b.top.toFixed(1)}px)`;
   }
 
-  /** Klavye kısayolu (E/Boşluk): en sağdaki (ana) eylemi çalıştırır. */
+  /** Oyuncunun dokunuşu: çift dokunuş koruması buradan geçer. */
+  private tap(a: Action): void {
+    if (this.panelJustChanged || !this.guard.accept(a.id, performance.now(), a.costly)) return;
+    a.run();
+  }
+
+  /** Klavye (E / Boşluk): ana eylem. */
+  pressPrimary(): void {
+    const a = this.actions[this.actions.length - 1];
+    if (!a) return;
+    const btn = this.el.actions.querySelector<HTMLElement>(`[data-action="${a.id}"]`);
+    if (btn) this.bump(btn);
+    this.tap(a);
+  }
+
+  /** Test kancası: ana eylemi korumasız çalıştırır. */
   runPrimary(): void {
     const a = this.actions[this.actions.length - 1];
     if (a) {
@@ -545,9 +580,9 @@ export class Hud {
   }
 
   /** Seviye atlama kartı: başlık ve altında en fazla üç küçük satır (yeni ekin, açılan yer …). */
-  levelCard(level: number, lines: { icon: string; text: string }[], ms = 4200): void {
+  levelCard(level: number, lines: { icon: string; text: string }[], ms = 4200, gems = 1): void {
     const rows = lines.slice(0, 4).map((l) => `<div class="lc-row"><span class="lc-ic">${l.icon}</span><span>${l.text}</span></div>`).join('');
-    const html = `<div class="lc-head"><span class="lc-badge">${level}</span><span>Seviye ${level}!</span><span class="lc-gem">+1 ${ICONS.gem}</span></div>${rows}`;
+    const html = `<div class="lc-head"><span class="lc-badge">${level}</span><span>Seviye ${level}!</span><span class="lc-gem">+${gems} ${ICONS.gem}</span></div>${rows}`;
     // Seviye kartı sıranın önüne geçer.
     this.toastQueue.unshift({ html, cls: 'level-card', ms });
     this.pumpToasts();
@@ -645,7 +680,7 @@ export class Hud {
       </div></div>`;
       this.el.modal.querySelector('.close')!.addEventListener('click', () => this.closeShop());
       this.el.modal.querySelector('.modal-back')!.addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) this.closeShop();
+        this.backdrop(e);
       });
       this.el.modal.querySelectorAll<HTMLButtonElement>('[data-up]').forEach((b) =>
         b.addEventListener('click', () => {
@@ -719,7 +754,7 @@ export class Hud {
       </div></div>`;
       const m = this.el.modal;
       m.querySelector('.close')!.addEventListener('click', () => this.closeShop());
-      m.querySelector('.modal-back')!.addEventListener('click', (e) => { if (e.target === e.currentTarget) this.closeShop(); });
+      m.querySelector('.modal-back')!.addEventListener('click', (e) => { this.backdrop(e); });
       m.querySelectorAll<HTMLElement>('[data-a]').forEach((b) => b.addEventListener('click', () => {
         const a = b.dataset.a!;
         if (a === 'reset') {
@@ -764,7 +799,7 @@ export class Hud {
       const body = m.querySelector<HTMLElement>('.bk-body')!;
       body.scrollTop = scroll;
       m.querySelector('.close')!.addEventListener('click', () => this.closeShop());
-      m.querySelector('.modal-back')!.addEventListener('click', (e) => { if (e.target === e.currentTarget) this.closeShop(); });
+      m.querySelector('.modal-back')!.addEventListener('click', (e) => { this.backdrop(e); });
       m.querySelector('.snd-btn')!.addEventListener('click', () => { this.muted = !this.muted; this.onMute?.(this.muted); this.live?.render(); });
       m.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab as BookTab; scroll = 0; body.scrollTop = 0; this.live?.render(); m.querySelector<HTMLElement>('.bk-body')!.scrollTop = 0; }));
       m.querySelectorAll<HTMLElement>('[data-chest]').forEach((b) => b.addEventListener('click', () => h.chest(Number(b.dataset.chest))));
@@ -812,7 +847,7 @@ export class Hud {
       this.el.modal.innerHTML = traderHtml(game);
       const m = this.el.modal;
       m.querySelector('.close')!.addEventListener('click', () => this.closeShop());
-      m.querySelector('.modal-back')!.addEventListener('click', (e) => { if (e.target === e.currentTarget) this.closeShop(); });
+      m.querySelector('.modal-back')!.addEventListener('click', (e) => { this.backdrop(e); });
       m.querySelectorAll<HTMLElement>('[data-trade]').forEach((b) => b.addEventListener('click', () => buy(Number(b.dataset.trade))));
     };
     this.openLive('trader', sig, draw);
@@ -883,7 +918,7 @@ export class Hud {
       bounce = false;
       const m = this.el.modal;
       m.querySelector('.close')!.addEventListener('click', () => this.closeShop());
-      m.querySelector('.modal-back')!.addEventListener('click', (e) => { if (e.target === e.currentTarget) this.closeShop(); });
+      m.querySelector('.modal-back')!.addEventListener('click', (e) => { this.backdrop(e); });
       m.querySelector('[data-shop]')?.addEventListener('click', () => h.shop());
       m.querySelector('[data-sell-all]')?.addEventListener('click', () => { bounce = true; sel = null; h.sellAll(); live(); });
       m.querySelector('[data-sell-one]')?.addEventListener('click', () => { if (sel) { bounce = true; h.sell(sel, qty); live(); } });
@@ -1003,7 +1038,7 @@ export class Hud {
       </div></div>`;
       this.el.modal.querySelector('.close')!.addEventListener('click', () => this.closeShop());
       this.el.modal.querySelector('.modal-back')!.addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) this.closeShop();
+        this.backdrop(e);
       });
       this.el.modal.querySelector<HTMLButtonElement>('[data-coop]')?.addEventListener('click', () => {
         onUpgrade();
@@ -1069,7 +1104,7 @@ export class Hud {
       </div></div>`;
       this.el.modal.querySelector('.close')!.addEventListener('click', () => this.closeShop());
       this.el.modal.querySelector('.modal-back')!.addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) this.closeShop();
+        this.backdrop(e);
       });
       this.el.modal.querySelectorAll<HTMLButtonElement>('[data-deliver]').forEach((btn) => btn.addEventListener('click', () => {
         confirm = -1;
@@ -1103,7 +1138,7 @@ export class Hud {
     </div></div>`;
     this.el.modal.querySelector('.close')!.addEventListener('click', () => this.closeShop());
     this.el.modal.querySelector('.modal-back')!.addEventListener('click', (e) => {
-      if (e.target === e.currentTarget) this.closeShop();
+      this.backdrop(e);
     });
   }
 
@@ -1340,6 +1375,16 @@ export class Hud {
 
   get boardOpen(): boolean {
     return this.boardRender !== null;
+  }
+
+  /** Paneli kapatmayı ✕ düğmesi gibi dener (Esc); ✕'i olmayan kartlar (ödül, bölüm) kapanmaz. */
+  escape(): void {
+    if (this.shopOpen && this.el.modal.querySelector('.close')) this.closeShop();
+  }
+
+  /** Panelin dışına dokunmak kapatır; paneli açan çift dokunuşun ikincisi hariç. */
+  private backdrop(e: Event): void {
+    if (e.target === e.currentTarget && !this.panelJustChanged) this.closeShop();
   }
 
   closeShop(): void {

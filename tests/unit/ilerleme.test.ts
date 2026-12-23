@@ -183,7 +183,7 @@ describe('benzetim', () => {
   afterEach(() => { vi.useRealTimers(); setOffset(0); });
 
   it.each([['düzenli', 40], ['dalgın', 12], ['yalnız Nine', 12]] as const)('%s oyuncu seviye %i\'e takılmadan gelir; her istek yapılabilir', (name, toLevel) => {
-    const r = simulate(PROFILES.find((p) => p.name === name)!, 7, { toLevel, maxDays: 60, startMs: Date.now() });
+    const r = simulate(PROFILES.find((p) => p.name === name)!, 7, { toLevel, maxDays: 60 });
     expect(r.problems).toEqual([]);
     expect(r.final.state.level).toBeGreaterThanOrEqual(toLevel);
   }, 60_000);

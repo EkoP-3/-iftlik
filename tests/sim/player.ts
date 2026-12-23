@@ -70,16 +70,20 @@ const rngOf = (seed: number) => {
   };
 };
 
-export interface SimOptions { toLevel?: number; maxDays?: number; startMs?: number }
+export interface SimOptions {
+  toLevel?: number; maxDays?: number;
+  /** Yeni oyun yerine bu oyundan (eski kayıt) devam et; saat olduğu gibi kalır. */
+  from?: Game;
+}
 
 export function simulate(profile: Profile, seed: number, opt: SimOptions = {}): Report {
   const toLevel = opt.toLevel ?? 40;
   const maxDays = opt.maxDays ?? 400;
-  setOffset(0);
+  if (!opt.from) setOffset(0);
   const r = rngOf(seed);
   setRandom(r);
   const start = now();
-  const g = new Game(createNewState(start));
+  const g = opt.from ?? new Game(createNewState(start));
   const s = g.state;
   const problems: Problem[] = [];
   const levels: LevelLog[] = [];
