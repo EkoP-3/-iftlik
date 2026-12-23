@@ -54,6 +54,7 @@ def boru(color, pts, radii, seg=6, alt=2, yassi=1.0, up=(0.123, 0.95, 0.31), uc=
         tip = bm.verts.new(P(fine[i] + d * rad[i] * uc))
         for k in range(seg): bm.faces.new((rg[k], rg[(k + 1) % seg], tip))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bm.calc_volume(signed=True) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)   # kıvrık boruda iç-dış şaşmasın
     return _obj(bm, color)
 
 

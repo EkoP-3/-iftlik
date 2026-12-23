@@ -27,7 +27,7 @@ YER = {
     'diken': _yer('diken', True, olcek=.9),
     'pamuk': _yer('pamuk', True, ((0, .27, -.31), (0, 0, 0)), olcek=.85),
     'virak': _yer('virak', True, olcek=.9),
-    'findik': _yer('findik', False, ((0, .27, -.37), (0, 0, 0)), olcek=1.15, kol=('g_findik_arm', (.365, .60, .02), .34)),
+    'findik': _yer('findik', True, ((0, .27, -.37), (0, 0, 0)), olcek=1.15, kol=('g_findik_arm', (.365, .60, .02), .34)),
     'bilge': _yer('bilge', olcek=.85, kol=('g_bilge_arm', (.335, .60, .0), .20)),
     'mirnav': _yer('mirnav', True, ((0, .25, -.27), (0, 0, 0)), olcek=.8),
     'cingil': _yer('cingil', False, ((0, .20, -.30), (0, 0, 0)), olcek=.9),
@@ -378,8 +378,9 @@ def _findik():
         kafa.append(place(kulak, (s * .285, .255, -.02), (-.1, s * .25, -s * .35)))
         kafa += goz(yz, s * .142, .030, .044, .056, .026)
         kafa.append(cizgi(yz, 0x5a3318, [(s * .080, .134), (s * .138, .144), (s * .204, .106)], [.013, .023, .011], 2, 6))   # gür kaş
+    sac = []                                                  # ayrı mesh (g_findik_hat): bere takılınca gizlenir
     for dx, rz, bo in ((-.050, .55, .13), (.055, -.60, .12), (.0, -.08, .17)):                                     # perçem
-        t = yaprakcik(0x8f5a30, (dx, .315, .10), (-rz, 1, .35), bo, .048, .6, (0, .2, 1), 8); blend(t, 0xc08a56, lambda g: np.clip((g[:, 1] - .40) / .06, 0, 1)); kafa.append(t)
+        t = yaprakcik(0x8f5a30, (dx, .315, .10), (-rz, 1, .35), bo, .048, .6, (0, .2, 1), 8); blend(t, 0xc08a56, lambda g: np.clip((g[:, 1] - .40) / .06, 0, 1)); sac.append(t)
     kafa += burun(yz, 0, -.040, .078, .056, 0x3a2430, .045)
     kafa.append(cizgi(yz, 0x6b3a2a, [(0, -.088), (0, -.118), (0, -.140)], [.006, .008, .006], 1, 5))
     kafa.append(cizgi(yz, AGIZ, [(-.105, -.138), (-.060, -.166), (0, -.172), (.060, -.166), (.112, -.128)], [.005, .011, .012, .011, .005], 2, 5))
@@ -423,7 +424,7 @@ def _findik():
     t = Yuzey(el); tir = [boru(KK, [t.on(dx, -.318)[0], t.on(dx, -.356)[0]], [.008, .005], 5, 1) for dx in (-.032, .034)]
     Ko = join([kol, man, el, *tir], 'g_findik_arm'); ao([Ko], .2, .35, ground=False)
     kuy = fuse([ball(K, (0, 0, -.05), (.105, .10, .10), detail=3), ball(K, (0, .04, -.10), (.06, .06, .05))], .024, 3, 200); blend(kuy, 0xc89562, lambda g: .7 * np.clip((-g[:, 2] - .08) / .06, 0, 1))
-    return bitir('findik', govde, kafa, None, Ko, kuy)
+    return bitir('findik', govde, kafa, sac, Ko, kuy)
 
 
 # --- Bilge: gözlüklü baykuş ----------------------------------------------------------------------
