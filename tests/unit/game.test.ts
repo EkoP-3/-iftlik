@@ -59,8 +59,9 @@ describe('tarla döngüsü', () => {
     expect(g.plant(0, 'carrot')).toEqual({ ok: false, reason: 'locked' }); // seviye 2 ister
     g.plant(0, 'wheat');
     expect(g.plant(0, 'wheat')).toEqual({ ok: false, reason: 'busy' });
+    g.state.level = 2;
     g.state.coins = 0;
-    expect(g.plant(1, 'wheat')).toEqual({ ok: false, reason: 'no_coins' });
+    expect(g.plant(1, 'carrot')).toEqual({ ok: false, reason: 'no_coins' });
   });
 
   it('sepet dolarsa sığdığı kadar hasat edilir, kalanı tarlada bekler', () => {

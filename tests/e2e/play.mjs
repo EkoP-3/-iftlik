@@ -5,7 +5,7 @@
 import { createRequire } from 'node:module';
 // Playwright bu ortamda global kurulu; yerelde `npm i -D playwright` yeterli.
 const { chromium } = createRequire(import.meta.url)('playwright');
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { serve } from './server.mjs';
 
 const server = process.argv[2] ? null : await serve();
@@ -13,7 +13,7 @@ const url = process.argv[2] ?? server.url;
 const out = 'build/screens';
 mkdirSync(out, { recursive: true });
 const VIEWS = { mobile: [{ width: 390, height: 844 }, true], desktop: [{ width: 1280, height: 720 }, false] };
-const PARTS = ['temel', 'ciftlik', 'vadi', 'mevsim', 'dostluk'];
+const PARTS = ['temel', 'ciftlik', 'vadi', 'mevsim', 'dostluk', 'gecis'];
 const errors = [];
 
 /** Bölümün başlangıç kaydı: temiz oyundan sonra, sayfa yenilenmeden önce state'e uygulanır. */
@@ -22,6 +22,7 @@ const SEEDS = {
   vadi: (s) => { s.level = 25; s.coins = 1500; s.upgrades.basket = 1; s.quest.index = 1; s.quest.status = 'active'; s.coop.level = 1; },
   mevsim: (s) => { s.level = 26; s.coins = 1500; s.upgrades.basket = 6; s.coop.level = 1; },
   dostluk: (s) => { s.level = 26; s.coins = 1500; s.upgrades.basket = 6; s.coop.level = 1; },
+  gecis: (s) => { s.level = 21; s.xp = 0; s.coins = 1500; s.upgrades.basket = 3; s.quest.index = 1; s.quest.status = 'active'; },
 };
 
 async function run(name, part) {
@@ -72,7 +73,7 @@ async function run(name, part) {
   };
   const state = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__farm.game.state)));
   const act = async () => { await page.evaluate(() => window.__farm.action()); await page.waitForTimeout(150); };
-  const f = (fn) => page.evaluate(fn);
+  const f = (fn, a) => page.evaluate(fn, a);
   /** Diyaloğu sonuna kadar oynatır; seçenek çıkınca ilkini (kabul) seçer. */
   const joyHidden = () => page.evaluate(() => {
     const j = document.querySelector('.joy-base');
@@ -785,8 +786,163 @@ async function run(name, part) {
     }
   }
 
+  // Art arda dokunma, sekme gizlenmesi, panel açıkken hareket, kapıdan çıkış, araya giren kartlar, eski kayıt.
+  if (part === 'gecis') {
+    // Çift dokunuş: "Buğday ek"in ikincisi aynı yerde beliren "Hızlandır"a gidip elmas yakmaz.
+    const pl = await f(() => window.__farm.plots[0]);
+    await walk(pl.x, pl.z);
+    await page.waitForTimeout(1000);
+    await f(() => window.__farm.game.touch()); // seviyenin getirdiği rozet elmasları önce gelsin
+    await page.waitForTimeout(300);
+    let tried = false;
+    for (let k = 0; k < 8 && !tried; k++) {
+      const gems = (await state()).gems;
+      // Yavaş makinede yeni düğme geç çizilebilir: yalnız 0,85 sn içinde yapılabilen ikinci dokunuş sayılır.
+      const hit = await f(() => new Promise((res) => {
+        const t0 = performance.now();
+        document.querySelector('[data-action="plant-wheat"]').click();
+        const look = () => {
+          if (performance.now() - t0 > 850) return res(false);
+          const b = document.querySelector('[data-action^="speed"]');
+          if (!b) return setTimeout(look, 10);
+          b.click();
+          res(true);
+        };
+        look();
+      }));
+      s = await state();
+      if (s.plots[0].cropId !== 'wheat') throw new Error('buğday ekilmedi');
+      if (hit) {
+        tried = true;
+        if (s.gems < gems || (await f(() => window.__farm.plotLeft(0))) <= 0) throw new Error(`çift dokunuş elmas yaktı: ${gems} → ${s.gems}`);
+      } else {
+        await f(() => { const g = window.__farm.game; g.state.plots[0].cropId = null; g.touch(); });
+        await page.waitForTimeout(1200);
+      }
+    }
+    if (!tried) console.log(`${tag}: UYARI makine çok yavaş, çift dokunuş denenemedi`);
+    // Defter: ✕'e çift dokunuş altta kalan düğmeyi yeniden açmaz; açan çift dokunuş perdeye gidip kapatmaz; Esc kapatır.
+    await page.waitForTimeout(500);
+    await f(() => { document.querySelector('.book-btn').click(); document.querySelector('.modal-back').click(); });
+    if (!(await f(() => window.__farm.modalOpen))) throw new Error('paneli açan çift dokunuş onu geri kapattı');
+    const at0 = await f(() => { const p = window.__farm.player.position; return [p.x, p.z]; });
+    await page.keyboard.down('w'); await page.waitForTimeout(500); await page.keyboard.up('w');
+    const at1 = await f(() => { const p = window.__farm.player.position; return [p.x, p.z]; });
+    if (Math.hypot(at1[0] - at0[0], at1[1] - at0[1]) > 0.05) throw new Error('panel açıkken karakter yürüdü');
+    await f(() => { document.querySelector('.modal-back .close').click(); document.querySelector('.book-btn').click(); });
+    if (await f(() => window.__farm.modalOpen)) throw new Error('✕\'e çift dokunuş defteri yeniden açtı');
+    await page.waitForTimeout(500);
+    await page.locator('.book-btn').click();
+    await page.keyboard.press('Escape');
+    if (await f(() => window.__farm.modalOpen)) throw new Error('Esc paneli kapatmadı');
+    // Fareyle basılan düğme seçili kalmaz: Boşluk oyundaki eylemi çalıştırır, defteri açmaz.
+    await page.keyboard.press(' ');
+    await page.waitForTimeout(300);
+    if (await f(() => window.__farm.modalOpen)) throw new Error('Boşluk defteri yeniden açtı');
+    // Ses düğmesi: tercih kayıttan ayrı durur.
+    await page.waitForTimeout(400);
+    await page.locator('.book-btn').click();
+    await page.locator('.snd-btn').click();
+    if ((await f(() => localStorage.getItem('ciftlik.sessiz'))) !== '1') throw new Error('ses kapatma saklanmadı');
+    await page.locator('.snd-btn').click();
+    await page.waitForTimeout(400);
+    await closeModal();
+    // Joystick basılıyken sekme gizlenirse karakter dönünce kendi yürümez.
+    const vp = page.viewportSize();
+    await page.waitForTimeout(400);
+    await f(([w, h]) => {
+      const c = document.getElementById('game');
+      const o = { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: w / 2, clientY: h * 0.85 };
+      c.dispatchEvent(new PointerEvent('pointerdown', o));
+      window.dispatchEvent(new PointerEvent('pointermove', { ...o, clientY: h * 0.85 + 50 }));
+    }, [vp.width, vp.height]);
+    await page.waitForTimeout(500);
+    const w0 = await f(() => window.__farm.player.position.z);
+    await f(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.waitForTimeout(400);
+    const w1 = await f(() => window.__farm.player.position.z);
+    await page.waitForTimeout(700);
+    const w2 = await f(() => window.__farm.player.position.z);
+    if (w1 - pl.z < 0.3 && w0 - pl.z < 0.3) throw new Error('joystick karakteri yürütmedi');
+    if (Math.abs(w2 - w1) > 0.4) throw new Error(`sekme dönüşünde karakter kendi yürüyor: ${w1} → ${w2}`);
+    // Kapı: iki kez hızlı basmak bir kez geçirir; çıkınca kapının önünde, evin dışında.
+    const d = await f(() => window.__farm.door);
+    await walk(d.x, d.z);
+    await f(() => { window.__farm.action(); window.__farm.action(); });
+    await page.waitForFunction(() => window.__farm.inside && !window.__farm.switching, null, { timeout: 5000 });
+    // Bölüm kartı konuşmanın ortasına girmez, bitince açılır.
+    const n = await f(() => window.__farm.ninePos);
+    await walk(n.x, n.z + 1.5);
+    await act();
+    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 5000 });
+    await f(() => { const g = window.__farm.game; while (g.state.level < 26) g.gainXp(200); });
+    await page.waitForTimeout(1200);
+    if (await page.locator('.chapter-card').count()) throw new Error('bölüm kartı konuşmanın üstüne açıldı');
+    await talkThrough(false);
+    await page.locator('.chapter-card').waitFor({ timeout: 8000 });
+    await page.waitForTimeout(500);
+    await shot('50-chapter-after-talk');
+    await page.locator('[data-ch-go]').click();
+    await page.waitForTimeout(400);
+    await exitHouse();
+    const o = await f(() => { const p = window.__farm.player.position, k = window.__farm.door; return { d: Math.hypot(p.x - k.x, p.z - k.z), t: window.__farm.target()?.kind }; });
+    if (o.d > 1.2 || o.t !== 'door') throw new Error(`evden çıkınca kapının önünde olmalı: ${JSON.stringify(o)}`);
+
+    // Sürüm 17'nin "Oyunum" kaydı: açılışta görünür, olduğu gibi yüklenir.
+    const old = readFileSync('tests/fixtures/v17/sv38.json', 'utf8');
+    await page.evaluate((t) => { window.__farm.game.state.level = 1; localStorage.setItem('ciftlik.save', t); }, old);
+    await page.goto(url + '?debug&nopop');
+    await page.locator('.start-screen').waitFor({ timeout: 15000 });
+    if (!(await page.locator('.slot-card', { hasText: '38' }).count())) throw new Error('eski kayıt açılış ekranında görünmüyor');
+    await shot('51-old-save-start');
+    await page.locator('[data-slot="main"]').click();
+    await page.waitForFunction(() => window.__farm, null, { timeout: 15000 });
+    await page.waitForTimeout(1500);
+    s = await state();
+    const was = JSON.parse(old);
+    for (const k of ['level', 'coins', 'gems', 'wood']) if (s[k] !== was[k]) throw new Error(`eski kayıt değişti: ${k} ${was[k]} → ${s[k]}`);
+    if (JSON.stringify(s.basket) !== JSON.stringify(was.basket)) throw new Error('eski kaydın sepeti değişti');
+    await shot('52-old-save-play');
+    // Test araçları asıl kayıtta hiçbir yoldan yok: anahtar, FPS göstergesi (?debug), "Yarına atla", ?reset.
+    if (await page.locator('.admin-btn, .admin-panel, .debug, .slot-tag').count()) throw new Error('asıl kayıtta test aracı görünüyor');
+    await f(() => {
+      const w = window.__farm, q = w.game.questState('nine');
+      Object.assign(q, { status: 'new', done: 99, cur: undefined });
+      return w.go('house');
+    });
+    await page.waitForFunction(() => window.__farm.inside && !window.__farm.switching, null, { timeout: 5000 });
+    if ((await f(() => window.__farm.game.giverStatus('nine'))) !== 'resting') throw new Error('Nine dinlenmede olmalıydı');
+    const nn = await f(() => window.__farm.ninePos);
+    await walk(nn.x, nn.z + 1.5);
+    await act();
+    await page.waitForFunction(() => window.__farm.dialogOpen, null, { timeout: 8000 });
+    let said = '';
+    for (let k = 0, shut = 0; k < 90 && shut < 10 && !/keyfine bak/.test(said); k++) {
+      const d = await f(() => ({ open: window.__farm.dialogOpen, text: document.querySelector('.dialog').textContent, labels: [...document.querySelectorAll('.dlg-choice')].map((b) => b.textContent) }));
+      if (d.labels.some((l) => /test|Yarına atla/i.test(l))) throw new Error(`asıl kayıtta test seçeneği var: ${d.labels}`);
+      if (d.open) { said += d.text; shut = 0; await f(() => (window.__farm.hasChoices ? window.__farm.choose(0) : window.__farm.advance())); } else shut++;
+      await page.waitForTimeout(120);
+    }
+    if (!/keyfine bak/.test(said)) throw new Error(`Nine dinlenme cümlesini söylemedi: "${said.slice(0, 300)}"`);
+    await page.waitForTimeout(1200); // seçenekler yazı bitince çıkar: son cümleden sonra da olmamalı
+    if (await page.locator('.dialog.open .dlg-choice').count()) throw new Error('asıl kayıtta dinlenen Nine seçenek sunuyor');
+    await page.goto(url + '?slot=main&reset&nopop');
+    await page.waitForFunction(() => window.__farm, null, { timeout: 15000 });
+    if ((await f(() => window.__farm.game.state.level)) !== was.level) throw new Error('?reset asıl kaydı sildi');
+    // Test kaydında araçlar yerinde.
+    await page.goto(url + '?debug&slot=test&nopop');
+    await page.waitForFunction(() => window.__farm, null, { timeout: 15000 });
+    await page.locator('.admin-btn').waitFor({ timeout: 3000 });
+    await f(() => localStorage.removeItem('ciftlik.save'));
+  }
+
   // Asıl kayıt ("Oyunum") test kaydından etkilenmemeli.
-  if (await f(() => localStorage.getItem('ciftlik.save'))) throw new Error('test oynanırken asıl kayıt yazıldı');
+  if (part !== 'gecis' && await f(() => localStorage.getItem('ciftlik.save'))) throw new Error('test oynanırken asıl kayıt yazıldı');
   const dbg = await page.textContent('.debug');
   s = await state();
   console.log(`${tag}: OK ${Math.round((Date.now() - t0) / 1000)}sn  coins=${s.coins} level=${s.level} xp=${s.xp}  [${(dbg ?? '').replace(/\n/g, ' ')}]`);

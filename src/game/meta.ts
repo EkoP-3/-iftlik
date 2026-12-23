@@ -254,12 +254,20 @@ function genWeekTasks(g: Game, key: string): WeekTask[] {
   return [...must, ...opt].slice(0, WEEK_TASKS);
 }
 
-/** Bu haftanın şenliği (hafta değiştiyse yenisi kurulur). */
+/**
+ * Bu haftanın şenliği (hafta değiştiyse yenisi kurulur). Şenlik açılmadan liste çekilmez:
+ * erken çekilen liste kısa kalıyor, 80 puanlık sandık o hafta hiç açılamıyordu.
+ */
 export function week(g: Game, t = now()): WeekState {
   const s = g.state;
+  if (s.level < WEEK_LEVEL) return s.week;
   const key = weekKey(t);
   if (s.week.id !== key) {
     s.week = { ...s.week, id: key, tasks: genWeekTasks(g, key), base: { ...s.counters }, claimed: [] };
+  } else if (s.week.tasks.length < WEEK_TASKS) {
+    // Eski kayıtta düşük seviyede çekilmiş kısa liste: eksik görevler eklenir, yapılanlar kalır.
+    const has = new Set(s.week.tasks.map((x) => x.key));
+    s.week.tasks.push(...genWeekTasks(g, key).filter((x) => !has.has(x.key)).slice(0, WEEK_TASKS - s.week.tasks.length));
   }
   return s.week;
 }
@@ -269,6 +277,7 @@ export function taskProgress(s: GameState, base: Record<string, number>, task: W
 }
 
 export function weekPoints(g: Game): number {
+  if (g.state.level < WEEK_LEVEL) return 0;
   const w = week(g);
   return w.tasks.filter((t) => taskProgress(g.state, w.base, t) >= t.goal).length * WEEK_TASK_POINTS;
 }
@@ -389,7 +398,7 @@ export function wearHat(g: Game, hat: string): boolean {
 export function pendingRewards(g: Game): number {
   const w = week(g);
   const pts = weekPoints(g);
-  let n = WEEK_CHESTS.filter((need, i) => pts >= need && !w.claimed.includes(i)).length;
+  let n = g.state.level < WEEK_LEVEL ? 0 : WEEK_CHESTS.filter((need, i) => pts >= need && !w.claimed.includes(i)).length;
   const f = festival(g);
   if (f) n += festTasks(g).filter((t, i) => !f.claimed.includes(i) && taskProgress(g.state, f.base, t) >= t.goal).length;
   return n;
