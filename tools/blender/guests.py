@@ -323,7 +323,7 @@ def _virak():
     for y in (.44, .345): p, n = ys.cevre(.58 if y > .4 else .74, y, .026); govde.append(eksen(kubbe(ALTIN, 10, 2, .2), p, n, 0, (.022, .022, .014)))
     pap = [ball(0xff6b8a, (s * .062, 0, 0), (.062, .046, .028), (0, 0, s * .28)) for s in (-1, 1)] + [ball(0xe04f6e, (0, 0, .008), (.024, .028, .026))]
     pp = ys.on(0, .655, .02)[0]; govde += [place(o, tuple(pp + Vector((0, -.008, .012)))) for o in pap]
-    zin = [ys.cevre(-.70 + .16 * i, .36 - .05 * math.sin(math.pi * i / 4), .028)[0] for i in range(5)]
+    zin = [ys.cevre(-.70 + .16 * i, .36 - .05 * math.sin(math.pi * i / 4), .008)[0] for i in range(5)]
     govde.append(boru(ALTIN, zin, .0095, 5, 2))
     k = Vector((.255, .215, .275))
     kese = lathe(0xc98d55, profil([(0, -.095), (.085, -.085), (.112, -.02), (.085, .045), (.038, .068), (.062, .108), (0, .10)], 2), seg=14)
