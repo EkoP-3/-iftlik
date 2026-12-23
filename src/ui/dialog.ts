@@ -2,6 +2,8 @@ import { sfx } from '../core/sfx';
 import { GUEST_BY_ID, type CritterLook } from '../data/guests';
 import { NPC_NAME, PLAYER_NAME, type Line, type Mood } from '../data/quests';
 import { WEAR_COLORS, type Wearable } from '../data/wearables';
+import { portraitHtml, prefetchPortraits } from '../render/portrait';
+import { figureOf } from '../world/critter';
 import { ICONS } from './icons';
 import { GHOST_MS } from './tap';
 
@@ -56,8 +58,12 @@ function wornLayers(worn: readonly Wearable[]): { neck: string; head: string; ha
   return out;
 }
 
-/** Nane Nine'nin portresi: duyguya göre göz, ağız ve yanak değişir. Giydiği hediyeler de çizilir. */
-export function ninePortrait(mood: Mood, worn: readonly Wearable[] = []): string {
+/** Nane Nine'nin portresi: 3B modelden çekilir (render/portrait.ts); hazır olana kadar çizim görünür. */
+export const ninePortrait = (mood: Mood, worn: readonly Wearable[] = []): string =>
+  portraitHtml('nine', mood, { worn, bg: '#ffeeda' }, () => nineDrawing(mood, worn));
+
+/** Yedek çizim: duyguya göre göz, ağız ve yanak değişir. Giydiği hediyeler de çizilir. */
+function nineDrawing(mood: Mood, worn: readonly Wearable[]): string {
   const w = wornLayers(worn);
   const blush = mood === 'love' || mood === 'happy' ? 0.95 : mood === 'sad' ? 0.35 : 0.7;
   return `<svg viewBox="0 0 100 100" class="portrait-svg" aria-hidden="true">
@@ -90,8 +96,14 @@ function Color(n: number, k: number): number {
   return c(16) | c(8) | c(0);
 }
 
-/** Misafir portresi: görünüş tanımından (kulak, ağız, aksesuar) çizilir; göz ve ağız Nine'ninkilerle aynı dil. */
+/** Misafir ve Çıngıl 3B modelden çekilir; modeli olmayan köylüler çizimdir. */
 export function critterPortrait(look: CritterLook, mood: Mood, worn: readonly Wearable[] = []): string {
+  const id = figureOf(look), draw = () => critterDrawing(look, mood, worn);
+  return id ? portraitHtml(id, mood, { worn, bg: look.bg }, draw) : draw();
+}
+
+/** Çizim: görünüş tanımından (kulak, ağız, aksesuar); göz ve ağız Nine'ninkilerle aynı dil. */
+function critterDrawing(look: CritterLook, mood: Mood, worn: readonly Wearable[]): string {
   const B = hex(look.body), BL = hex(look.belly), A = hex(look.accColor);
   const w = wornLayers(worn);
   const s = `stroke="${O}" stroke-width="3" stroke-linejoin="round"`;
@@ -265,8 +277,12 @@ function playerHat(hat: string): string {
   }
 }
 
-/** Oyuncu portresi: genç çiftçi; duyguya göre yüz, taktığı şapkayla. */
-export function playerPortrait(mood: Mood = 'happy', hat = 'straw'): string {
+/** Oyuncu portresi: taktığı şapkayla, 3B modelden. */
+export const playerPortrait = (mood: Mood = 'happy', hat = 'straw'): string =>
+  portraitHtml('you', mood, { hat, bg: '#dff1ff' }, () => playerDrawing(mood, hat));
+
+/** Yedek çizim: genç çiftçi; duyguya göre yüz. */
+function playerDrawing(mood: Mood, hat: string): string {
   const blush = mood === 'love' || mood === 'happy' ? 0.9 : mood === 'sad' ? 0.35 : 0.7;
   return `<svg viewBox="0 0 100 100" class="portrait-svg" aria-hidden="true">
     <circle cx="50" cy="56" r="44" fill="#e6f6ff"/>
@@ -351,6 +367,10 @@ export class Dialog {
     this.el.classList.add('open');
     this.friend = opts.friend ?? null;
     this.setHearts(opts.hearts ?? 0);
+    prefetchPortraits(() => {
+      for (const l of lines) speaker(l.who, l.mood ?? 'neutral');
+      if (opts.choices?.length) speaker('you', 'happy');
+    });
     for (let i = 0; i < lines.length; i++) {
       const last = i === lines.length - 1;
       await this.showLine(lines[i], last && !!opts.choices?.length);

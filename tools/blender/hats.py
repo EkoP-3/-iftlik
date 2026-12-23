@@ -98,7 +98,7 @@ def build():
 
 def pose(objs):
     import player
-    head = player.head()
+    head, _ = player.head()
     out = []
     for i, h in enumerate(objs):
         for s in (h, head):

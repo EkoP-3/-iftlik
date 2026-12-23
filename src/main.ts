@@ -41,6 +41,7 @@ import { Particles } from './render/particles';
 import { toon } from './render/toon';
 import { addDaylight } from './render/daylight';
 import { watchPeek } from './render/peek';
+import { installPortraits, portraitCache } from './render/portrait';
 import { installStage } from './render/stage';
 import { Dialog, portraitState, type Choice } from './ui/dialog';
 import { capFirst, dayPart, voiceOf } from './data/voices';
@@ -166,6 +167,7 @@ async function boot(): Promise<void> {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   installStage(renderer);
+  installPortraits(renderer);
 
   // Dış dünya
   const scene = new THREE.Scene();
@@ -823,7 +825,7 @@ async function boot(): Promise<void> {
   });
 
   dialog.onLine = (line: Line) => {
-    if (line.who === 'you') return;
+    if (line.who === 'you') { player.say(line.mood ?? 'neutral'); return; }
     if (where === 'basement') return; // Nine bodrumda değil: sesi yukarıdan gelir
     const npc = npcOf(line.who);
     if (!npc) return;
@@ -2019,6 +2021,7 @@ async function boot(): Promise<void> {
   (window as unknown as { __farm: unknown }).__farm = {
     game,
     gfx: { scene, sun, surf: surfUniforms, renderer },
+    portraits: portraitCache,
     /** Yapım aracı: modelleri oyunun ışığında, boş bir zeminde yan yana gösterir (tests/e2e/look.mjs). */
     showModels: (names: string[], gap = 0) => {
       for (const o of scene.children) if (!(o as THREE.Light).isLight && o !== sun.target) o.visible = false;
@@ -2170,6 +2173,7 @@ async function boot(): Promise<void> {
       if (d < 0.25) { autoWalk = null; move.set(0, 0, 0); } else move.multiplyScalar(Math.min(1, d) / d);
     }
     if (frozen) move.set(0, 0, 0);
+    player.attentive = frozen;
     player.update(dt, move, moveSpeed(game.state), time);
 
     // Çarpışma: engellerden it, alan sınırında tut.

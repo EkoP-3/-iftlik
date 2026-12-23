@@ -1,5 +1,6 @@
-"""Çiftçi. Eklem yerleri src/world/player.ts ile aynı: kol (±.36,.98), bacak (±.14,.45), sepet (0,.85,-.36)."""
-from lib import *
+"""Çiftçi. Eklem yerleri src/world/player.ts ile aynı: kol (±.36,.98), bacak (±.14,.45), sepet (0,.85,-.36).
+Yüz ifadesi parçaları (p_eye_l, p_shut_l, p_brow_l, p_mouth, p_mouth_h ...; bkz. canli.Yuz) kafayla aynı uzaydadır."""
+from canli import *
 
 SKIN, HAIR, SHIRT, DENIM, BOOT = 0xffd9b8, 0x8a4f2c, 0xff7d6e, 0x5b95e8, 0x8b5836
 
@@ -23,14 +24,15 @@ def head():
     hair = fuse(tufts, voxel=0.028, smooth=3, tris=1500)
     blend(hair, 0xc9834d, lambda g: 0.5 * np.exp(-((g[:, 1] - 1.6) / .1) ** 2))
     # Gözler: iri, parlak, iki ışıklı
-    eyes = []
+    Y, yz = Yuz(), Yuzey(base)
     for sx in (-1, 1):
-        eyes += [ball(0x3a2430, (sx * .148, 1.405, .357), (.058, .078, .028), (0, sx * .36, 0)),
+        Y.ekle('eye', ball(0x3a2430, (sx * .148, 1.405, .357), (.058, .078, .028), (0, sx * .36, 0)),
                  ball(0xffffff, (sx * .148 + .02, 1.438, .384), (.02, .024, .01), detail=2),
-                 ball(0xffffff, (sx * .148 - .018, 1.375, .383), (.01, .012, .007), detail=1),
-                 tube(0xb5764c, [(sx * .195, 1.498, .335), (sx * .155, 1.517, .355), (sx * .115, 1.52, .366)], [.004, .009, .005], 6)]
-    mouth = tube(0xa8453f, [(-.05, 1.268, .378), (0, 1.25, .386), (.05, 1.268, .378)], [.007, .012, .007], 6)
-    return join([base, hair, *eyes, mouth], 'p_head')
+                 ball(0xffffff, (sx * .148 - .018, 1.375, .383), (.01, .012, .007), detail=1), s=sx)
+        Y.ekle('brow', tube(0xb5764c, [(sx * .195, 1.498, .335), (sx * .155, 1.517, .355), (sx * .115, 1.52, .366)], [.004, .009, .005], 6), s=sx)
+        Y.kapali(yz, sx, .148, 1.395, .062, 0x3a2430)
+    Y.ekle('mouth', tube(0xa8453f, [(-.05, 1.268, .378), (0, 1.25, .386), (.05, 1.268, .378)], [.007, .012, .007], 6)); Y.agizlar(yz, 1.272, .066)
+    return join([base, hair], 'p_head'), Y.bitir('p')
 
 
 def torso():
@@ -116,18 +118,19 @@ def axe():
 
 
 def build():
-    T, H, L, A, S, K, X = torso(), head(), leg(), arm(), straw(), basket(), axe()
+    T, (H, yp), L, A, S, K, X = torso(), head(), leg(), arm(), straw(), basket(), axe()
     ao([T], .5, .55, ground=False, blockers=[H]); ao([H], .3, .4, ground=False, blockers=[T, S])
     ao([L], .3, .45, ground=False); ao([A], .25, .4, ground=False); ao([S], .35, .5, ground=False); ao([K], .25, .75, ground=False); ao([X], .2, .4, ground=False)
-    return [T, H, L, A, S, K, X]
+    return [T, H, L, A, S, K, X, *yp]
 
 
 def pose(objs):
     """Önizleme: parçaları oyundaki yerlerine kopyalar."""
     d = {o.name: o for o in objs}
-    out = [d['p_torso'], d['p_head'], d['p_hat_straw']]
+    out = [d[n] for n in ('p_torso', 'p_head', 'p_hat_straw', 'p_eye_l', 'p_eye_r', 'p_brow_l', 'p_brow_r', 'p_mouth')]
     def cp(n, pos, rot=(0, 0, 0)):
         c = d[n].copy(); c.data = d[n].data.copy(); bpy.context.collection.objects.link(c); place(c, pos, rot); out.append(c)
     cp('p_leg', (.14, .45, 0)); cp('p_leg', (-.14, .45, 0)); cp('p_arm', (.36, .98, 0), (0, 0, .25)); cp('p_arm', (-.36, .98, 0), (0, 0, -.25)); cp('p_basket', (0, .85, -.36), (-.15, 0, 0))
-    for n in ('p_leg', 'p_arm', 'p_basket', 'p_axe'): d[n].hide_render = True
+    for o in objs:
+        if o not in out: o.hide_render = True
     return out

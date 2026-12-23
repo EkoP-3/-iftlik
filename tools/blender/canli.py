@@ -225,8 +225,9 @@ def acik_agiz(yz, ust, alt, nu=16, nv=5, ic=0x9c3340, dil=0xff8f95, dis=None, ha
     V = [0, .32, .37, .60, .8, 1] if dis is not None else [0, .3, .56, .66, 1]
     T = [-1 + 2 * i / 12 for i in range(13)]
     kal = lambda t: r * (.5 if abs(t) > .99 else 1)
-    return [izgara(0, f, nu, V, False, rk), cizgi(yz, hat, [ust(t) for t in T], [kal(t) * 1.15 for t in T], 1, 5),
-            cizgi(yz, hat, [alt(t) for t in T], [kal(t) * .8 for t in T], 1, 5)]
+    k = max(0, lift - .004)
+    return [izgara(0, f, nu, V, False, rk), cizgi(yz, hat, [ust(t) for t in T], [kal(t) * 1.15 for t in T], 1, 5, k),
+            cizgi(yz, hat, [alt(t) for t in T], [kal(t) * .8 for t in T], 1, 5, k)]
 
 
 def yama(yz, renk, x, y, w, h, roll=0.0, lift=.005, seg=18, sekil=None):
@@ -353,12 +354,21 @@ def kopya(o, pos=(0, 0, 0), rot=(0, 0, 0), scale=1):
     return place(c, pos, rot, scale)
 
 
-def dizilis(d, y, kol=None, kafa=(0, 0, 0), sapka=True, takili=(), kuyruk=0.0):
+IFADE = {'neutral': ('eye_l', 'eye_r', 'mouth'), 'happy': ('shut_l', 'shut_r', 'mouth_h'), 'sad': ('eye_l', 'eye_r', 'mouth_sad'),
+         'surprised': ('eye_l', 'eye_r', 'mouth_o'), 'wink': ('eye_l', 'shut_r', 'mouth_h')}
+
+
+def dizilis(d, y, kol=None, kafa=(0, 0, 0), sapka=True, takili=(), kuyruk=0.0, ifade='neutral'):
     """y: {'govde','kafa':(ad,konum),'sapka','kol':(ad,konum,durus),'kuyruk':(ad,konum,dönüş)}. Tek nesne döndürür.
     takili: [(ad, 'govde'|'kafa'|'kol'), ...] giyilenler."""
     out = [kopya(d[y['govde']])]
     n, p = y['kafa']
+    on = n.rsplit('_', 1)[0]
     kp = [n] + ([y['sapka']] if sapka and y.get('sapka') else []) + [a for a, yer in takili if yer == 'kafa']
+    for ad in (*IFADE[ifade], 'brow_l', 'brow_r', 'ear_l', 'ear_r'):
+        ad = f'{on}_{ad}'
+        if ad.endswith(('mouth_h', 'mouth_sad', 'mouth_o')) and ad not in d: ad = f'{on}_mouth'
+        if ad in d: kp.append(ad)
     out += [kopya(d[a], p, kafa) for a in kp]
     n, p, dur = y['kol']
     a = dur if kol is None else kol
@@ -373,3 +383,38 @@ def dizilis(d, y, kol=None, kafa=(0, 0, 0), sapka=True, takili=(), kuyruk=0.0):
         if c not in out and c.name not in d and not c.get('grup'): bpy.data.objects.remove(c)
     g = join(out, 'grup'); g['grup'] = 1
     return g
+
+
+# --- Yüz ifadesi parçaları ---------------------------------------------------------------------
+
+class Yuz(dict):
+    """İfade parçaları: hepsi kafayla aynı uzayda, ayrı nesne olarak çıkar. Oyun göz kırpmayı, konuşmayı ve duyguyu
+    bunları gizleyip ezerek kurar. Adlar: eye_l/r açık göz, shut_l/r gülen kapalı göz, brow_l/r kaş, ear_l/r kulak,
+    mouth durağan ağız, mouth_h açık gülüş (konuşma, sevinç), mouth_o şaşkın, mouth_sad üzgün. l = +x."""
+
+    def ekle(self, ad, *o, s=None): self.setdefault(ad if s is None else f"{ad}_{'l' if s > 0 else 'r'}", []).extend(o)
+
+    def kapali(self, yz, s, x, y, w, renk=GOZ, r=.0155, kirpik=0, lift=-.002):
+        """Gülen kapalı göz: kalın yay; dış ucunda isteğe bağlı kirpik."""
+        self.ekle('shut', cizgi(yz, renk, [(s * (x - w), y - .30 * w), (s * (x - .58 * w), y + .30 * w), (s * x, y + .52 * w), (s * (x + .58 * w), y + .30 * w), (s * (x + w), y - .30 * w)], [r * .55, r * .92, r, r * .92, r * .55], 2, 6, lift), s=s)
+        for i in range(kirpik):
+            t = .55 + .40 * i
+            self.ekle('shut', cizgi(yz, renk, [(s * (x + w * (.55 + .45 * t)), y + w * (.30 - .52 * t)), (s * (x + w * (.55 + .45 * t) + .040), y + w * (.30 - .52 * t) + .020 - .012 * i)], [r * .7, r * .2], 2, 5, lift), s=s)
+
+    def agizlar(self, yz, y, w, renk=AGIZ, h=None, x=0.0, r=.010, gulus=True, dis=0xffffff, ic=0x9c3340, dil=0xff8f95):
+        """Açık gülüş, şaşkın 'o' ve üzgün ağız. y: ağız köşelerinin yüksekliği, w: durağan ağzın yarı genişliği."""
+        h = h or w * 1.05
+        if gulus:
+            k = w * 1.12
+            self.ekle('mouth_h', *acik_agiz(yz, lambda t: (x + k * t, y - .16 * k * (1 - t * t) + .012 * abs(t) ** 3), lambda t: (x + k * t, y - .16 * k - (h - .16 * k) * (1 - t * t) ** .62 + .16 * k * abs(t) ** 8 + .012 * abs(t) ** 3),
+                                              14, 5, dis=dis, hat=renk, r=r, ic=ic, dil=dil, lift=.008))
+        a, b, c = w * .56, w * .72, y - .42 * w
+        yay = lambda t: math.sqrt(max(0, 1 - t * t))
+        self.ekle('mouth_o', *acik_agiz(yz, lambda t: (x + a * t, c + b * yay(t)), lambda t: (x + a * t, c - b * yay(t)), 12, 5, hat=renk, r=r, ic=ic, dil=dil, lift=.013))
+        self.ekle('mouth_sad', cizgi(yz, renk, [(x - w * .82, y - .52 * w), (x - w * .45, y - .20 * w), (x, y - .10 * w), (x + w * .45, y - .20 * w), (x + w * .82, y - .52 * w)], [r * .5, r, r * 1.2, r, r * .5], 2, 6, -.001))
+
+    def bitir(self, on, yer=lambda o: o):
+        """Parçaları `on`_<ad> adıyla birleştirir ve kafanın yerine taşır."""
+        out = []
+        for ad, p in self.items(): o = join(p, f'{on}_{ad}'); yer(o); o.name = f'{on}_{ad}'; out.append(o)
+        return out

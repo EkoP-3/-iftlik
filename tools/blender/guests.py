@@ -9,6 +9,7 @@ Eklem yerleri bu dosyadaki YER tablosundadır (oyun birimi, look.scale uygulanma
 El merkezi kolda (0,-.25,.015). Ayak merkezi (±.17,.07,.08).
 Genelden ayrılanlar: findik kol (±.365,.60,.02) duruş .34, el (.004,-.30,.015), _hat = perçem; bilge kol = kanat (±.335,.60,0) duruş .20,
   ucu (0,-.40,-.01), kuyruğu gövdede; mirnav _hat = fiyonk; cingil _hat yok, sırt çantası ve boyun atkısı gövdede.
+Yüz ifadesi ve kulak parçaları (g_<kimlik>_eye_l, _shut_l, _brow_l, _ear_l, _mouth, _mouth_h ...; bkz. canli.Yuz) kafanın çocuğudur, aynı başlangıç.
   Kuyruk eklemi: pamuk (0,.27,-.31), findik (0,.27,-.37), mirnav (0,.25,-.27), cingil (0,.20,-.30); kavisi modelde, dönüş 0.
 """
 from canli import *
@@ -82,17 +83,18 @@ def kolu(renk, el, ad, parmak=0, tris_=430):
     return join(out, f'g_{ad}_arm')
 
 
-def bitir(k, govde, kafa, sapka=None, kol=None, kuyruk=None, guc=.4):
+def bitir(k, govde, kafa, sapka=None, kol=None, kuyruk=None, guc=.4, yuz=None):
     """Gölgeyi işler ve adlandırır. Kafa parçaları dünya konumunda değil, eklemine göre verilir."""
     B_, H = join(govde, f'g_{k}_body'), _kafaya(join(kafa, f'g_{k}_head'))
     S = _kafaya(join(sapka, f'g_{k}_hat')) if sapka else None
     place(B_, (-KAFA[0], -KAFA[1], -KAFA[2]))
-    ao([H], .3, guc, ground=False, blockers=[B_] + ([S] if S else []))
+    yp = yuz.bitir(f'g_{k}', _kafaya) if yuz else []
+    ao([H, *[o for o in yp if '_ear_' in o.name]], .3, guc, ground=False, blockers=[B_] + ([S] if S else []))
     if S: ao([S], .3, .45, ground=False, blockers=[H])
     ao([B_], .4, guc, ground=False, blockers=[H])
     place(B_, KAFA); ao([B_], .25, .3)
     if kuyruk: ao([kuyruk], .2, .35, ground=False); kuyruk.name = f'g_{k}_tail'
-    return [o for o in (B_, H, S, kol, kuyruk) if o]
+    return [o for o in (B_, H, S, kol, kuyruk, *yp) if o]
 
 
 def burun(yz, x, y, w, h, renk=KOYU, derin=.03):
@@ -133,7 +135,7 @@ def _diken():
     blend(base, KREM, maske)
     yanak(base, .225, -.10, .085, .1, .85)
     yz = Yuzey(base)
-    kafa = [base]
+    kafa = [base]; Y = Yuz()
     # Diken kabuğu ve sıraları: ilk iki sıra önden taç gibi görünür
     C, R = Vector((0, .02, -.06)), Vector((.40, .37, .35))
     kafa.append(ball(SP, tuple(C), tuple(R), detail=3))
@@ -150,11 +152,11 @@ def _diken():
     for s in (-1, 1):
         # Kulak: dikenlerin önünde, yuvarlak
         e = ball(T, (0, 0, 0), (.088, .092, .045)); leke(e, PEMBE, (0, -.008, .05), (.055, .06, .05), .4)
-        kafa.append(place(e, (s * .325, .175, .105), (0, s * .45, -s * .35)))
-        kafa += goz(yz, s * .142, .012, .056, .080, .032)
-        kafa.append(cizgi(yz, 0x8a5a36, [(s * .090, .146), (s * .140, .155), (s * .196, .128)], [.008, .014, .007], 2, 5))
+        Y.ekle('ear', place(e, (s * .325, .175, .105), (0, s * .45, -s * .35)), s=s)
+        Y.ekle('eye', *goz(yz, s * .142, .012, .056, .080, .032), s=s); Y.kapali(yz, s, .142, .000, .062)
+        Y.ekle('brow', cizgi(yz, 0x8a5a36, [(s * .090, .146), (s * .140, .155), (s * .196, .128)], [.008, .014, .007], 2, 5), s=s)
     kafa += burun(yz, 0, -.040, .052, .044, KOYU, .040)
-    kafa.append(cizgi(yz, AGIZ, [(-.072, -.150), (-.036, -.176), (0, -.183), (.036, -.176), (.072, -.150)], [.005, .010, .012, .010, .005], 2, 5))
+    Y.ekle('mouth', cizgi(yz, AGIZ, [(-.072, -.150), (-.036, -.176), (0, -.183), (.036, -.176), (.072, -.150)], [.005, .010, .012, .010, .005], 2, 5)); Y.agizlar(yz, -.142, .078)
     # Kasket: kabarık tepe, koyu bant, kısa siperlik, altın mektup rozeti
     KP = [(.300, .03), (.332, .070), (.378, .115), (.392, .150), (.372, .186), (.30, .212), (.20, .206), (.10, .200), (.035, .206)]
     DU = [k / 8 + d for k in range(8) for d in (0, .007, .034, .0625, .091, .118)] + [1]
@@ -201,7 +203,7 @@ def _diken():
     z1 = box(0xfffaf0, (-.045, .125, -.012), (.12, .10, .014), (0, 0, .16), .004, 1); z2 = box(0xffe0b8, (.05, .115, .006), (.105, .09, .014), (0, 0, -.2), .004, 1)
     muhur = ball(0xff6b7a, (-.045, .135, -.002), (.017, .017, .007), detail=1)
     govde += [place(o, tuple(cp), cr) for o in (canta, kapak_, toka, z1, z2, muhur)]
-    return bitir('diken', govde, kafa, sapka, kolu(T, 0xdcb285, 'diken', 0x8a5a36))
+    return bitir('diken', govde, kafa, sapka, kolu(T, 0xdcb285, 'diken', 0x8a5a36), yuz=Y)
 
 
 # --- Pamuk Teyze: yemenili tavşan -------------------------------------------------------------
@@ -213,7 +215,7 @@ def _pamuk():
         ball(W, (.060, -.090, .315), (.088, .070, .072)), ball(W, (-.060, -.090, .315), (.088, .070, .072)), ball(W, (0, -.165, .27), (.085, .05, .09)),
     ], .022, 3, 1100)
     yanak(base, .230, -.095, .092, .1, .95, 0xff9fb0)
-    yz = Yuzey(base); kafa = [base]
+    yz = Yuzey(base); kafa = [base]; Y = Yuz()
     # Kulaklar: soldaki dik, sağdaki ortadan kırık
     for s in (-1, 1):
         L = .56
@@ -222,15 +224,14 @@ def _pamuk():
         blend(k, P1, lambda g: np.clip(1.25 - np.sqrt((g[:, 0] / .066) ** 2 + ((g[:, 1] - .30) / .21) ** 2) * 1.0, 0, 1) ** .7 * (g[:, 2] > -.004) * (np.abs(g[:, 0]) < .075))
         if s < 0: bukum(k, .24, .38, -2.0, 'z'); place(k, (-.135, .265, -.06), (-.08, .12, .16))
         else: bukum(k, .1, .5, .30, 'z'); place(k, (.135, .265, -.06), (-.10, -.1, -.14))
-        kafa.append(k)
+        Y.ekle('ear', k, s=s)
     for s in (-1, 1):
-        kafa += goz(yz, s * .148, .005, .057, .076, .032)
-        kafa += kirpikli(yz, s * .148, .005, .057, .076, .032, s)
-        kafa.append(cizgi(yz, 0xd9c5c8, [(s * .098, .146), (s * .146, .153), (s * .198, .130)], [.006, .012, .006], 2, 5))
+        Y.ekle('eye', *goz(yz, s * .148, .005, .057, .076, .032), *kirpikli(yz, s * .148, .005, .057, .076, .032, s), s=s); Y.kapali(yz, s, .148, -.005, .062, kirpik=2)
+        Y.ekle('brow', cizgi(yz, 0xd9c5c8, [(s * .098, .146), (s * .146, .153), (s * .198, .130)], [.006, .012, .006], 2, 5), s=s)
     n = kubbe(0xff7f9e, 12, 2, .2); deform(n, lambda g: np.stack([g[:, 0] * (1 + .35 * g[:, 1]), g[:, 1], g[:, 2]], 1))
     p, nn = yz.on(0, -.055); kafa.append(eksen(n, p, (nn + Vector((0, .1, .5))).normalized(), 0, (.040, .029, .026)))
-    kafa.append(ikiyay(yz, .070, -.116, .032))
-    for s in (-1, 1): kafa.append(eksen(box(0xffffff, (0, 0, 0), (.026, .038, .012), bevel=.006, seg=1), yz.on(s * .0135, -.152)[0] + Vector((0, 0, .003)), (0, -.1, 1)))
+    Y.ekle('mouth', ikiyay(yz, .070, -.116, .032)); Y.agizlar(yz, -.112, .074)
+    for s in (-1, 1): Y.ekle('mouth', eksen(box(0xffffff, (0, 0, 0), (.026, .038, .012), bevel=.006, seg=1), yz.on(s * .0135, -.152)[0] + Vector((0, 0, .003)), (0, -.1, 1)))
     # Yemeni: alnın üstünden enseye bağlanan benekli başörtüsü, kenarında oya
     A = Vector((0, .62, -.78)).normalized(); X = Vector((1, 0, 0)); Yy = A.cross(X)
     C, R = Vector((0, .015, -.02)), Vector((.418, .378, .392))
@@ -278,7 +279,7 @@ def _pamuk():
         govde.append(place(ball(P2, (s * .085, .015, 0), (.085, .062, .032), (0, 0, s * .3)), tuple(q)))
     govde.append(ball(YEM_K, tuple(q), (.036, .038, .03)))
     kuy = fuse([ball(0xffffff, (0, .0, -.07), (.125, .12, .115), detail=3), *[ball(0xffffff, (.07 * math.cos(a), .06 * math.sin(a) + .005, -.12), .07) for a in (0, 1.26, 2.5, 3.77, 5.03)]], .02, 4, 300)
-    return bitir('pamuk', govde, kafa, sapka, kolu(W, W, 'pamuk', 0xe3b9c2), kuy, .34)
+    return bitir('pamuk', govde, kafa, sapka, kolu(W, W, 'pamuk', 0xe3b9c2), kuy, .34, yuz=Y)
 
 
 def _gg(v): return Vector((v[0], v[2], -v[1]))
@@ -298,26 +299,25 @@ def _virak():
     for x, y, z, r in [(.33, .06, -.05, .05), (-.29, .10, -.12, .06), (.10, .22, -.12, .05), (-.36, -.02, .0, .035), (.0, .12, -.3, .07), (.2, .05, -.28, .055)]:
         leke(base, GK, (x, y, z), (r, r, r * 2), .5, .75)
     yanak(base, .30, -.075, .070, .05, .8, 0xffa08a)
-    yz = Yuzey(base); kafa = [base]
+    yz = Yuzey(base); kafa = [base]; Y = Yuz()
     for i, (x, y, z) in enumerate(EY):
         s = 1 if x > 0 else -1
         # Beyaz göz küresi + iri gözbebeği; sağ göz kapağı kalkık, sol yarı inik (kurnaz bakış)
         n = Vector((s * .10, .30, 1)).normalized(); c = Vector((x, y + .018, z + .046))
-        kafa.append(eksen(kubbe(0xfffdf5, 18, 3, .3), c, n, 0, (.108, .108, .100)))
-        g = Yuzey(kafa[-1])
-        kafa += goz(g, x - s * .006, y + .010, .064, .076, .022, one=.55, gomme=.35)
+        ak = eksen(kubbe(0xfffdf5, 18, 3, .3), c, n, 0, (.108, .108, .100))
+        Y.ekle('eye', *goz(Yuzey(ak), x - s * .006, y + .010, .064, .076, .022, one=.55, gomme=.35), ak, s=s); Y.kapali(yz, s, abs(x), y - .010, .080, 0x2f6b35, .017, lift=.004)
         k = kubbe(GK, 18, 4, 0); ac = .84 if s > 0 else .76       # kapak yalnız gözün tepesinde: uyanık, neşeli
         bm = bmesh.new(); bm.from_mesh(k.data)
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=P((0, ac, 0)), plane_no=P((0, 1, 0)), clear_inner=True)
         bm.to_mesh(k.data); bm.free()
         blend(k, G, lambda q: np.clip((q[:, 1] - ac - .08) / .08, 0, 1))
-        kafa.append(eksen(k, c, n, s * .10, (.115, .115, .115)))
-    kafa.append(boru(GK, [(.112, .378, .190), (.205, .408, .195), (.302, .352, .175)], [.012, .024, .010], 5, 2))        # kalkık kaş
-    kafa.append(boru(GK, [(-.110, .345, .205), (-.200, .368, .215), (-.295, .322, .190)], [.010, .018, .009], 5, 2))
+        Y.ekle('eye', eksen(k, c, n, s * .10, (.115, .115, .115)), s=s)
+    Y.ekle('brow', boru(GK, [(.112, .378, .190), (.205, .408, .195), (.302, .352, .175)], [.012, .024, .010], 5, 2), s=1)        # kalkık kaş
+    Y.ekle('brow', boru(GK, [(-.110, .345, .205), (-.200, .368, .215), (-.295, .322, .190)], [.010, .018, .009], 5, 2), s=-1)
     # Ağız: baştan başa açık gülüş, içinde pembe dil; uçlarda gamze
     ust = lambda t: (.290 * t, -.045 - .088 * (1 - t * t) ** .9 + .022 * abs(t) ** 6)
     alt_ = lambda t: (.290 * t, -.045 - .165 * (1 - t * t) ** .75 + .022 * abs(t) ** 6)
-    kafa += acik_agiz(yz, ust, alt_, 18, hat=0x2f6b35, r=.0115, ic=0x8f2f3c)
+    Y.ekle('mouth', *acik_agiz(yz, ust, alt_, 18, hat=0x2f6b35, r=.0115, ic=0x8f2f3c, lift=.007)); Y.agizlar(yz, -.040, .150, 0x2f6b35, r=.0115, gulus=False)
     for s in (-1, 1):
         kafa.append(cizgi(yz, 0x2f6b35, [(s * .282, .000), (s * .306, -.020), (s * .302, -.046)], [.004, .010, .004], 2, 5))
         p, n = yz.on(s * .040, .030); kafa.append(eksen(kubbe(0x3f8a41, 8, 1, 0), p - n * .002, n, 0, (.013, .010, .005)))
@@ -358,7 +358,7 @@ def _virak():
     blend(kol, GA, lambda g: np.clip((-.262 - g[:, 1]) / .03, 0, 1)); mans = ring(ALTIN, (0, -.105, 0), .076, .020, seg=14, tube=5)
     omuz = fuse([ball(MOR, (0, -.01, 0), (.112, .108, .110)), ball(MOR, (0, -.06, 0), (.096, .06, .096))], .02, 2, 200)
     K = join([kol, omuz, mans], 'g_virak_arm'); ao([K], .2, .35, ground=False)
-    return bitir('virak', govde, kafa, sapka, K)
+    return bitir('virak', govde, kafa, sapka, K, yuz=Y)
 
 
 # --- Fındık: oduncu ayı --------------------------------------------------------------------------
@@ -374,20 +374,20 @@ def _findik():
     leke(base, 0xc08a56, (0, .10, .33), (.24, .10, .14), .6, .7)
     blend(base, KK, lambda g: .55 * np.clip((g[:, 1] - .30) / .08, 0, 1))
     yanak(base, .245, -.075, .080, .1, .8, 0xff8f7c)
-    yz = Yuzey(base); kafa = [base]
+    yz = Yuzey(base); kafa = [base]; Y = Yuz()
     for s in (-1, 1):
         kulak = fuse([ball(K, (0, 0, 0), (.125, .125, .070), detail=3)], .03, 1, 150)
         leke(kulak, 0xe2a67c, (0, -.012, .08), (.082, .082, .06), .35)
-        kafa.append(place(kulak, (s * .285, .255, -.02), (-.1, s * .25, -s * .35)))
-        kafa += goz(yz, s * .142, .030, .044, .056, .026)
-        kafa.append(cizgi(yz, 0x5a3318, [(s * .080, .134), (s * .138, .144), (s * .204, .106)], [.013, .023, .011], 2, 6))   # gür kaş
+        Y.ekle('ear', place(kulak, (s * .285, .255, -.02), (-.1, s * .25, -s * .35)), s=s)
+        Y.ekle('eye', *goz(yz, s * .142, .030, .044, .056, .026), s=s); Y.kapali(yz, s, .142, .020, .056)
+        Y.ekle('brow', cizgi(yz, 0x5a3318, [(s * .080, .134), (s * .138, .144), (s * .204, .106)], [.013, .023, .011], 2, 6), s=s)   # gür kaş
     sac = []                                                  # ayrı mesh (g_findik_hat): bere takılınca gizlenir
     for dx, rz, bo in ((-.050, .55, .13), (.055, -.60, .12), (.0, -.08, .17)):                                     # perçem
         t = yaprakcik(0x8f5a30, (dx, .315, .10), (-rz, 1, .35), bo, .048, .6, (0, .2, 1), 8); blend(t, 0xc08a56, lambda g: np.clip((g[:, 1] - .40) / .06, 0, 1)); sac.append(t)
     kafa += burun(yz, 0, -.040, .078, .056, 0x3a2430, .045)
     kafa.append(cizgi(yz, 0x6b3a2a, [(0, -.088), (0, -.118), (0, -.140)], [.006, .008, .006], 1, 5))
-    kafa.append(cizgi(yz, AGIZ, [(-.105, -.138), (-.060, -.166), (0, -.172), (.060, -.166), (.112, -.128)], [.005, .011, .012, .011, .005], 2, 5))
-    kafa.append(cizgi(yz, 0x6b3a2a, [(.104, -.112), (.120, -.128), (.118, -.146)], [.003, .008, .003], 1, 5))
+    Y.ekle('mouth', cizgi(yz, AGIZ, [(-.105, -.138), (-.060, -.166), (0, -.172), (.060, -.166), (.112, -.128)], [.005, .011, .012, .011, .005], 2, 5)); Y.agizlar(yz, -.134, .098)
+    Y.ekle('mouth', cizgi(yz, 0x6b3a2a, [(.104, -.112), (.120, -.128), (.118, -.146)], [.003, .008, .003], 1, 5))
     # Gövde: en geniş; ekose gömlek, kemer, krem askı
     b = armut(K, None, 1.17, 900, [ball(K, (s * .24, .585, 0), (.155, .125, .15)) for s in (-1, 1)])
     ys = Yuzey(b); govde = [b, *ayaklar(KK, 0x4a2c18, (.145, .092, .185))]
@@ -427,7 +427,7 @@ def _findik():
     t = Yuzey(el); tir = [boru(KK, [t.on(dx, -.318)[0], t.on(dx, -.356)[0]], [.008, .005], 5, 1) for dx in (-.032, .034)]
     Ko = join([kol, man, el, *tir], 'g_findik_arm'); ao([Ko], .2, .35, ground=False)
     kuy = fuse([ball(K, (0, 0, -.05), (.105, .10, .10), detail=3), ball(K, (0, .04, -.10), (.06, .06, .05))], .024, 3, 200); blend(kuy, 0xc89562, lambda g: .7 * np.clip((-g[:, 2] - .08) / .06, 0, 1))
-    return bitir('findik', govde, kafa, sac, Ko, kuy)
+    return bitir('findik', govde, kafa, sac, Ko, kuy, yuz=Y)
 
 
 # --- Bilge: gözlüklü baykuş ----------------------------------------------------------------------
@@ -441,23 +441,23 @@ def _bilge():
         return np.clip((1 + k / 2 - d) / k, 0, 1) * (g[:, 2] > .08)
     blend(base, 0x7f6144, lambda g: .9 * disk(g, .205, .16)); blend(base, KREM, lambda g: disk(g, .172, .16))
     blend(base, KREM, lambda g: np.clip((1.05 - np.sqrt((g[:, 0] / .15) ** 2 + ((g[:, 1] + .16) / .11) ** 2)) / .2, 0, 1) * (g[:, 2] > .1))
-    yz = Yuzey(base); kafa = [base]
+    yz = Yuzey(base); kafa = [base]; Y = Yuz()
     for s in (-1, 1):
         # Kaş tüyü: gagadan kulağa doğru yükselen kalın tüyler (siluetin imzası)
         for boy, en, a, z, c, uc in ((.36, .062, .62, .02, KK, 0xc9a67c), (.26, .050, .95, .035, K, 0xd9bb93), (.17, .040, 1.22, .05, KK, 0xc9a67c)):
             t = yaprakcik(c, (0, 0, 0), (s * math.sin(a), math.cos(a), -.12), boy, en, .42, (0, .2, 1), 8); g0 = coords(t); blend(t, uc, lambda g: np.clip((np.linalg.norm(g, axis=1) / boy - .55) / .4, 0, 1))
-            kafa.append(place(t, (s * .10, .185 + z * .2, .215 - z)))
+            Y.ekle('brow', place(t, (s * .10, .185 + z * .2, .215 - z)), s=s)
         # Göz: kehribar iris, iri bebek; dikkatli, sıcak bakış
         x, y = s * .150, .008; p, n = yz.on(x, y); n = (n * .4 + Vector((0, 0, 1)) * .6).normalized()
-        iris = kubbe(0xf2a93b, 18, 2, .3); blend(iris, 0xffd98a, lambda g: 1.0 * (g[:, 1] < -.5) * (g[:, 2] < .7)); kafa.append(eksen(iris, p - n * .008, n, 0, (.093, .096, .022)))
-        kafa += goz(Yuzey(kafa[-1]), x, y + .004, .066, .070, .016, one=.6, gomme=.45, alt=0x6b4030)
+        iris = kubbe(0xf2a93b, 18, 2, .3); blend(iris, 0xffd98a, lambda g: 1.0 * (g[:, 1] < -.5) * (g[:, 2] < .7)); eksen(iris, p - n * .008, n, 0, (.093, .096, .022))
+        Y.ekle('eye', *goz(Yuzey(iris), x, y + .004, .066, .070, .016, one=.6, gomme=.45, alt=0x6b4030), iris, s=s); Y.kapali(yz, s, .150, .000, .070, r=.017)
         # Gözlük: ince altın, iri yuvarlak
         gl = place(ring(ALT, (0, 0, 0), .128, .0125, seg=22, tube=5), rot=(math.pi / 2, 0, 0)); blend(gl, 0xffe7a8, lambda q: .8 * (q[:, 1] > .07)); q = p + n * .034
         kafa.append(eksen(gl, q, n)); kafa.append(boru(ALT, [(s * .272, .030, q.z - .045), (s * .345, .045, .15), (s * .405, .045, .0)], .010, 5, 1))
     zk = yz.on(.15, .008)[0].z + .045; kafa.append(boru(ALT, [(-.030, .034, zk), (0, .050, zk + .012), (.030, .034, zk)], .011, 5, 1))
     # Gaga: kısa, kıvrık; altında küçük gülümseme
     g = lathe(GAGA, profil([(0, .066), (.048, .040), (.056, .0), (.030, -.045), (0, -.078)], 1), seg=10); deform(g, lambda q: np.stack([q[:, 0], q[:, 1], q[:, 2] * 1.25 - .028 * np.clip(-q[:, 1] / .078, 0, 1) ** 2 + .012], 1)); blend(g, 0xffd27a, lambda q: .8 * (q[:, 1] > .03)); blend(g, 0xd9822a, lambda q: .8 * (q[:, 1] < -.03))
-    p, n = yz.on(0, -.070); kafa.append(place(g, tuple(p + Vector((0, 0, .012))), (.12, 0, 0)))
+    p, n = yz.on(0, -.070); Y.ekle('mouth', place(g, tuple(p + Vector((0, 0, .012))), (.12, 0, 0)))
     yanak(base, .270, -.105, .060, .1, .55, 0xff9f7a)
     # Gövde: yumurta; göğüste sıra sıra krem tüy
     b = fuse([ball(K, (0, .40, 0), (.375, .37, .335), detail=4), ball(K, (0, .60, 0), (.315, .18, .28))], .03, 3, 950); leke(b, KREM, (0, .38, .34), (.285, .33, .28), .15); degrade(b, .84, 1.05, .05, .72)
@@ -488,7 +488,7 @@ def _bilge():
     tel = [yaprakcik(c, (.004, -.24, z), (0, -1, zz), bo, .050, .38, (1, 0, 0), 8) for z, zz, bo, c in ((.055, .20, .165, KK), (-.010, .0, .195, 0x82664a), (-.075, -.22, .165, KK))]
     for t in tel: blend(t, 0xd9bb93, lambda g: np.clip((-.36 - g[:, 1]) / .05, 0, 1))
     Ko = join([kn, *tel], 'g_bilge_arm'); ao([Ko], .2, .35, ground=False)
-    return bitir('bilge', govde, kafa, None, Ko)
+    return bitir('bilge', govde, kafa, None, Ko, yuz=Y)
 
 
 # --- Mırnav: kelebek kovalayan kedi ----------------------------------------------------------------
@@ -501,7 +501,7 @@ def _mirnav():
     ], .022, 3, 1250)
     leke(base, KREM, (0, -.150, .33), (.205, .115, .22), .25); leke(base, KREM, (0, .0, .36), (.050, .14, .10), .5)
     yanak(base, .240, -.085, .078, .1, .85, 0xff8d78)
-    yz = Yuzey(base); kafa = [base]
+    yz = Yuzey(base); kafa = [base]; Y = Yuz()
     M0 = (0, 0, 0)                                            # tekir çizgileri: alında üç, yanakta ikişer, ensede üç
     kafa += [cizgili(yz, TK, M0, [(0, .45, 1), (0, .9, .75), (0, 1, .1)], .085), *[cizgili(yz, TK, M0, [(s * .24, .55, 1), (s * .30, .9, .7), (s * .30, 1, .15)], .070) for s in (-1, 1)],
              *[cizgili(yz, TK, M0, [(s * .82, y, .62), (s, y + .06, .25), (s, y + .10, -.25)], .060) for s in (-1, 1) for y in (.10, -.18)],
@@ -509,14 +509,14 @@ def _mirnav():
     for s in (-1, 1):
         k = lathe(T, profil([(.150, -.06), (.125, .06), (.062, .185), (0, .245)], 2), seg=12); deform(k, lambda g: np.stack([g[:, 0], g[:, 1], g[:, 2] * .50 - .028 * (g[:, 2] > 0) * np.clip(1 - (g[:, 0] / .10) ** 2, 0, 1) * np.clip((.20 - g[:, 1]) / .1, 0, 1)], 1))
         blend(k, PEM, lambda g: np.clip((1.1 - np.abs(g[:, 0]) / np.clip(.088 - g[:, 1] * .42, .004, 1)) / .4, 0, 1) * (g[:, 1] < .19) * (g[:, 2] > -.03) * np.clip(g[:, 2] * 60 + 1.2, 0, 1)); blend(k, TK, lambda g: np.clip((g[:, 1] - .185) / .03, 0, 1))
-        kafa.append(place(k, (s * .235, .235, -.01), (-.08, -s * .15, -s * .38)))
+        Y.ekle('ear', place(k, (s * .235, .235, -.01), (-.08, -s * .15, -s * .38)), s=s)
         # Badem göz, yeşil parıltı, dış köşesi yukarı
-        kafa += goz(yz, s * .150, .008, .062, .070, .030, roll=s * .16, alt=0x4fae5a, one=.3)
-        kafa.append(cizgi(yz, GOZ, [(s * .098, .080), (s * .148, .095), (s * .203, .066), (s * .234, .066)], [.004, .009, .010, .004], 2, 5, -.002))
+        Y.ekle('eye', *goz(yz, s * .150, .008, .062, .070, .030, roll=s * .16, alt=0x4fae5a, one=.3), cizgi(yz, GOZ, [(s * .098, .080), (s * .148, .095), (s * .203, .066), (s * .234, .066)], [.004, .009, .010, .004], 2, 5, -.002), s=s)
+        Y.kapali(yz, s, .150, -.002, .064, kirpik=1); Y.ekle('brow', cizgi(yz, TK, [(s * .105, .150), (s * .155, .160), (s * .205, .134)], [.005, .012, .005], 2, 5), s=s)
         for dy, dz in ((.020, .02), (-.018, .0), (-.055, -.02)): q = yz.on(s * .200, -.095 + dy * .8)[0]; kafa.append(boru(0xfffaf0, [q - Vector((s * .01, 0, .01)), q + Vector((s * .11, dy * .8 + .012, .015)), q + Vector((s * .225, dy * 1.9, -.035))], [.0070, .0065, .003], 4, 1))
     n_ = kubbe(0xff7f94, 12, 2, .2); deform(n_, lambda g: np.stack([g[:, 0] * (1 + .35 * g[:, 1]), g[:, 1], g[:, 2]], 1)); p, nn = yz.on(0, -.060); kafa.append(eksen(n_, p, (nn + Vector((0, .1, .5))).normalized(), 0, (.036, .026, .024)))
-    kafa.append(ikiyay(yz, .098, -.108, .044, .0105))
-    kafa.append(eksen(yaprakcik(0xffffff, (0, 0, 0), (0, -1, 0), .042, .015, .6, seg=6), yz.on(.052, -.145)[0] + Vector((0, 0, .004)), (0, -.1, 1)))   # tek sivri diş
+    Y.ekle('mouth', ikiyay(yz, .098, -.108, .044, .0105)); Y.agizlar(yz, -.108, .082)
+    Y.ekle('mouth', eksen(yaprakcik(0xffffff, (0, 0, 0), (0, -1, 0), .042, .015, .6, seg=6), yz.on(.052, -.145)[0] + Vector((0, 0, .004)), (0, -.1, 1)))   # tek sivri diş
     # Fiyonk: sol kulak dibinde (bere takılınca gizlenir)
     KR = 0xff5f86; f = [fuse([ball(KR, (s * .085, .012, 0), (.085, .070, .036), (0, 0, s * .35)), ball(KR, (s * .035, 0, 0), (.045, .034, .032))], .018, 2, 150) for s in (-1, 1)]
     for o in f: blend(o, 0xd13f68, lambda g: .8 * np.exp(-((np.abs(g[:, 0]) - .055) / .02) ** 2) * (np.abs(g[:, 1]) < .035))
@@ -540,7 +540,7 @@ def _mirnav():
     for a in (.22, .36, .50, .64): w = np.clip((1.3 - np.abs(kc - a) / .035) / .5, 0, 1)[:, None]; c[:, :3] = c[:, :3] * (1 - w) + lin(TK) * w
     w = np.clip((kc - .78) / .05, 0, 1)[:, None]; c[:, :3] = c[:, :3] * (1 - w) + lin(KREM) * w; set_colors(kuy, c)
     Ko = kolu(T, KREM, 'mirnav', 0xe8b48a)
-    return bitir('mirnav', govde, kafa, sapka, Ko, kuy)
+    return bitir('mirnav', govde, kafa, sapka, Ko, kuy, yuz=Y)
 
 
 # --- Çıngıl: sırtında dükkân taşıyan rakun ----------------------------------------------------------
@@ -556,18 +556,18 @@ def _cingil():
     leke(base, GA, (0, -.04, .33), (.335, .215, .30), .2)
     blend(base, G, lambda g: 1.0 * np.clip((.07 - np.abs(g[:, 0]) * .9 - np.abs(g[:, 1] - .20) * .15) / .03, 0, 1) * np.clip((g[:, 1] - .03) / .05, 0, 1))
     yanak(base, .235, -.130, .066, .1, .9, 0xff9a8f)
-    yz = Yuzey(base); kafa = [base]
+    yz = Yuzey(base); kafa = [base]; Y = Yuz()
     for s in (-1, 1):
         k = lathe(GK, profil([(.110, -.05), (.112, .05), (.075, .125), (0, .160)], 2), seg=12); deform(k, lambda g: np.stack([g[:, 0], g[:, 1], g[:, 2] * .50], 1)); blend(k, GA, lambda g: np.clip((g[:, 1] - .10) / .03, 0, 1)); blend(k, 0xffb7bd, lambda g: np.clip((1.1 - np.sqrt((g[:, 0] / .066) ** 2 + ((g[:, 1] - .03) / .066) ** 2)) / .4, 0, 1) * (g[:, 2] > .01))
-        kafa.append(place(k, (s * .245, .235, .0), (-.08, -s * .1, -s * .45)))
-        kafa.append(yama(yz, MASKE, s * .185, -.010, .150, .098, -s * .38, sekil=lambda a, s=s: 1 + .16 * max(0, math.cos(a) * s) ** 3))
+        Y.ekle('ear', place(k, (s * .245, .235, .0), (-.08, -s * .1, -s * .45)), s=s)
+        kafa.append(yama(yz, MASKE, s * .185, -.010, .150, .098, -s * .38, sekil=lambda a, s=s: 1 + .16 * max(0, math.cos(a) * s) ** 3, lift=.008))
         # Kocaman, heyecanlı göz: beyaz çerçeve maskeden ayırır
-        p, n = yz.on(s * .150, .010); n = (n * .65 + Vector((0, 0, 1)) * .35).normalized(); kafa.append(eksen(kubbe(0xffffff, 18, 2, .3), p - n * .010, n, 0, (.074, .088, .024)))
-        kafa += goz(Yuzey(kafa[-1]), s * .146, .008, .054, .070, .018, gomme=.4, alt=0x8a5a2a)
-        kafa.append(cizgi(yz, MASKE, [(s * .090, .176), (s * .148, .182), (s * .210, .136)], [.008, .016, .007], 2, 5))
+        p, n = yz.on(s * .150, .010); n = (n * .65 + Vector((0, 0, 1)) * .35).normalized(); ak = eksen(kubbe(0xffffff, 18, 2, .3), p - n * .010, n, 0, (.074, .088, .024))
+        Y.ekle('eye', *goz(Yuzey(ak), s * .146, .008, .054, .070, .018, gomme=.4, alt=0x8a5a2a), ak, s=s); Y.kapali(yz, s, .152, -.004, .066, 0xfff4e2, .0165, lift=.008)
+        Y.ekle('brow', cizgi(yz, MASKE, [(s * .090, .176), (s * .148, .182), (s * .210, .136)], [.008, .016, .007], 2, 5), s=s)
     kafa += burun(yz, 0, -.045, .050, .038, KOYU, .036)
     ust = lambda t: (.118 * t, -.128 - .020 * (1 - t * t) + .026 * abs(t) ** 3); alt_ = lambda t: (.118 * t, -.128 - .098 * (1 - t * t) ** .7 + .026 * abs(t) ** 3)
-    kafa += acik_agiz(yz, ust, alt_, 14, dis=0xffffff)
+    Y.ekle('mouth', *acik_agiz(yz, ust, alt_, 14, dis=0xffffff)); Y.agizlar(yz, -.132, .100, gulus=False)
     # Gövde: açık karın, sarı atkı ve çıngırak
     b = armut(G, GA, .98, 850); ys = Yuzey(b); govde = [b, *ayaklar(MASKE, 0x2e3340)]
     at = ring(SARI, (0, .700, .015), .238, .062, (.10, 0, 0), (1.05, .9, .98), 24, 6); blend(at, SARI_K, lambda g: 1.0 * (np.round(np.arctan2(g[:, 0], g[:, 2] - .015) / (2 * math.pi) * 24) % 4 == 0)); govde.append(at)
@@ -595,7 +595,7 @@ def _cingil():
     L = np.array(egri(kp, 8)); u_ = np.linspace(0, 1, len(L)); kc = u_[((coords(kuy)[:, None, :] - L[None]) ** 2).sum(2).argmin(1)]; c = colors(kuy)
     for a in (.24, .46, .68): w = np.clip((1.3 - np.abs(kc - a) / .055) / .4, 0, 1)[:, None]; c[:, :3] = c[:, :3] * (1 - w) + lin(MASKE) * w
     w = np.clip((kc - .86) / .05, 0, 1)[:, None]; c[:, :3] = c[:, :3] * (1 - w) + lin(MASKE) * w; set_colors(kuy, c)
-    return bitir('cingil', govde, kafa, None, kolu(G, MASKE, 'cingil', 0x2e3340), kuy)
+    return bitir('cingil', govde, kafa, None, kolu(G, MASKE, 'cingil', 0x2e3340), kuy, yuz=Y)
 
 
 YAP = {'diken': _diken, 'pamuk': _pamuk, 'virak': _virak, 'findik': _findik, 'bilge': _bilge, 'mirnav': _mirnav, 'cingil': _cingil}

@@ -1,12 +1,10 @@
 import * as THREE from 'three';
 import { ContactShadows } from '../render/contact';
-import { addOutlines } from '../render/rig';
 import { tagWood } from '../render/surfaces';
-import { ease, squash, tweenOn } from '../core/tween';
-import { COWS, type CowDef } from '../data/animals';
-import type { CowPhase } from '../game/rules';
+import { COWS } from '../data/animals';
 import { G, merge, part, seeded, vcMesh } from '../render/build';
 import { toon } from '../render/toon';
+import { CowView } from './cow';
 import type { Obstacle } from './environment';
 
 /**
@@ -67,157 +65,6 @@ function hayPile(parts: THREE.BufferGeometry[], x: number, z: number, s: number,
   for (let i = 0; i < 6; i++) {
     const a = r() * Math.PI * 2;
     parts.push(part(G.rbox, i % 2 ? HAY_DARK : HAY, [x + Math.cos(a) * 0.5 * s, 0.25 * s, z + Math.sin(a) * 0.4 * s], [r(), r() * 3, r()], [0.04, 0.04, 0.4 * s]));
-  }
-}
-
-/** Sevimli, yuvarlak bir inek. Koridora bakar, geviş getirir, kuyruğunu sallar. */
-export class CowView {
-  readonly root = new THREE.Group();
-  private bob = new THREE.Group();
-  private head = new THREE.Group();
-  private jaw = new THREE.Group();
-  private tail = new THREE.Group();
-  private bell: THREE.Mesh;
-  private baseFacing: number;
-  private lookYaw = 0;
-  private phase: number;
-  private shown = false;
-
-  constructor(readonly index: number, def: CowDef = COWS[index]) {
-    const mat = vc();
-    const r = seeded(77 + index * 13);
-    this.phase = r() * 10;
-    const body: THREE.BufferGeometry[] = [
-      part(G.rboxSoft, def.body, [0, 0.95, 0], [0, 0, 0], [0.98, 0.86, 1.55]),
-      // Göbek ve meme
-      part(G.sphere, 0xffc4d0, [0, 0.5, -0.32], [0, 0, 0], [0.26, 0.16, 0.24]),
-    ];
-    for (const [x, z] of [[-0.09, -0.4], [0.09, -0.4], [-0.09, -0.24], [0.09, -0.24]]) {
-      body.push(part(G.cylinderLow, 0xff9eb5, [x, 0.36, z], [0, 0, 0], [0.035, 0.12, 0.035]));
-    }
-    // Bacaklar ve toynaklar
-    for (const [x, z] of [[-0.3, 0.52], [0.3, 0.52], [-0.3, -0.52], [0.3, -0.52]]) {
-      body.push(part(G.cylinder, def.body, [x, 0.36, z], [0, 0, 0], [0.13, 0.62, 0.13]));
-      body.push(part(G.cylinder, 0x6a4a3a, [x, 0.07, z], [0, 0, 0], [0.145, 0.14, 0.145]));
-    }
-    // Benekler: gövdenin yanlarında ve sırtında yassı lekeler
-    const spots = 5 + Math.floor(r() * 3);
-    for (let i = 0; i < spots; i++) {
-      const side = i % 3 === 2 ? 0 : i % 2 ? 1 : -1;
-      const z = -0.55 + r() * 1.1;
-      if (side === 0) body.push(part(G.sphereLow, def.spots, [(r() - 0.5) * 0.4, 1.39, z], [0, r() * 3, 0], [0.22 + r() * 0.12, 0.03, 0.2 + r() * 0.1]));
-      else body.push(part(G.sphereLow, def.spots, [side * 0.495, 0.95 + (r() - 0.5) * 0.4, z], [r() * 0.5, 0, 0], [0.03, 0.17 + r() * 0.1, 0.2 + r() * 0.12]));
-    }
-    // Tasma
-    body.push(part(G.torus, 0xff6b6b, [0, 1.05, 0.72], [0.35, 0, 0], [0.4, 0.38, 0.5]));
-
-    // Kafa
-    const h: THREE.BufferGeometry[] = [
-      part(G.rboxSoft, def.body, [0, 0, 0], [0, 0, 0], [0.64, 0.58, 0.56]),
-      part(G.sphereLow, def.spots, [0.16, 0.2, 0.12], [0, 0, 0.3], [0.17, 0.12, 0.2]),
-    ];
-    for (const s of [-1, 1]) {
-      // Gözler
-      h.push(part(G.sphereLow, 0x3a2a30, [s * 0.17, 0.07, 0.27], [0, 0, 0], [0.055, 0.07, 0.03]));
-      h.push(part(G.sphereLow, 0xffffff, [s * 0.17 + 0.016, 0.1, 0.295], [0, 0, 0], 0.018));
-      // Kulaklar
-      h.push(part(G.sphereLow, def.body, [s * 0.42, 0.1, -0.02], [0, 0, s * 0.5], [0.17, 0.07, 0.1]));
-      h.push(part(G.sphereLow, 0xffb3c7, [s * 0.42, 0.11, 0.02], [0, 0, s * 0.5], [0.11, 0.04, 0.05]));
-      // Boynuzlar
-      h.push(part(G.cone, 0xfff3d6, [s * 0.2, 0.37, -0.04], [0, 0, -s * 0.35], [0.06, 0.18, 0.06]));
-      // Yanaklar
-      h.push(part(G.sphereLow, 0xff9eae, [s * 0.25, -0.06, 0.27], [0, 0, 0], [0.07, 0.04, 0.02]));
-    }
-    // Perçem
-    for (let i = 0; i < 3; i++) h.push(part(G.sphereLow, def.spots, [(i - 1) * 0.07, 0.31, 0.12], [0, 0, 0], [0.07, 0.06, 0.06]));
-    this.head.add(vcMesh(merge(h), mat));
-    // Burun (geviş getirirken oynar)
-    this.jaw.add(vcMesh(merge([
-      part(G.rboxSoft, 0xffb8c6, [0, 0, 0], [0, 0, 0], [0.5, 0.3, 0.26]),
-      part(G.sphereLow, 0x8a4a5a, [-0.1, 0.03, 0.13], [0, 0, 0], [0.04, 0.05, 0.02]),
-      part(G.sphereLow, 0x8a4a5a, [0.1, 0.03, 0.13], [0, 0, 0], [0.04, 0.05, 0.02]),
-      part(G.torus, 0x8a4a5a, [0, -0.08, 0.13], [0, 0, Math.PI], [0.06, 0.04, 0.03]),
-    ]), mat));
-    this.jaw.position.set(0, -0.16, 0.3);
-    this.head.add(this.jaw);
-    this.head.position.set(0, 1.42, 0.82);
-
-    // Çan (boyunda sallanır)
-    this.bell = vcMesh(merge([
-      part(G.cylinder, 0xffc93c, [0, -0.06, 0], [0, 0, 0], [0.09, 0.14, 0.09]),
-      part(G.sphereLow, 0xffc93c, [0, 0.01, 0], [0, 0, 0], [0.09, 0.06, 0.09]),
-      part(G.sphereLow, 0x8a5a36, [0, -0.15, 0], [0, 0, 0], 0.035),
-    ]), mat);
-    this.bell.position.set(0, 0.78, 0.98);
-
-    // Kuyruk
-    this.tail.add(vcMesh(merge([
-      part(G.cylinderLow, def.body, [0, -0.3, 0], [0, 0, 0], [0.035, 0.6, 0.035]),
-      part(G.sphereLow, def.spots, [0, -0.62, 0], [0, 0, 0], [0.08, 0.12, 0.08]),
-    ]), mat));
-    this.tail.position.set(0, 1.25, -0.78);
-    this.tail.rotation.x = -0.25;
-
-    this.bob.add(vcMesh(merge(body), mat), this.head, this.bell, this.tail);
-    this.root.add(this.bob);
-    this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
-    const s = COW_SPOTS[index];
-    this.root.position.set(s.x, 0, s.z);
-    this.baseFacing = s.side < 0 ? Math.PI / 2 : -Math.PI / 2;
-    this.root.rotation.y = this.baseFacing;
-    this.root.scale.setScalar(0.92);
-    this.root.visible = false;
-    addOutlines(this.root);
-  }
-
-  /** Kafanın dünyadaki konumu (etiket ve parçacıklar için). */
-  headWorld(): THREE.Vector3 {
-    return this.head.getWorldPosition(new THREE.Vector3());
-  }
-
-  udderWorld(): THREE.Vector3 {
-    return this.root.localToWorld(new THREE.Vector3(0, 0.5, -0.3));
-  }
-
-  setOwned(owned: boolean, animate = false): void {
-    if (owned === this.shown) return;
-    this.shown = owned;
-    this.root.visible = owned;
-    if (owned && animate) {
-      this.root.scale.setScalar(0.01);
-      tweenOn(this.root, 0.6, (v) => this.root.scale.setScalar(Math.max(0.01, v * 0.92)), { ease: ease.outBack });
-    }
-  }
-
-  /** Sağılınca: zıplar, kafasını sallar. */
-  milkFx(): void {
-    tweenOn(this.bob, 0.45, (v) => { this.bob.position.y = Math.sin(v * Math.PI) * 0.22; }, {
-      ease: ease.linear, done: () => squash(this.bob, 1, 0.12, 0.3),
-    });
-    tweenOn(this.head, 0.7, (v) => { this.head.rotation.z = Math.sin(v * Math.PI * 3) * 0.22 * (1 - v); }, { ease: ease.linear });
-  }
-
-  update(ph: CowPhase | null, time: number, dt: number, player: THREE.Vector3): void {
-    if (!this.shown) return;
-    const t = time + this.phase;
-    // Oyuncu yaklaşınca ona doğru bakar (yalnızca kafa)
-    const wp = this.root.position;
-    const dx = player.x - wp.x, dz = player.z - wp.z;
-    const near = Math.hypot(dx, dz) < 3.4;
-    const want = near ? THREE.MathUtils.clamp(Math.atan2(dx, dz) - this.baseFacing, -0.7, 0.7) : Math.sin(t * 0.3) * 0.25;
-    let d = want - this.lookYaw;
-    d = Math.atan2(Math.sin(d), Math.cos(d));
-    this.lookYaw += d * Math.min(1, 4 * dt);
-    this.head.rotation.y = this.lookYaw;
-    // Geviş getirme ve kuyruk
-    this.jaw.position.y = -0.16 - Math.max(0, Math.sin(t * 5)) * 0.03;
-    this.jaw.rotation.y = Math.sin(t * 5) * 0.08;
-    this.tail.rotation.z = Math.sin(t * 1.8) * 0.5 + Math.sin(t * 4.3) * 0.12;
-    this.bell.rotation.z = Math.sin(t * 2.6) * 0.18;
-    this.head.position.y = 1.42 + Math.sin(t * 1.4) * 0.025;
-    // Süt hazırsa kafa hafifçe sevinçle sallanır
-    if (ph?.kind === 'ready') this.head.rotation.x = Math.sin(t * 6) * 0.06;
-    else this.head.rotation.x *= 0.9;
   }
 }
 
@@ -363,7 +210,7 @@ export function buildDairy(): Dairy {
   scene.add(new THREE.Mesh(merge(glow), new THREE.MeshBasicMaterial({ vertexColors: true })));
 
   // --- İnekler ---
-  const cows = COWS.map((_, i) => new CowView(i));
+  const cows = COW_SPOTS.map((sp, i) => new CowView(i, sp, sp.side < 0 ? Math.PI / 2 : -Math.PI / 2));
   for (const c of cows) scene.add(c.root);
 
   // --- Işıklar: sıcak saman ışığı ---

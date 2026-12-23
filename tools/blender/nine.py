@@ -4,6 +4,7 @@ Eklem yerleri (oyun birimi; nesnelerin başlangıç noktası eklemin kendisidir)
   n_body  (0, 0, 0)            zeminde
   n_head  (0, .86, .01)        BOYUN. Eskiden kafanın ortasıydı (0,1.08,0): dönüşler artık boyundan olur
   n_hat   n_head'in çocuğu, aynı başlangıç (0,0,0)
+  n_eye_l, n_shut_l, n_brow_l, n_mouth ...  n_head'in çocuğu, aynı başlangıç: ifade parçaları (canli.Yuz). Nine'nin durağan gözü n_shut
   n_arm   (±.32, .655, .03)    omuz; sağ kol scale.x = -1 aynası. Duruş rot.z = ±.30 (eskiden ±.38,.72,.02 ve .35)
 Kafa ortası 1.20 (eklemden +.34), şapkalı tepe 1.80. El: kolda (0,-.31,.01), yarıçap .08.
 """
@@ -136,18 +137,20 @@ def head():
     place(bun, (0, -.115, -.445), (-1.45, 0, 0))
     lastik = place(ring(SHAWL, (0, 0, 0), .115, .034, seg=14, tube=4), (0, -.10, -.365), (-1.45, 0, 0))
     igne = boru(GOLD, [(-.215, -.02, -.44), (.215, -.20, -.46)], .015, 5, 1)
-    parts = [base, hair, bun, lastik, igne, ball(0xff7d9c, (-.225, -.015, -.44), .036, detail=2), *_yuz(yz)]
-    return _kafaya(join(parts, 'n_head'))
+    parts = [base, hair, bun, lastik, igne, ball(0xff7d9c, (-.225, -.015, -.44), .036, detail=2)]
+    gozluk, Y = _yuz(yz)
+    return _kafaya(join(parts + gozluk, 'n_head')), Y.bitir('n', _kafaya)
 
 
 def _yuz(yz):
-    out = []
+    out, Y = [], Yuz()
     for s in (-1, 1):
-        # Kapalı gülen göz: kalın yay, dış ucunda kirpik
-        out.append(cizgi(yz, GOZ, [(s * .072, .0), (s * .098, .038), (s * .138, .055), (s * .178, .038), (s * .204, -.002)], [.010, .0165, .0185, .0175, .010], 2, 6, -.003))
-        out.append(cizgi(yz, GOZ, [(s * .190, .020), (s * .236, .042)], [.011, .003], 2, 5, -.002))
+        # Kapalı gülen göz (durağan hâli): kalın yay, dış ucunda kirpik; şaşırınca açılır
+        Y.ekle('eye', *goz(yz, s * .138, .012, .048, .058, .024), s=s)
+        Y.ekle('shut', cizgi(yz, GOZ, [(s * .072, .0), (s * .098, .038), (s * .138, .055), (s * .178, .038), (s * .204, -.002)], [.010, .0165, .0185, .0175, .010], 2, 6, -.003), s=s)
+        Y.ekle('shut', cizgi(yz, GOZ, [(s * .190, .020), (s * .236, .042)], [.011, .003], 2, 5, -.002), s=s)
         # Kaş: yumuşak, beyaz
-        out.append(cizgi(yz, 0xe0d8ec, [(s * .080, .128), (s * .135, .148), (s * .200, .130)], [.010, .018, .009], 2, 6, 0))
+        Y.ekle('brow', cizgi(yz, 0xe0d8ec, [(s * .080, .128), (s * .135, .148), (s * .200, .130)], [.010, .018, .009], 2, 6, 0), s=s)
         # Gözlük: yüzeyin az önünde yuvarlak çerçeve
         p, n = yz.on(s * .138, .012)
         n = (n * .45 + Vector((0, 0, 1)) * .55).normalized()
@@ -158,9 +161,9 @@ def _yuz(yz):
         out.append(boru(GOLD, [(s * .232, .035, q.z - .035), (s * .30, .05, .22), (s * .365, .05, .08)], .0105, 5, 1))
     zk = yz.on(.138, .012)[0].z + .035
     out.append(boru(GOLD, [(-.045, .030, zk + .006), (0, .044, zk + .022), (.045, .030, zk + .006)], .0115, 5, 1))
-    out.append(cizgi(yz, AGIZ, [(-.070, -.133), (-.036, -.158), (0, -.166), (.036, -.158), (.070, -.133)], [.006, .0115, .013, .0115, .006], 2, 6, -.002))
+    Y.ekle('mouth', cizgi(yz, AGIZ, [(-.070, -.133), (-.036, -.158), (0, -.166), (.036, -.158), (.070, -.133)], [.006, .0115, .013, .0115, .006], 2, 6, -.002)); Y.agizlar(yz, -.128, .076)
     for s in (-1, 1): out.append(cizgi(yz, 0xe58f7c, [(s * .080, -.118), (s * .088, -.135), (s * .083, -.150)], [.003, .0075, .003], 1, 5, -.002))
-    return out
+    return out, Y
 
 
 def hat():
@@ -203,12 +206,12 @@ def arm():
 
 
 def build():
-    B_, H, S, A = body(), head(), hat(), arm()
+    B_, (H, yp), S, A = body(), head(), hat(), arm()
     place(B_, (0, -KAFA[1], -KAFA[2]))   # gölge hesabı için kafayla aynı uzayda
     ao([H], .32, .42, ground=False, blockers=[S, B_]); ao([S], .4, .5, ground=False, blockers=[H]); ao([B_], .4, .32, ground=False, blockers=[H])
     place(B_, KAFA); ao([B_], .3, .3)
     ao([A], .22, .4, ground=False)
-    return [B_, H, S, A]
+    return [B_, H, S, A, *yp]
 
 
 def pose(objs):

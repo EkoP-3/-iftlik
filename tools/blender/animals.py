@@ -5,6 +5,7 @@ TAVUK  chicken_white, chicken_brown: tek kütle, (0,0,0) zeminde. chicken_wing (
 İNEK   cow_body_<0..5>  (0,0,0) zeminde (bacak, meme, tasma dahil)
        cow_head_<0..5>  (0,1.42,.82) kafanın ortası (eskisiyle aynı); çene kafanın çocuğu
        cow_jaw          kafada (0,-.16,.30) (eskisiyle aynı); geviş y -.03, rot.y ±.08
+       cow_eye, cow_shut, cow_ear_l_<i>, cow_ear_r_<i>  kafanın çocuğu, aynı başlangıç (gözler altı inekte ortak; göz kırpma ve kulak)
        cow_bell         (0,.990,.905), askı noktası; eskiden (0,.78,.98)
        cow_tail_<0..5>  (0,1.22,-.76); eskiden (0,1.25,-.78). Kavisi modelde: rotation.x SIFIR olmalı (eskiden -.25)
 """
@@ -213,19 +214,19 @@ def _inek_kafa(i, t):
               *[ball(R, (s * .325, .165, -.06), (.085, .060, .065)) for s in (-1, 1)]], .024, 3, 760)
     kes(b, t['kafa'], BN, .0055, t.get('sikk', .075))
     yanak(b, .255, -.075, .080, .05, .85, 0xff9eae)
-    yz = Yuzey(b); out = [b]
+    yz = Yuzey(b); out = [b]; Y = Yuz()
     for s in (-1, 1):
         # Kulak: yana uzanan, ucu hafif düşük iri yaprak; içi pembe
         k = lathe(koyu_kulak, profil([(.035, -.03), (.078, .06), (.098, .150), (.072, .245), (0, .305)], 2), seg=12)
         deform(k, lambda g: np.stack([g[:, 0], g[:, 1], g[:, 2] * .42 - .030 * (g[:, 2] > 0) * np.clip(1 - (g[:, 0] / .085) ** 2, 0, 1) * np.clip((.26 - g[:, 1]) / .1, 0, 1)], 1))
         blend(k, 0xffb3c7, lambda g: np.clip((1.05 - np.abs(g[:, 0]) / .068) / .4, 0, 1) * (g[:, 1] < .245) * (g[:, 1] > .02) * np.clip(g[:, 2] * 60 + 1.4, 0, 1))
-        bukum(k, .10, .30, s * .45); out.append(place(k, (s * .315, .165, -.055), (.25, s * .10, -s * 1.42)))
+        bukum(k, .10, .30, s * .45); Y.ekle('ear', place(k, (s * .315, .165, -.055), (.25, s * .10, -s * 1.42)), s=s)
         # Boynuz: kısa, içe kıvrık, ucu koyu
         h = boru(KRP, [(s * .165, .250, -.05), (s * .215, .345, -.055), (s * .222, .425, -.04), (s * .195, .475, -.02)], [.062, .052, .036, .016], 9, 2, uc=.7)
         blend(h, 0xc9a27a, lambda g: np.clip((g[:, 1] - .41) / .05, 0, 1)); out.append(h)
         # Uysal bakışlı iri göz, üst kirpik
-        out += goz(yz, s * .195, .055, .062, .082, .034, one=.30, roll=-s * .05)
-        out += kirpikli(yz, s * .195, .055, .062, .082, .034, s, tuy=2, r=.0105, one=.30)
+        Y.ekle('eye', *goz(yz, s * .195, .055, .062, .082, .034, one=.30, roll=-s * .05), *kirpikli(yz, s * .195, .055, .062, .082, .034, s, tuy=2, r=.0105, one=.30))
+        Y.kapali(yz, s, .195, .045, .066, r=.016, kirpik=2)
     if t['percem'] == 2:                                                                                        # pamuk perçem
         tp = fuse([ball(t.get('sac', BN), p, q) for p, q in (((0, .345, .06), .120), ((-.115, .325, .07), .088), ((.115, .325, .07), .088), ((-.055, .285, .175), .078), ((.065, .290, .170), .074), ((0, .415, .0), .082), ((.0, .345, -.08), .09))], .02, 1, 420)
         blend(tp, 0xd9cdea, lambda g: .7 * np.clip((.33 - g[:, 1]) / .08, 0, 1)); out.append(tp)
@@ -236,7 +237,10 @@ def _inek_kafa(i, t):
     if i == 0:                                                                                                  # papatya
         fl = [yaprakcik(0xffffff, (0, 0, 0), (math.sin(a), math.cos(a), 0), .082, .024, .5, (0, 0, 1), 6) for a in [k * math.pi / 4 for k in range(8)]] + [ball(0xffc93c, (0, 0, .012), (.032, .032, .020), detail=2)]
         out += [eksen(o, (-.262, .262, .115), (-.45, .55, 1), .2) for o in fl]
-    o = join(out, f'cow_head_{i}'); return o
+    Y['shut'] = Y.pop('shut_l') + Y.pop('shut_r')                                                                 # iki göz tek parça ve altı inekte ortak
+    yp = dict(zip(list(Y), Y.bitir('cow')))
+    for ad in ('ear_l', 'ear_r'): yp[ad].name = f'cow_{ad}_{i}'
+    return join(out, f'cow_head_{i}'), yp
 
 
 def _cene():
@@ -266,15 +270,18 @@ def _kuyruk(i, t):
 
 
 def inekler(only=None):
-    out = []; J = Vector(YER['inek']['kafa']); cene, can = _cene(), _can()
+    out, goz_ = [], []; J = Vector(YER['inek']['kafa']); cene, can = _cene(), _can()
     ao([cene], .15, .35, ground=False); ao([can], .1, .4, ground=False)
     for i, t in enumerate(INEK):
         if only is not None and i not in only: continue
-        (g, m), k, q = _inek_govde(i, t), _inek_kafa(i, t), _kuyruk(i, t)
-        ao([k], .3, .4, ground=False)
+        (g, m), (k, yp), q = _inek_govde(i, t), _inek_kafa(i, t), _kuyruk(i, t)
+        kl = [yp['ear_l'], yp['ear_r']]; ao([k, *kl], .3, .4, ground=False)
+        if not goz_: goz_ += [yp['eye'], yp['shut']]
+        else:
+            for ad in ('eye', 'shut'): bpy.data.objects.remove(yp[ad])
         place(k, tuple(J)); ao([g], .55, .45, blockers=[k]); ao([m], .12, .4, ground=False); g = join([g, m], g.name); place(k, tuple(-J)); ao([q], .2, .35, ground=False)
-        out += [g, k, q]
-    return out + [cene, can]
+        out += [g, k, q, *kl]
+    return out + [cene, can, *goz_]
 
 
 # --- Tavuklar ----------------------------------------------------------------------------------------
