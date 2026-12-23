@@ -693,7 +693,7 @@ export class Hud {
         return `<div class="up-row ${rec ? 'rec' : ''} ${locked ? 'locked' : ''}">
           ${rec ? '<span class="rec-badge">Önerilen</span>' : ''}
           <div class="up-ic">${ICONS[UP_ICONS[u.id] ?? 'star']}</div>
-          <div class="up-info"><div class="up-name">${u.name} <small>${lvl}/${u.maxLevel}</small></div><div class="up-desc">${desc}</div><div class="dots ${u.maxLevel > 7 ? 'many' : ''}">${dots}</div></div>
+          <div class="up-info"><div class="up-name">${u.name}</div><div class="up-desc">${desc}</div><div class="up-lv"><div class="dots ${u.maxLevel > 7 ? 'many' : ''}">${dots}</div><small>${lvl}/${u.maxLevel}</small></div></div>
           <button class="buy ${cls}" data-up="${u.id}" ${locked ? 'disabled' : ''}>${max ? 'MAKS' : locked ? `${ICONS.lock}Sv ${lv}` : `${ICONS.coin}${fmt(c)}`}</button>
         </div>`;
       }).join('');

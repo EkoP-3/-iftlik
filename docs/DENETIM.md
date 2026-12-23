@@ -117,6 +117,8 @@ Bütün yeni modeller bir araya gelince oyun baştan gezildi. Araçlar:
 | A | **Tezgâhın arkasından satış yapılamıyordu.** Tarladan gelen oyuncuyu ok pazarın arkasına götürüyor, orada düğme çıkmıyordu; "Pazarda 40 altın kazan" görevinde yeni oyuncu takılıyordu. | `main.ts` `findTarget` | Düzeltildi: pazar, dükkân, pano ve atölyeler her yanından kullanılır. |
 | A | **Mandıra telefonda dik ekranda** yalnız koridoru gösteriyordu; iki yandaki inekler, bölmeler ve isim tahtaları ekran dışındaydı. Evde ve bodrumda da kenarlar kesikti. | `camera.ts` `frameRoom` | Düzeltildi: iç mekânda kamera odanın genişliğine göre geri çekilir, yandan ortaya kayar; konuşurken yaklaşır. |
 | A | Komşu atölyeden ötekine yürüyünce düğmede öncekinin simgesi kalıyordu (peynirhanede değirmen). | `hud.setActions` | Düzeltildi. |
+| A | **Havada asılı ürünler:** oyun sepette ürünle açılınca ilk satış ya da hasattan sonra eski ürün demeti olduğu yerde havada kalıyor, oyun kapanana kadar silinmiyordu. | `player.setBasket`, `rig.ts` | Düzeltildi; testi `figur.test.ts`. |
+| A | **7. görevden sonra rehber susuyordu:** pano öğrenilince yön oku kapanıyor, "Yeni bir tarla aç" görevinde ne ok ne yazı kalıyordu; sipariş görevinde ok, teslim edilecek bir şey yokken de panoyu gösteriyordu. | `main.ts` `guide`, `game.orderGap` | Düzeltildi: yeni bir yer ya da iş tanıtan bütün hikâye görevlerinde ok ve yazı var; sipariş için eksik olan ürünün yerine götürür. |
 | B | Atölye kurulunca panel açık kalıyor, binanın yükselişi ve kutlama arkada görünmüyordu. | `main.ts` `buildWorkshop` | Düzeltildi: panel kapanır, bina oyuncunun gözünün önünde kurulur. |
 | B | Çiftçi ekim karığında toprağa dizine kadar gömülüyordu. | `player.setGround`, `layout.groundAt` | Düzeltildi: toprağın üstünde yürür. |
 | B | Dokunulan çiçekler eğilirken parçalanıyordu (yaprak ve sap ayrı ayrı kayıyordu). | `ambient.ts` | Düzeltildi: bitki kökünden bütün hâlinde eğilir. |
@@ -125,5 +127,6 @@ Bütün yeni modeller bir araya gelince oyun baştan gezildi. Araçlar:
 | B | Dışarıda kar yağarken evin ve mandıranın penceresinden yemyeşil yaz tepeleri görünüyordu. | `season.ts` `windowView` | Düzeltildi: manzara mevsime uyar. |
 | B | Ok kuzeyi gösterirken şapkanın, çalının ya da tezgâhın arkasında kayboluyordu. | `compass.ts` | Düzeltildi: kuzeyde daha açıkta durur, örtülen parçası soluk görünür. |
 | B | Ödülü almak için Nine'yle konuşurken "İş bitti! Ödül için Nine'ye dön" bildirimi çıkıyordu; görev kartı da aynı şeyi yineliyordu. | `main.ts`, `hud.cheerCard` | Düzeltildi: kart parlar, konuşurken bildirim çıkmaz. |
+| C | "Yeni görev" bildirimi telefonda çanta düğmesinin üstüne biniyordu; dükkânda kademe sayısı adın altına kayıyordu. | `styles.css`, `hud.ts` | Düzeltildi. |
 | C | "Bodruma in" düğmesinin simgesi (kök) çöp adama benziyordu. | `icons.ts` `cellar` | Düzeltildi: kapak, merdiven, aşağı ok. |
 | C | Kalp uyurken önündeki ışık havuzu parlak kalıyordu. | `basement.ts` | Düzeltildi: kalple birlikte söner. |

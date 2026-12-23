@@ -7,6 +7,7 @@ import { Critter, figureOf } from '../../src/world/critter';
 import { loadModels, modelGeo, modelNames } from '../../src/render/models';
 import { mirrored } from '../../src/world/face';
 import { Figure } from '../../src/world/figure';
+import { PartSkeleton } from '../../src/render/rig';
 
 // Yüzey dokuları modülle birlikte yüklenmeye başlar; tarayıcı yokken boş bir resim yeter.
 vi.hoisted(() => {
@@ -46,6 +47,21 @@ describe('karakterler', () => {
       f.setWorn([]);
       expect(count(f), id).toBe(bare);
     }
+  });
+
+  it('karakterden çıkan parça (sepetteki eski ürünler) olduğu yerde asılı kalmaz', () => {
+    const root = new THREE.Group(), body = new THREE.Mesh(), goods = new THREE.Mesh();
+    root.add(body, goods);
+    root.position.set(3, 0, 4);
+    root.updateMatrixWorld(true);
+    const sk = new PartSkeleton([body, goods], root);
+    const at = (i: number) => [...sk.boneMatrices!.slice(i * 16, i * 16 + 16)];
+    sk.update();
+    expect(at(1)[12]).toBe(3);
+    goods.removeFromParent();
+    sk.update();
+    expect(at(0)[12]).toBe(3);
+    expect(at(1).every((v) => v === 0)).toBe(true);
   });
 
   it('etiket yüksekliği karakterin boyuna uyar', () => {

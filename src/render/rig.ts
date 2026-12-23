@@ -9,7 +9,7 @@ import { depthFor, forUse } from './variant';
  * toplanır ve her parça kendi düğümünü izler (parça başına bir kemik). Hareket kodu değişmez: düğümler eskisi gibi
  * döndürülür, `visible` ile gizlenir. Böylece karakter başına ana görüntü + kontur + gölge = 3 çizim olur.
  */
-class PartSkeleton extends THREE.Skeleton {
+export class PartSkeleton extends THREE.Skeleton {
   constructor(private readonly parts: THREE.Mesh[], private readonly root: THREE.Object3D) {
     super(parts as unknown as THREE.Bone[], parts.map(() => new THREE.Matrix4()));
   }
@@ -18,7 +18,8 @@ class PartSkeleton extends THREE.Skeleton {
     const out = this.boneMatrices!;
     this.parts?.forEach((p, i) => {
       let on = true;
-      for (let a: THREE.Object3D | null = p; a && a !== this.root; a = a.parent) if (!a.visible) { on = false; break; }
+      // Gizlenen ya da karakterden çıkarılmış parça çizilmez.
+      for (let a: THREE.Object3D | null = p; a !== this.root; a = a.parent) if (!a?.visible) { on = false; break; }
       if (on) p.matrixWorld.toArray(out, i * 16);
       else out.fill(0, i * 16, i * 16 + 16); // gizli parça: üçgenleri bir noktaya çöker
     });

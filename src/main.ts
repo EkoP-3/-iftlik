@@ -302,7 +302,7 @@ async function boot(): Promise<void> {
   const refreshBasket = () => {
     const items: string[] = [];
     for (const [id, n] of Object.entries(game.state.basket)) for (let i = 0; i < n; i++) items.push(id);
-    player.setBasket(items, basketCapacity(game.state));
+    player.setBasket(items);
   };
   refreshBasket();
 
@@ -2143,6 +2143,7 @@ async function boot(): Promise<void> {
     save,
     renderer,
     scene,
+    get activeScene() { return activeScene(); },
     tweens: () => activeTweenCount(),
     shaking: () => rig.shaking,
     /** Yapım aracı: döngüyü durdurup sabit adımla kare kare oynatır (null: olağan akışa döner). tests/e2e/gezi.mjs film */

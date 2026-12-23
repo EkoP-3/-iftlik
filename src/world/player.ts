@@ -68,6 +68,7 @@ export class Player {
   private hatMesh: THREE.Mesh | null = null;
   private hatMat!: THREE.Material;
   private hatId = '';
+  private basketKey = '';
 
   /** Şapkayı değiştirir; modeller tools/blender/hats.py içinde, adı `p_hat_<kimlik>`. */
   setHat(id: string): void {
@@ -126,11 +127,13 @@ export class Player {
   }
 
   /** Sepetteki ürünleri küçük küreler olarak gösterir (taşıma hissi); hepsi tek geometri. */
-  setBasket(items: string[], capacity: number): void {
+  setBasket(items: string[]): void {
+    const shown = items.slice(0, 18), key = shown.join();
+    if (key === this.basketKey) return;
+    this.basketKey = key;
     const old = this.basketItems.children[0] as THREE.Mesh | undefined;
     this.basketItems.clear();
     old?.geometry.dispose();
-    const shown = items.slice(0, 18);
     if (shown.length) {
       this.basketItems.add(vcMesh(merge(shown.map((id, i) => {
         const layer = Math.floor(i / 6);
@@ -139,7 +142,8 @@ export class Player {
         return part(G.sphereLow, cropFruitColor(id), [Math.cos(a) * r, 0.17 + layer * 0.09, Math.sin(a) * r], [0, 0, 0], 0.085);
       })), toon(0xffffff, { vertexColors: true, rim: 0.2 })));
     }
-    void capacity;
+    // Karakter tek çizimde toplanır: yenilenmezse eski ürünler yerde asılı kalır.
+    if (this.bake) addOutlines(this.root);
   }
 
   bounceBasket(): void {
