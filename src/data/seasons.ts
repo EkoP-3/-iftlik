@@ -44,7 +44,7 @@ export const SEASONS: Record<SeasonId, SeasonDef> = {
     blurb: 'Ada çiçek açtı! Laleler yalnızca ilkbaharda ekilir.',
     grass: 0x95dc6e, valleyGrass: 0x9ee078, leaves: [0x7fd36a, 0x6cc65a, 0xffb8d2], flowers: [0xff9ec7, 0xffffff, 0xffd45c, 0xff7b9c, 0xc9a7ff],
     fog: 0xdff4ff, sky: ['#bfe9ff', '#f3fbff'], fall: 0xffc4dc,
-    festival: { id: 'bahar', name: 'Bahar Çiçek Şenliği', set: 'bahar', hat: 'flower', colors: [0xff9ec7, 0xffffff], blurb: 'Pazarın yanında çiçekli bir çadır kuruldu.' },
+    festival: { id: 'bahar', name: 'Bahar Çiçek Şenliği', set: 'bahar', hat: 'flower', colors: [0xff9ec7, 0xffffff], blurb: 'Dükkânın yanına çiçekli bir çadır kuruldu.' },
   },
   summer: {
     id: 'summer', name: 'Yaz', crop: 'watermelon',

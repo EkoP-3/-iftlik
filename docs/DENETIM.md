@@ -123,10 +123,14 @@ Bütün yeni modeller bir araya gelince oyun baştan gezildi. Araçlar:
 | B | Çiftçi ekim karığında toprağa dizine kadar gömülüyordu. | `player.setGround`, `layout.groundAt` | Düzeltildi: toprağın üstünde yürür. |
 | B | Dokunulan çiçekler eğilirken parçalanıyordu (yaprak ve sap ayrı ayrı kayıyordu). | `ambient.ts` | Düzeltildi: bitki kökünden bütün hâlinde eğilir. |
 | B | Tavuklar birbirinin, yem kabının ve oyuncunun içinden geçiyordu. | `chicken.ts`, `coop.ts` | Düzeltildi: aralarını açarlar. |
-| B | Kışın pazar ve dükkânın tenteleri bembeyazdı; oysa ipucu "kırmızı tenteli pazara git" diyor. Kümesin çatısı ve tarlalar da kar altında seçilmiyordu (toprakta inek deseni gibi lekeler). | `season.ts` `thaw` | Düzeltildi: kar tentenin önünden, çatının eteğinden ve toprağın ortasından kayar. |
+| B | Kışın pazar ve dükkânın tenteleri bembeyazdı; oysa ipucu "kırmızı tenteli pazara git" diyor. Kümesin çatısı, tarlalar ve Kış Fener Gecesi'nin çadırı da kar altında seçilmiyordu (toprakta inek deseni gibi lekeler). | `season.ts` `thaw` | Düzeltildi: kar tentenin önünden, çatının ve çadırın eteğinden, toprağın ortasından kayar. |
 | B | Dışarıda kar yağarken evin ve mandıranın penceresinden yemyeşil yaz tepeleri görünüyordu. | `season.ts` `windowView` | Düzeltildi: manzara mevsime uyar. |
 | B | Ok kuzeyi gösterirken şapkanın, çalının ya da tezgâhın arkasında kayboluyordu. | `compass.ts` | Düzeltildi: kuzeyde daha açıkta durur, örtülen parçası soluk görünür. |
 | B | Ödülü almak için Nine'yle konuşurken "İş bitti! Ödül için Nine'ye dön" bildirimi çıkıyordu; görev kartı da aynı şeyi yineliyordu. | `main.ts`, `hud.cheerCard` | Düzeltildi: kart parlar, konuşurken bildirim çıkmaz. |
 | C | "Yeni görev" bildirimi telefonda çanta düğmesinin üstüne biniyordu; dükkânda kademe sayısı adın altına kayıyordu. | `styles.css`, `hud.ts` | Düzeltildi. |
 | C | "Bodruma in" düğmesinin simgesi (kök) çöp adama benziyordu. | `icons.ts` `cellar` | Düzeltildi: kapak, merdiven, aşağı ok. |
 | C | Kalp uyurken önündeki ışık havuzu parlak kalıyordu. | `basement.ts` | Düzeltildi: kalple birlikte söner. |
+| B | Kuşlar uçarken ve sekerken birbirinin içinden geçiyordu (iki başlı kuş gibi görünen kareler). | `ambient.ts` | Düzeltildi: her kuş kendi şeridinde uçar, dolu yere sekmez. |
+| C | Bilmece görevinde (7.) ok tarlayı gösteriyor ama ne yapılacağı yazmıyordu; bilmeyen oyuncu buğday ekip satarak dönüp duruyordu. | `main.ts` `guide` | Düzeltildi: "Bilmecenin cevabını ek, 6 tane topla". Cevabın kendisi söylenmez; ipucu görev kartında. |
+| C | Telefon yan tutulunca boşta duran yürüme çubuğu ekranın ortasındaydı; yan tutan elin başparmağı oraya yetişmez. | `input.ts` | Düzeltildi: yatayda sol alttadır, dikte ortadadır. |
+| C | Tek sözcük alt satıra düşen ipucu ve bildirimler. | `styles.css` | Düzeltildi: satırlar dengeli bölünür. |
