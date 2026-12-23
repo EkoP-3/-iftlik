@@ -51,7 +51,7 @@ Model rengi köşe rengidir ve oyunda **yazdığın renge çok yakın görünür
 | | İlkbahar | Yaz | Sonbahar | Kış |
 |---|---|---|---|---|
 | Çim | 95DC6E | 8FD16A | B9C95E | E9F3F2 |
-| Taç (`tintLeaves`) | 7FD36A 6CC65A FFB8D2 | 63C25A 52B04F 78D16A | FF9A3C E8693A FFC34D | 4F9A6A 5AA878 + kar |
+| Taç (`src/world/trees.ts`, `foliage`) | 7FD36A 6CC65A FFB8D2 | 63C25A 52B04F 78D16A | FF9A3C E8693A FFC34D | 4F9A6A 5AA878 + kar |
 | Çiçek | FF9EC7 FFFFFF FFD45C C9A7FF | aynı + FF7B7B | FF9A3C FFD45C C0503A | beyaz ve buz mavisi; **kırmızı nokta yok** (karda leke gibi) |
 
 Sabitler: toprak 9C6640, sürülmüş çukur 7A4C2F, patika ve kum F3E2B8 / F0D9A8, su 7FD8EA.

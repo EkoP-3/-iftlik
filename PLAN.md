@@ -95,11 +95,13 @@ Her faz sonunda size **telefonda açılan bir oyun linki**, ekran görüntüleri
 - **Faz 4 — Uzun vadeli oyun (tamam):** ustalık yıldızları ve rozetler, koleksiyon albümü, günlük giriş takvimi, gezgin tüccar, uzun süreli ekinler, haftalık Hasat Şenliği, mevsimler ve aylık festivaller (ayrıntı README'de).
 - **Seviye yolu (tamam):** XP yalnızca işlerden gelir (hasattan gelmez), yeni XP eğrisi, 6 bölüm ve seviye 1–40 arasına yayılmış açılımlar; kademeli güçlendirmeler (sepet 12, hız 6, büyüme 7, verim 4 kademe); dolu çantada kısmi hasat; görev ve sipariş adetleri sepete göre; Peynirhane, Reçelhane, kurabiye ve çilekli pasta; Kalbin 3–5. basamakları; Defter'de "Yol" sekmesi; eski kayıtlar için seviye göçü (ayrıntı README'de).
 - **Görselleştirme (1. tur, bitti):** Higgsfield ile açılış çizimi, 5 zemin dokusu ve uygulama ikonu; koddan su ve kumsal, rüzgâr salınımı, çimen öbekleri, karakter konturu, daha sıcak ışık. Sonraki turda isteğe bağlı: yapay zekâyla 3D model (kredi gerektirir), vadinin çimen öbekleri, efekt cilası.
-- **Görselleştirme (2. tur, sürüyor) — Blender modelleri:** kodla kurulan küre/silindir modellerin yerine Blender'da yapılmış modeller (`tools/blender`).
-  - *1. parti (bitti):* çiftçi, 11 şapka, sepet, balta, mantar ev ve kapısı, ağaçlar (3 taç), kütük, fidan, çalı, tarla yatakları. Bütün renkleri fazla koyu gösteren çift dönüşüm hatası düzeltildi; kamera 55°'den 45°'ye indi.
-  - *2. parti:* ekinler (10 ekin x 4 aşama), pazar, dükkân, pano, çit, patika taşları.
-  - *3. parti:* Nane Nine, altı misafir, Çıngıl, tavuklar, inekler, giyilen hediyeler.
-  - *4. parti:* ahır, kümes, atölyeler, köprü, festival çadırı, iç mekânlar (ev, bodrum, mandıra).
+- **Görselleştirme (2. tur, bitti) — Blender modelleri:** kodla kurulan küre ve silindir modellerin yerini Blender'da yapılmış modeller aldı (`tools/blender`, kurallar `docs/MODELLER.md`, stil `docs/STIL.md`).
+  - *Dış mekân:* mantar ev, ekinler (10 ekin × 4 aşama), pazar, dükkân, pano, çit, patika, ağaçlar, ahır, kümes (5 seviye), atölyeler, köprü ve festival çadırı. Dört mevsimin görünümü var; kışın üstü açık yerler kar tutar.
+  - *Karakterler:* çiftçi, Nane Nine, altı misafir, Çıngıl, tavuklar, inekler, giyilen hediyeler; hepsinin kendi hareketleri ve 3D modelden çekilen portreleri var.
+  - *İç mekânlar:* ev, bodrum ve Adanın Kalbi, mandıra.
+  - *Hız:* modeller derlemede sadeleşir, uzakta ve gölgede daha sade sürümleri çizilir (`tools/models/pack.mjs`). Paket ayrı parçadır, kayıt ekranını bekletmez.
+  - *Çevre:* kuş, kelebek, balık, ateş böceği; oyuncunun önünü kapatan binalar saydamlaşır.
+  - *Denetim:* bulunan ve düzeltilen sorunlar `docs/DENETIM.md` dosyasında; seçilmeyi bekleyen büyük fikirler `docs/FIKIRLER.md` dosyasında.
 - **Faz 5 — Dostluk seviyeleri (tamam):** altı misafirle 0–5 kalp; günlük sohbet, rica ve günde bir hediyeyle artar; hediye tercihleri oynayarak öğrenilir; her kalpte sahne ve ödül (elmas, günlük hediye, özel şapka, kalıcı kolaylık, can dostu ve her gün işe gerçek yardım); Defter'de Dostlar sekmesi; 3 yeni rozet (ayrıntı README'de).
 - **Faz 6 — Dekorasyon ve çiftlik düzenleme:** dükkânda süs eşyaları (çit, çiçek, fener, bank), düzenleme modunda yerleştirme, döndürme ve taşıma; tarla ve binaların da taşınması.
 - **Faz 7 — APK ve yayın:**
