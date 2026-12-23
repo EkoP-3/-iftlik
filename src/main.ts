@@ -1135,7 +1135,7 @@ async function boot(): Promise<void> {
     await new Promise<void>((res) => tween(0.3, (v) => player.position.lerpVectors(from, to, v), { ease: ease.inOutSine, done: res }));
     talkWalk = false;
     npc.lookAt(player.position);
-    player.faceTo(npcPos(g));
+    player.chatWith(npcPos(g));
     npc.setTalking(true);
     try {
       if (!game.hasMet(g)) {

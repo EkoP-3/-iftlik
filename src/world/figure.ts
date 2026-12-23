@@ -335,10 +335,12 @@ export class Figure {
     this.away += dt;
 
     // Dönüş: önce kafa bakar, gövde arkadan gelir.
-    const d = wrap(this.target - this.facing);
+    // Konuşurken gövde kameraya (güneye) dörtte üç açık durur, kafa konuşulana döner: yüzü hep görünür.
+    const open = this.talking ? Math.atan2(Math.sin(this.target), Math.cos(this.target) + 0.75) : this.target;
+    const d = wrap(open - this.facing);
     this.facing += d * Math.min(1, T.turn * dt);
     this.root.rotation.y = this.facing;
-    this.lead += (clamp(d * 0.75, -0.65, 0.65) - this.lead) * Math.min(1, 10 * dt);
+    this.lead += (clamp(d * 0.75 + wrap(this.target - open) * 0.5, -0.65, 0.65) - this.lead) * Math.min(1, 10 * dt);
 
     if (this.talking) {
       this.talkT += dt * (0.7 + 0.3 * T.tempo);

@@ -12,8 +12,8 @@ import { Face } from './face';
 const NECK = 1.1;
 
 /** Boşta hareketlerin eklem değerleri: hepsi durağan duruşa eklenir. */
-interface Loose { armL: [x: number, z: number]; armR: [x: number, z: number]; head: [x: number, y: number, z: number]; body: [x: number, z: number]; hat: number; basket: number; hop: number; yawn: number; toe: number }
-const STILL: Loose = { armL: [0, 0], armR: [0, 0], head: [0, 0, 0], body: [0, 0], hat: 0, basket: 0, hop: 0, yawn: 0, toe: 0 };
+interface Loose { armL: [x: number, z: number]; armR: [x: number, z: number]; head: [x: number, y: number, z: number]; body: [x: number, z: number]; hat: number; basket: number; hop: number; yawn: number; toe: number; reach: number }
+const STILL: Loose = { armL: [0, 0], armR: [0, 0], head: [0, 0, 0], body: [0, 0], hat: 0, basket: 0, hop: 0, yawn: 0, toe: 0, reach: 0 };
 const bump = (v: number): number => Math.sin(v * Math.PI);
 /** Başta ve sonda yumuşayan "tut" eğrisi. */
 const hold = (v: number, k = 4): number => ease.inOutSine(Math.max(0, Math.min(1, Math.min(v, 1 - v) * k)));
@@ -25,7 +25,7 @@ const LOOSE: { dur: number; pose: (v: number) => Loose }[] = [
   // Etrafa bakınma: önce bir yana, sonra öbür yana; gövde az eşlik eder.
   { dur: 3.4, pose: (v) => { const y = v < 0.46 ? hold(v / 0.46, 3.5) * 0.62 : v > 0.54 ? -hold((v - 0.54) / 0.46, 3.5) * 0.55 : 0; return { ...STILL, head: [-0.06 * Math.abs(y), y, y * 0.08], body: [0, 0], armL: [0.12 * y, 0], armR: [-0.12 * y, 0] }; } },
   // Şapkasını düzeltme: sağ el kenarına gider, şapka iki kez oynar.
-  { dur: 1.9, pose: (v) => { const k = hold(v, 4.5), w = v > 0.3 && v < 0.75 ? Math.sin(((v - 0.3) / 0.45) * Math.PI * 4) : 0; return { ...STILL, armR: [-0.5 * k, -(2.05 + w * 0.08) * k], head: [0.07 * k, -0.08 * k, -0.13 * k], hat: w * 0.085 }; } },
+  { dur: 1.9, pose: (v) => { const k = hold(v, 4.5), w = v > 0.3 && v < 0.75 ? Math.sin(((v - 0.3) / 0.45) * Math.PI * 4) : 0; return { ...STILL, armR: [-0.42 * k, -(2.3 + w * 0.1) * k], head: [0.05 * k, 0.1 * k, 0.17 * k], body: [0, -0.05 * k], hat: w * 0.085, reach: k }; } },
   // Sepeti omzunda hoplatıp yerleştirme.
   { dur: 1.6, pose: (v) => { const k = hold(v, 5), j = v > 0.3 && v < 0.62 ? bump((v - 0.3) / 0.32) : 0; return { ...STILL, armL: [-0.85 * k, -0.28 * k], armR: [-0.85 * k, 0.28 * k], head: [0.05 * k, 0.2 * k, 0], body: [0.09 * k - j * 0.06, 0], basket: j, hop: j * 0.05 }; } },
   // Sallanıp ayak ucuyla tempo tutma, mırıldanma.
@@ -161,6 +161,16 @@ export class Player {
     this.root.rotation.y = this.facing;
   }
 
+  /** Konuşurken: gövde kameraya dörtte üç açık durur, kafa konuşulana bakar (yüzler görünsün). */
+  chatWith(p: THREE.Vector3): void {
+    const dx = p.x - this.root.position.x, dz = p.z - this.root.position.z, a = Math.atan2(dx, dz);
+    this.facing = Math.atan2(dx, dz + Math.hypot(dx, dz));
+    this.root.rotation.y = this.facing;
+    this.gazeTo = Math.atan2(Math.sin(a - this.facing), Math.cos(a - this.facing)) * 0.6;
+  }
+  private gazeTo = 0;
+  private gaze = 0;
+
   /** Balta sallama: kaldır, indir (darbe anında onImpact), geri çek. */
   swingAxe(onImpact: () => void): void {
     this.wake(true);
@@ -233,6 +243,7 @@ export class Player {
     this.head.rotation.set(p.head[0] * k, p.head[1] * k, p.head[2] * k);
     this.hop.rotation.x = p.body[0] * k;
     this.body.rotation.z = p.body[1] * k;
+    this.armR.position.y = 0.98 + p.reach * 0.17 * k;
     if (this.hatMesh) this.hatMesh.rotation.z = p.hat * k;
     this.face.yawn = p.yawn * k;
   }
@@ -307,6 +318,9 @@ export class Player {
     this.basket.rotation.z = Math.sin(this.walkPhase) * 0.08 * m;
 
     const p = this.relax(dt, moving), k = this.loose.k;
+    if (moving || !this.attentive) this.gazeTo = 0;
+    this.gaze += (this.gazeTo - this.gaze) * Math.min(1, 9 * dt);
+    this.head.rotation.y = this.gaze + (p ? p.head[1] * k : 0);
     if (p) {
       this.armL.rotation.x += p.armL[0] * k;
       this.armR.rotation.x += p.armR[0] * k;
