@@ -136,5 +136,5 @@ Bütün yeni modeller bir araya gelince oyun baştan gezildi. Araçlar:
 | C | Tek sözcük alt satıra düşen ipucu ve bildirimler. | `styles.css` | Düzeltildi: satırlar dengeli bölünür. |
 | B | Yan tutulan telefonda ekim şeridi baştan açılıyor, ana eylem (en sağdaki büyük düğme) ekran dışında kalıyordu. | `hud.placeActions` | Düzeltildi: şerit ana eylemi gösterecek biçimde açılır; oyuncu kaydırdıysa yerinde kalır. `ekran.mjs` ölçer. |
 | B | Rehber "boş tarlaya buğday ek" derken büyük düğme son ekileni (havucu) gösteriyordu; hızlı basan oyuncu yanlış ekini ekip duruyordu. | `main.ts` `contextFor` | Düzeltildi: görevin ya da siparişin istediği ekin öne geçer. |
-| C | Bütün tarlalar başka ekinle doluyken ok kayboluyor; 4. görevden sonra sepet dolunca ok pazarı gösteriyor ama nedeni yazmıyordu. | `main.ts` `guide` | Düzeltildi: "Tarlalar dolu · 12 sn sonra hasat et", "Sepetin doldu! Pazarda sat". |
+| C | Bütün tarlalar başka ekinle doluyken ok kayboluyor; 4. görevden sonra sepet dolunca ok pazarı gösteriyor ama nedeni yazmıyordu. | `main.ts` `guide` | Düzeltildi: "Tarlalar dolu · 12 sn sonra hasat et", "Olgun ekini hasat et, tarla boşalsın", "Sepetin doldu! Pazarda sat". |
 | C | 360 piksellik telefonda bildirim konuşma kartının sözünü örtüyordu. | `hud.liftToasts` | Düzeltildi: konuşurken bildirim yukarı kayar. |

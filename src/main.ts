@@ -1290,7 +1290,7 @@ async function boot(): Promise<void> {
         // Bölüm kartı da açılacaksa seviye kartı, oyuncu onu okurken kaybolmasın.
         // Büyük yenilikler önce; fazlası için Defter'deki Yol sekmesine yönlendir.
         const sorted = [...all].sort((a, b) => Number(!!b.major) - Number(!!a.major));
-        const shown = sorted.length > 4 ? [...sorted.slice(0, 3), { icon: ICONS.book, text: `+${sorted.length - 3} yenilik daha · Defter'de <b>Yol</b>` }] : sorted;
+        const shown = sorted.length > 4 ? [...sorted.slice(0, 3), { icon: ICONS.book, text: `+${sorted.length - 3} yenilik daha\u00a0· Defter'de <b>Yol</b>` }] : sorted;
         hud.levelCard(p.level, shown, p.chapter ? 9000 : 4200, p.ups);
         if (p.chapter) {
           const chap = p.chapter;
@@ -1780,16 +1780,18 @@ async function boot(): Promise<void> {
     const cropPlot = (crop: string, need = 0): Route => {
       const name = CROP_BY_ID[crop]?.name ?? itemLabel(crop);
       const r = plotPh.findIndex((p) => p.kind === 'ripe' && p.cropId === crop);
-      if (r >= 0) return { dest: PLOT_POSITIONS[r], y: 2.4, in: 'out' as Where, tip: `${name} hasat et, sepette biriktir` };
+      if (r >= 0) return { dest: PLOT_POSITIONS[r], y: 2.4, in: 'out', tip: `${name} hasat et, sepette biriktir` };
       const g = soonest(crop);
       const coming = plotPh.filter((p) => p.kind === 'growing' && p.cropId === crop).length * (CROP_BY_ID[crop] ? harvestYield(s, crop) : 0);
       const enough = (s.basket[crop] ?? 0) + coming >= need;
-      if (g && (enough || empty < 0)) return { dest: PLOT_POSITIONS[g.i], y: 2.4, in: 'out' as Where, tip: `${name} büyüyor · ${g.text} sonra hasat et` };
-      if (empty >= 0) return { dest: PLOT_POSITIONS[empty], y: 2.4, in: 'out' as Where, tip: `Boş tarlaya ${name.toLocaleLowerCase('tr')} ek`, sow: crop };
-      // Bütün tarlalar başka ekinle dolu: olgunu topla ya da ilk olgunlaşacağın yanında bekle.
+      const sow: Route = { dest: empty >= 0 ? PLOT_POSITIONS[empty] : null, y: 2.4, in: 'out', tip: `Boş tarlaya ${name.toLocaleLowerCase('tr')} ek`, sow: crop };
+      if (!enough && empty >= 0) return sow;
+      // Yer yok ama başka bir ekin olgun: onu topla ki tarla boşalsın.
+      if (ripe >= 0 && (!enough || (!g && empty < 0))) return { dest: plotTarget, y: 2.4, in: 'out', tip: 'Olgun ekini hasat et, tarla boşalsın' };
+      if (g) return { dest: PLOT_POSITIONS[g.i], y: 2.4, in: 'out', tip: `${name} büyüyor · ${g.text} sonra hasat et` };
+      if (empty >= 0) return sow;
       const f = soonest();
-      return ripe >= 0 ? { dest: plotTarget, y: 2.4, in: 'out', tip: 'Olgun ekini hasat et, tarla boşalsın' }
-        : { dest: f ? PLOT_POSITIONS[f.i] : null, y: 2.4, in: 'out', tip: f ? `Tarlalar dolu · ${f.text} sonra hasat et` : undefined };
+      return { dest: f ? PLOT_POSITIONS[f.i] : null, y: 2.4, in: 'out', tip: f ? `Tarlalar dolu · ${f.text} sonra hasat et` : undefined };
     };
     const ripe = plotPh.findIndex((p) => p.kind === 'ripe');
     const empty = plotPh.findIndex((p) => p.kind === 'empty');
