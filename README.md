@@ -217,6 +217,7 @@ Modeller `tools/blender` altındaki Python betikleriyle Blender'da kurulur ve he
 bash tools/blender/setup.sh            # Blender 5.3.1 (~/.blender-env; Python 3.13 ister)
 ~/.blender-env/bin/python tools/blender/prev.py house onizleme 0,45   # tek modülün önizlemesi (yön,eğim)
 npm run models                         # hepsini üretir (tek modül: npm run models -- crops)
+npm run koyluler                       # panodaki köylü portrelerini yeniden çeker (villagers.py değişince)
 npm run build && npm run look -- summer   # oyundan ekran görüntüleri
 npm run look -- models=house,h_door       # modelleri oyunun ışığında yan yana gösterir
 ```

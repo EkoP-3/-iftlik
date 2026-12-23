@@ -3,7 +3,7 @@ import type { Mood } from '../data/quests';
 import type { Wearable } from '../data/wearables';
 import { Figure, type FigureId } from '../world/figure';
 import { Player } from '../world/player';
-import { outlineUniforms } from './outline';
+import { buildStudio, takeShot, type Frame, type Studio } from './studio';
 
 /**
  * 3B portreler: konuşma paneli, görev yuvarlakları ve Defter'deki yüzler, dünyadaki modelin kendisinden çekilir
@@ -14,11 +14,7 @@ import { outlineUniforms } from './outline';
 export type Who = FigureId | 'you';
 interface Shot { key: string; who: Who; mood: Mood; worn: readonly Wearable[]; hat: string; bg: string; urgent: boolean; tries: number }
 
-/** Kenar uzunluğu (piksel). En büyük kullanım 92 birim: 3x ekranda 276 piksel. */
-const SIZE = 288;
-
-/** Kadraj: bakılan yükseklik, görünen yarı yükseklik, gövdenin yana dönüşü. */
-const FRAME: Record<Who, [y: number, half: number, yaw: number]> = {
+const FRAME: Record<Who, Frame> = {
   you: [1.40, 0.76, -0.16],
   nine: [1.27, 0.68, -0.14],
   diken: [1.03, 0.61, -0.16],
@@ -74,121 +70,28 @@ export function prefetchPortraits(fn: () => void): void {
 /** Test ve hata ayıklama: hazır portreler. */
 export const portraitCache = (): ReadonlyMap<string, string> => done;
 
-interface Studio { scene: THREE.Scene; camera: THREE.PerspectiveCamera; subjects: Map<Who, Figure | Player>; canvas: HTMLCanvasElement }
+const subjects = new Map<Who, Figure | Player>();
 let studio: Studio | null = null;
 
-/** Işık türleri dış dünyayla aynıdır (gök + gölgeli güneş + sis): materyal yeniden derlenmez. */
-function buildStudio(): Studio {
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xffffff, 900, 1000);
-  scene.add(new THREE.HemisphereLight(0xf4f4ff, 0xe9cdb8, 1.75));
-  const sun = new THREE.DirectionalLight(0xfff0dc, 1.75);
-  sun.position.set(-2.2, 3.4, 5.2);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.radius = 2.6;
-  sun.shadow.bias = -0.0008;
-  sun.shadow.normalBias = 0.03;
-  const c = sun.shadow.camera;
-  c.left = -1.5; c.right = 1.5; c.top = 1.5; c.bottom = -1.5; c.near = 1; c.far = 12;
-  sun.target.position.set(0, 0.95, 0);
-  scene.add(sun, sun.target);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIZE;
-  return { scene, camera: new THREE.PerspectiveCamera(22, 1, 0.5, 30), subjects: new Map(), canvas };
-}
-
 function subject(st: Studio, s: Shot): Figure | Player {
-  let f = st.subjects.get(s.who);
+  let f = subjects.get(s.who);
   if (!f) {
     f = s.who === 'you' ? new Player() : new Figure(s.who);
     f.root.userData.hero = true; // düşük kalitede de kontur
-    st.subjects.set(s.who, f);
+    subjects.set(s.who, f);
     st.scene.add(f.root);
   }
   if (f instanceof Player) f.setHat(s.hat || 'straw');
   else f.setWorn(s.worn);
   f.freeze(s.mood);
-  for (const o of st.subjects.values()) o.root.visible = o === f;
+  for (const o of subjects.values()) o.root.visible = o === f;
   return f;
 }
 
-const view4 = new THREE.Vector4(), scissor4 = new THREE.Vector4();
-
 function shoot(renderer: THREE.WebGLRenderer, draw: (scene: THREE.Object3D, camera: THREE.Camera) => void, s: Shot): boolean {
+  if (Math.min(renderer.domElement.width, renderer.domElement.height) < 64) return false;
   const st = (studio ??= buildStudio());
-  const el = renderer.domElement;
-  const n = Math.min(SIZE, el.width, el.height), pr = renderer.getPixelRatio();
-  if (n < 64) return false;
-  const f = subject(st, s);
-  const [y, half, yaw] = FRAME[s.who];
-  f.root.rotation.y = yaw;
-  const cam = st.camera, dist = half / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-  cam.position.set(0, y + dist * 0.1, dist);
-  cam.lookAt(0, y, 0);
-
-  renderer.getViewport(view4);
-  renderer.getScissor(scissor4);
-  const test = renderer.getScissorTest();
-  const res = outlineUniforms.uRes.value.clone(), px = outlineUniforms.uPx.value;
-  renderer.setViewport(0, 0, n / pr, n / pr);
-  renderer.setScissor(0, 0, n / pr, n / pr);
-  renderer.setScissorTest(true);
-  // Kontur piksel kalınlığındadır: çekim boyutuna göre ayarlanır.
-  outlineUniforms.uRes.value.set(n, n);
-  outlineUniforms.uPx.value = (1.7 * n) / 256;
-  let ok = false;
-  try {
-    draw(st.scene, cam);
-    const g = st.canvas.getContext('2d');
-    if (g && !renderer.getContext().isContextLost()) {
-      backdrop(g, s.bg);
-      g.drawImage(el, 0, el.height - n, n, n, 0, 0, SIZE, SIZE);
-      extras(g, s.mood);
-      ok = true;
-    }
-  } finally {
-    outlineUniforms.uRes.value.copy(res);
-    outlineUniforms.uPx.value = px;
-    renderer.setViewport(view4);
-    renderer.setScissor(scissor4);
-    renderer.setScissorTest(test);
-  }
-  return ok;
-}
-
-/** Yumuşak renkli fon: ortası aydınlık, kenarı kişinin rengi. */
-function backdrop(g: CanvasRenderingContext2D, bg: string): void {
-  const deep = `#${new THREE.Color(bg).lerp(new THREE.Color(0xc9a58c), 0.3).getHexString()}`;
-  const r = g.createRadialGradient(SIZE * 0.42, SIZE * 0.36, SIZE * 0.05, SIZE * 0.5, SIZE * 0.5, SIZE * 0.72);
-  r.addColorStop(0, '#ffffff');
-  r.addColorStop(0.45, bg);
-  r.addColorStop(1, deep);
-  g.fillStyle = r;
-  g.fillRect(0, 0, SIZE, SIZE);
-}
-
-/** Duygu süsleri: sevgide iki kalp, üzgünde damla. */
-function extras(g: CanvasRenderingContext2D, mood: Mood): void {
-  const k = SIZE / 100;
-  const heart = (x: number, y: number, r: number, a: number) => {
-    g.save();
-    g.translate(x * k, y * k);
-    g.rotate(a);
-    g.scale(r * k, r * k);
-    g.beginPath();
-    g.moveTo(0, 0.95);
-    g.bezierCurveTo(-1.5, -0.1, -0.95, -1.15, 0, -0.45);
-    g.bezierCurveTo(0.95, -1.15, 1.5, -0.1, 0, 0.95);
-    g.fillStyle = '#ff6b8a';
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = 0.34;
-    g.lineJoin = 'round';
-    g.stroke();
-    g.fill();
-    g.restore();
-  };
-  if (mood === 'love') { heart(83, 27, 6.2, 0.22); heart(16, 36, 4.6, -0.25); }
+  return takeShot(st, renderer, draw, subject(st, s).root, FRAME[s.who], s.bg, s.mood);
 }
 
 /** Safari webp yazamaz (png verir, büyük olur): orada jpeg. */

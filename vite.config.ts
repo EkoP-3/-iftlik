@@ -11,6 +11,8 @@ export default defineConfig({
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1200,
+    // Model paketi ayrı parçadır; adı alt çizgiyle başlamasın (bazı barındırıcılar öyle dosyaları sunmaz).
+    rollupOptions: { output: { chunkFileNames: (c) => (c.name.includes('models') ? 'assets/modeller-[hash].js' : 'assets/[name]-[hash].js') } },
   },
   test: {
     include: ['tests/unit/**/*.test.ts'],
