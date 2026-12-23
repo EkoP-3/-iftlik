@@ -133,6 +133,17 @@ export function cropAvailable(s: GameState, cropId: string, ms: number): boolean
 
 export const seasonDef = (s: GameState, ms: number) => SEASONS[seasonOf(s, ms)];
 
+/**
+ * Tohumun şu anki bedeli. Kesesinde bir buğday tohumluk altın bile kalmayan oyuncuya buğday bedavadır:
+ * son altınını dükkânda harcayan yeni oyuncu ekemez, ekemeyince kazanamaz ve oyun orada kilitlenirdi.
+ */
+export function seedCost(s: GameState, cropId: string): number {
+  const cost = CROP_BY_ID[cropId].seedCost;
+  return cropId === FREE_SEED && s.coins < cost ? 0 : cost;
+}
+/** Parasız kalana verilen tohum. */
+export const FREE_SEED = 'wheat';
+
 /** Atölyenin üretim yuvası (sıra uzunluğu). */
 export function factorySlots(s: GameState, id: FactoryId): number {
   return FACTORY_BY_ID[id].slots + heartCraftSlots(s);
@@ -162,6 +173,18 @@ export function upgradeCost(id: UpgradeId, currentLevel: number): number {
 /** Güçlendirmenin sıradaki kademesi için gereken oyuncu seviyesi (son kademedeyse null). */
 export function upgradeLevelNeed(id: UpgradeId, currentLevel: number): number | null {
   return UPGRADE_BY_ID[id].tiers[currentLevel]?.level ?? null;
+}
+
+/** Güçlendirmenin sıradaki kademesi şu anki seviyede alınabilir mi (paradan bağımsız)? */
+export function upgradeOpen(s: GameState, id: UpgradeId): boolean {
+  const need = upgradeLevelNeed(id, s.upgrades[id]);
+  return need !== null && need <= s.level;
+}
+
+/** Seviyesi açık en ucuz güçlendirmenin fiyatı; alınabilecek bir şey yoksa null. */
+export function cheapestUpgrade(s: GameState): number | null {
+  const open = (Object.keys(UPGRADE_BY_ID) as UpgradeId[]).filter((id) => upgradeOpen(s, id));
+  return open.length ? Math.min(...open.map((id) => upgradeCost(id, s.upgrades[id]))) : null;
 }
 
 export type PlotPhase =

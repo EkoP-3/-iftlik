@@ -29,7 +29,7 @@ const CROP_ICON: Record<string, IconName> = {
   wheat: 'wheat', carrot: 'carrot', corn: 'corn', strawberry: 'strawberry', sunflower: 'sunflower', lavender: 'lavender',
 };
 const UP_ICON: Record<string, IconName> = { speed: 'bolt', basket: 'basket', growth: 'sprout', yield: 'harvest' };
-const FACTORY_ICON: Record<string, IconName> = { mill: 'mill', bakery: 'bakery' };
+const FACTORY_ICON: Record<string, IconName> = { mill: 'mill', bakery: 'bakery', creamery: 'creamery', jam: 'jam' };
 const ordinal = (n: number) => `${n}.`;
 
 /** Bir seviyede açılan her şey (büyükler önce). 1. seviye oyunun başıdır. */
@@ -47,7 +47,7 @@ export function levelUnlocks(level: number): Unlock[] {
   ROOT_TIER_LEVELS.forEach((l, i) => { if (i > 0 && l === level) add('root', `Kalbin kökleri ${i + 1}. basamak`); });
   for (const f of FACTORIES) if (f.level === level) add(FACTORY_ICON[f.id] ?? 'mill', `${f.name} (Arka Vadi)`, true);
   if (level === BOARD_UNLOCK_LEVEL) add('board', 'Sipariş panosu', true);
-  if (level === TRADER_LEVEL) add('trader', 'Gezgin tüccar Çıngıl', true);
+  if (level === TRADER_LEVEL) add('trader', 'Tüccar Çıngıl', true);
   if (level === FEST_LEVEL) add('tent', 'Ayın festivali', true);
   if (level === WEEK_LEVEL) add('chest', 'Haftalık Hasat Şenliği', true);
   if (level === LOGIN_LEVEL) add('calendar', 'Giriş takvimi', true);

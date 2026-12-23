@@ -26,7 +26,7 @@ export const HELP: Record<FriendId, { kind: HelpKind; text: string; done: string
   virak: { kind: 'harvest', text: 'Her gün olgun tarlalarını hasat edip yeniden eker', done: 'zıplaya zıplaya tarlanı hasat etti' },
   bilge: { kind: 'harvest', text: 'Her gün olgun tarlalarını hasat edip yeniden eker', done: 'gece nöbetinde tarlanı hasat etti' },
   findik: { kind: 'chop', text: 'Her gün korudan senin için ağaç keser', done: 'korudan senin için ağaç kesti' },
-  mirnav: { kind: 'animals', text: 'Her gün kümesten yumurta, ahırdan süt toplar', done: 'kümesten ve ahırdan topladı' },
+  mirnav: { kind: 'animals', text: 'Her gün kümesten yumurta, mandıradan süt toplar', done: 'kümesi ve mandırayı dolaşıp ürünleri topladı' },
 };
 /** Bir yardımda en fazla kaç tarla / ağaç. */
 export const HELP_PLOTS = 4;
@@ -72,7 +72,7 @@ export const FRIENDS: Record<FriendId, FriendDef> = {
     react: {
       loved: 'Ooo, bayıldım! Bunu çantamın en güvenli gözüne koyuyorum!',
       liked: 'Teşekkürler! Yolda atıştırırım, çok iyi gelir.',
-      neutral: 'Olur, teşekkürler. Postanede birine veririm belki.',
+      neutral: 'Sağ ol! Postanede belki birinin işine yarar.',
       disliked: 'Iıı... Bu bana pek göre değil ama düşündüğün için sağ ol.',
     },
     scenes: [
@@ -94,13 +94,13 @@ export const FRIENDS: Record<FriendId, FriendDef> = {
     react: {
       loved: 'Aman tatlım, bayıldım! Kulaklarım sevinçten dikildi bak!',
       liked: 'Ne incesin! Akşam çayımın yanına çok yakışır.',
-      neutral: 'Olur, teşekkürler canım. Bir köşeye koyayım.',
+      neutral: 'Zahmet etmişsin canım. Sepetimin yanına koyayım.',
       disliked: 'Hı... Bu biraz dişime takılır ama yine de sağ ol tatlım.',
     },
     scenes: [
-      ['Nane ile gençken iki tavşan gibi koşardık. Şimdi o koşuyor, ben örüyorum!', 'Seni görünce o günler aklıma geliyor tatlım.'],
-      ['Sana her gün ufak bir örgü kesesi bırakacağım, içinde birkaç kuruş.', 'Nine\'ne söyleme ama, o da isterse kıskanır!'],
-      ['Al bakalım, sana pembe bir fiyonk ördüm! Başına tak da göreyim.', 'Aaa, ne yakıştı! Tıpkı Nane\'nin gençliği!'],
+      ['Nane ile gençken iki tavşan gibi koşardık. Şimdi o çay demliyor, ben örüyorum!', 'Seni görünce o günler aklıma geliyor tatlım.'],
+      ['Sana her gün ufak bir örgü kesesi bırakacağım, içinde birkaç kuruş.', 'Nane\'ye söyleme ama; kesesiz kaldı diye kıskanır!'],
+      ['Sana pembe bir fiyonk ördüm! Nane\'nin gençliğinde de aynısı vardı.', 'Tak bakalım başına, bir göreyim!'],
       ['Atölyecilere örgü önlükler ördüm, artık daha çabuk çalışıyorlar.', 'Bundan sonra atölyelerin biraz daha hızlı, söylemedi deme!'],
       ['Seni torunum gibi seviyorum, biliyorsun değil mi?', 'Can dostum oldun! Keseler artık iki kat dolu.'],
     ],
@@ -112,11 +112,11 @@ export const FRIENDS: Record<FriendId, FriendDef> = {
     dislikes: ['flour', 'egg'],
     daily: { coins: 60 }, dailyText: 'yol harçlığı',
     hat: 'tophat',
-    perk: 'trader', perkText: 'Gezgin tüccar Çıngıl %15 indirim yapar',
+    perk: 'trader', perkText: 'Tüccar Çıngıl %15 indirim yapar',
     react: {
       loved: 'Vıraaak! Bayıldım! Bunu hiçbir adada bulamazsın!',
       liked: 'Güzel mal! Gözüm tuttu, teşekkürler.',
-      neutral: 'Olur, teşekkürler. Bir sonraki adada takas ederim.',
+      neutral: 'Hmm, bir sonraki adada bunu bir şeyle takas ederim. Sağ ol!',
       disliked: 'Vırk... Bu benim bavuluma girmez ama yine de sağ ol.',
     },
     scenes: [
@@ -136,9 +136,9 @@ export const FRIENDS: Record<FriendId, FriendDef> = {
     hat: 'leafcrown',
     perk: 'wood', perkText: 'Her ağaçtan 1 fazla odun çıkar',
     react: {
-      loved: 'Ohooo! Bayıldım! Kış için yanaklarıma saklıyorum!',
+      loved: 'Ohooo! Bayıldım! Bir lokmada bitirmemek için kendimi zor tutuyorum!',
       liked: 'Eline sağlık, güzel bir azık oldu.',
-      neutral: 'Olur, teşekkürler. Kulübede dursun.',
+      neutral: 'Eyvallah dostum. Kulübede dursun, lazım olur.',
       disliked: 'Hmm... Bu pek benlik değil ama emeğine sağlık.',
     },
     scenes: [
@@ -158,15 +158,15 @@ export const FRIENDS: Record<FriendId, FriendDef> = {
     hat: 'mortar',
     perk: 'questXp', perkText: 'Ricalardan %20 fazla XP kazanırsın',
     react: {
-      loved: 'Huu huu! Bayıldım! Bilgelik de karın doyurmaz, bu doyurur!',
+      loved: 'Huu huu! Bayıldım! Kitap karın doyurmuyor, bu doyuruyor!',
       liked: 'Hoş bir düşünce. Teşekkür ederim, genç çiftçi.',
-      neutral: 'Olur, teşekkürler. Kitaplarımın yanına koyayım.',
+      neutral: 'Huu. Her şeyin bir yeri vardır. Kitaplarımın yanına koyayım.',
       disliked: 'Huu... Bu bana ağır gelir ama niyetin güzel.',
     },
     scenes: [
       ['Deden ile yıldızlara isim verirdik. Birine senin adını da vermiştik, bilmezsin.', 'Huu huu. Şimdi öğrendin.'],
       ['Her gün sana bir öğüt vereceğim. Öğüt dinleyen çiftçi tecrübe kazanır.', 'İlk öğüt: Toprağı acele ettirme.'],
-      ['Al, eski bilgin kepim. Deden de bunu takmıştı mezun olduğu gün.', 'Sana çok yakıştı. Huu.'],
+      ['Al, eski bilgin kepim. Deden de bunu takmıştı, yıldızları ezberlediği gün.', 'Şimdi sıra sende. Huu.'],
       ['Ricaları nasıl dinlemen gerektiğini öğrettim sana, fark ettin mi?', 'Bundan sonra her ricadan daha çok şey öğreneceksin.'],
       ['Bilgelik, iyi bir dostu tanımaktır. Ben tanıdım.', 'Can dostum! Öğütlerim artık iki katı.'],
     ],
@@ -181,8 +181,8 @@ export const FRIENDS: Record<FriendId, FriendDef> = {
     perk: 'album', perkText: 'Nadir eşyalar 1,5 kat daha sık çıkar',
     react: {
       loved: 'Mırrr! Bayıldım! Bunu bıyıklarıma kadar seviyorum!',
-      liked: 'Mır mır, teşekkürler! Patilerimi yalayacağım.',
-      neutral: 'Olur, teşekkürler. Bir kenara koyarım, belki.',
+      liked: 'Mır mır, nefis! Patilerimi yalaya yalaya yiyeceğim.',
+      neutral: 'Mır... Koklarım, bakarım, belki sonra.',
       disliked: 'Pıf... Bu bana göre değil ama kızmadım, mır.',
     },
     scenes: [

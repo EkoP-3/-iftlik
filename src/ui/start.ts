@@ -48,7 +48,7 @@ export function chooseSlot(root: HTMLElement, testWasReset: boolean): Promise<{ 
             ${test ? '<button class="buy small cant" data-fresh>Sıfırdan</button>' : ''}
           </div>
         </div>
-        <p class="start-note">Test kaydı her güncellemede sıfırlanır. "Oyunum" hiç silinmez. İkisinde de sol üstteki ${ICONS.wrench} ile admin paneli açılır.</p>
+        <p class="start-note">"Oyunum" hiç silinmez. Test kaydı her güncellemede sıfırlanır; sol üstteki ${ICONS.wrench} test araçları yalnız ondadır.</p>
       </div>`;
     root.appendChild(el);
     const done = (slot: Slot, fresh: boolean) => {

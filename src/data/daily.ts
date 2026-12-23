@@ -1,7 +1,7 @@
 /**
  * Günlük ritim:
  * - Giriş takvimi: 7 günlük ödül şeridi. Gün kaçırılırsa sıfırlanmaz, kaldığı yerden devam eder.
- * - Gezgin tüccar Çıngıl: günde iki kez, ikişer saatlik ziyaretle pazarın yanına gelir; her ziyarette 3 teklif.
+ * - Tüccar Çıngıl: günde iki kez, ikişer saatlik ziyaretle pazarın yanına gelir; her ziyarette 3 teklif.
  * - Hasat Şenliği: her pazartesi 8 görevlik haftalık liste, puan çubuğu ve 3 sandık.
  */
 import type { CritterLook } from './guests';
@@ -24,7 +24,7 @@ export const WEEK_LEVEL = 10;
 export const TRADER_LEVEL = 5;
 /** Ziyaret süresi (saat). */
 export const TRADER_HOURS = 2;
-export const TRADER_NAME = 'Gezgin Çıngıl';
+export const TRADER_NAME = 'Tüccar Çıngıl';
 /** Çıngıl: sırt çantalı, atkılı bir rakun. */
 export const TRADER_LOOK: CritterLook = {
   body: 0x9aa4b0, belly: 0xf4f0ea, ear: 'pointy', snout: 'round', tail: 'puff', acc: 'scarf', accColor: 0xffc43d, scale: 0.9, bg: '#eef3ff',
