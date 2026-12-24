@@ -3,12 +3,12 @@ import { BEACH_OUT, buildBeach, buildFloes, buildWater } from './water';
 import { bendNear } from './ambient';
 import { setSurf, tagWood } from '../render/surfaces';
 import { seasonLook, thaw } from './season';
-import { G, merge, part, seeded, vcMesh, worldMesh } from '../render/build';
+import { merge, seeded, vcMesh, worldMesh } from '../render/build';
 import { outdoorContact } from '../render/contact';
 import { Flock } from '../render/flock';
 import { groundToon } from '../render/ground';
 import { derive, placed } from '../render/lod';
-import { hasModel, modelGeo } from '../render/models';
+import { modelGeo } from '../render/models';
 import { peekable } from '../render/peek';
 import { toon, worldToon } from '../render/toon';
 import { bushGeometry, decorTree } from './trees';
@@ -54,13 +54,6 @@ export function sign(text: string, bg: string, fg = '#ffffff'): THREE.Mesh {
   return m;
 }
 
-function cloud(r: () => number): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const n = 3 + Math.floor(r() * 3);
-  for (let i = 0; i < n; i++) parts.push(part(G.sphereLow, 0xffffff, [i * 0.9 - n * 0.45, r() * 0.4, r() * 0.6], [0, 0, 0], 0.8 + r() * 0.6));
-  return merge(parts);
-}
-
 export interface Environment {
   group: THREE.Group;
   obstacles: Obstacle[];
@@ -81,13 +74,11 @@ export function islandTop(R: number, seg: number, color: number, valley = false)
   return m;
 }
 
-/** Patika taşları: tek geometri. Model varsa dört ayrı taş, yoksa düz yuvarlaklar. */
+/** Patika taşları: tek geometri. Dört ayrı taş modeli karışık döşenir. */
 export function pathMesh(points: [number, number][], r: () => number): THREE.Mesh {
-  const parts = points.map(([x, z]) => (hasModel('path_stone_0')
-    ? derive(modelGeo(`path_stone_${Math.floor(r() * 4)}`), (g) => g.applyMatrix4(new THREE.Matrix4().compose(
+  const parts = points.map(([x, z]) => derive(modelGeo(`path_stone_${Math.floor(r() * 4)}`), (g) => g.applyMatrix4(new THREE.Matrix4().compose(
       new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, r() * 6.28),
-      new THREE.Vector3(0.92 + r() * 0.2, 1, 0.9 + r() * 0.18))))
-    : part(G.cylinder, 0xf3e2b8, [x, 0.02, z], [0, r() * 3, 0], [0.55 + r() * 0.15, 0.05, 0.45 + r() * 0.15])));
+      new THREE.Vector3(0.92 + r() * 0.2, 1, 0.9 + r() * 0.18)))));
   const g = merge(parts);
   if (g.getAttribute('surf')) setSurf(g, 'stone');
   const m = vcMesh(g, worldToon({ rim: 0.1, snow: 0.55 }));
@@ -98,7 +89,6 @@ export function pathMesh(points: [number, number][], r: () => number): THREE.Mes
 /** Alçak tahta çit: köşe noktaları arasında direk ve kirişler, tek geometri. post: direk aralığı. */
 export function fenceGeometry(lines: [x0: number, z0: number, x1: number, z1: number, posts: number][], white = false): THREE.BufferGeometry {
   const k = white ? 'fence_white_' : 'fence_';
-  const model = hasModel(`${k}post`) && hasModel(`${k}rail`);
   const parts: THREE.BufferGeometry[] = [];
   const done = new Set<string>();
   const r = seeded(31);
@@ -109,16 +99,14 @@ export function fenceGeometry(lines: [x0: number, z0: number, x1: number, z1: nu
       const key = `${x.toFixed(2)},${z.toFixed(2)}`;
       if (!done.has(key)) {
         done.add(key);
-        if (model) parts.push(placed(modelGeo(`${k}post`), x, 0, z, r() * 6.28, 0.95 + r() * 0.1));
-        else parts.push(part(G.cylinderLow, 0xd9a066, [x, 0.35, z], [0, 0, 0], [0.09, 0.7, 0.09]), part(G.sphereLow, 0xe8b47a, [x, 0.72, z], [0, 0, 0], 0.11));
+        parts.push(placed(modelGeo(`${k}post`), x, 0, z, r() * 6.28, 0.95 + r() * 0.1));
       }
       // Kiriş modeli 1 birim ve +x yönünde: her aralığa gerilir.
-      if (model && i < n) {
+      if (i < n) {
         parts.push(derive(modelGeo(`${k}rail`), (g) => g.applyMatrix4(new THREE.Matrix4().compose(
           new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, ry), new THREE.Vector3(len / n, 1, 1)))));
       }
     }
-    if (!model) parts.push(part(G.rbox, 0xe8b47a, [(x0 + x1) / 2, 0.48, (z0 + z1) / 2], [0, ry, 0], [len, 0.1, 0.08]));
   }
   const g = merge(parts);
   return g.getAttribute('surf') ? tagWood(g) : g;
@@ -140,43 +128,19 @@ export function flowerField(): THREE.InstancedMesh | null {
 }
 
 export function flowerFlocks(group: THREE.Object3D): (x: number, z: number, color: number, r: () => number) => void {
-  const n = hasModel('flower_0') ? 4 : 1;
+  const n = 4;
   const mat = bendNear(worldToon({ rim: 0, tintWhite: true, sway: 0.25 }), 0.3, 0.7, 0.25);
-  const fallback = () => {
-    const p: THREE.BufferGeometry[] = [part(G.cylinderLow, 0x5fae45, [0, 0.08, 0], [0, 0, 0], [0.014, 0.17, 0.014]), part(G.sphereLow, 0xffd23f, [0, 0.2, 0], [0, 0, 0], [0.045, 0.03, 0.045])];
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      p.push(part(PETAL, 0xffffff, [Math.cos(a) * 0.075, 0.185, Math.sin(a) * 0.075], [0, -a, 0.25], [0.062, 0.02, 0.045]));
-    }
-    return merge(p);
-  };
-  const flocks = Array.from({ length: n }, (_, i) => new Flock(hasModel('flower_0') ? modelGeo(`flower_${i}`) : fallback(), mat, { cast: false, far: 32, lowShare: 0.6 }));
+  const flocks = Array.from({ length: n }, (_, i) => new Flock(modelGeo(`flower_${i}`), mat, { cast: false, far: 32, lowShare: 0.6 }));
   for (const f of flocks) group.add(f.group);
   return (x, z, color, r) => {
     flowerSpots.push(new THREE.Vector3(x, 0, z));
     flocks[Math.floor(r() * n)].at(x, 0, z, r() * 6.28, 0.85 + r() * 0.5, color);
   };
 }
-const PETAL = new THREE.IcosahedronGeometry(1, 0);
-
-/** Çimen öbeği: ince, kıvrık yapraklar. */
-function tuftGeometry(r: () => number): THREE.BufferGeometry {
-  if (hasModel('grass_tuft')) return modelGeo('grass_tuft');
-  const blade = new THREE.ConeGeometry(1, 1, 3, 1, true);
-  const parts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + r() * 0.6;
-    const h = 0.22 + r() * 0.16;
-    const lean = 0.18 + r() * 0.22;
-    const ox = Math.cos(a) * 0.06, oz = Math.sin(a) * 0.06;
-    parts.push(part(blade, i % 2 ? 0xffffff : 0xe8f2d8, [ox + Math.cos(a) * lean * h * 0.5, h / 2, oz + Math.sin(a) * lean * h * 0.5], [Math.sin(a) * lean, 0, -Math.cos(a) * lean], [0.035, h, 0.035]));
-  }
-  return merge(parts);
-}
 
 /** Rüzgârda salınan çimen öbekleri. Kışın karın altından az sayıda, solgun çıkar. */
 export function grassTufts(grass: number, count: number, place: () => [number, number] | null, r: () => number): THREE.Group {
-  const f = new Flock(tuftGeometry(r), bendNear(toon(0xffffff, { vertexColors: true, rim: 0, sway: 0.9 }), 0.5, 0.75, 0.3), { cast: false, far: 30, lowShare: 0.45 });
+  const f = new Flock(modelGeo('grass_tuft'), bendNear(toon(0xffffff, { vertexColors: true, rim: 0, sway: 0.9 }), 0.5, 0.75, 0.3), { cast: false, far: 30, lowShare: 0.45 });
   f.group.name = 'tufts';
   const snowy = winter();
   const base = new THREE.Color(snowy ? 0xc3cf9e : grass);
@@ -211,7 +175,7 @@ export function fallenLeaves(group: THREE.Object3D, trees: [number, number][], r
   group.add(f.group);
 }
 
-/** Taş ve mantarlar (Blender modelleri varsa): taşlar boş çimene, mantarlar ağaç diplerine. */
+/** Taş ve mantarlar: taşlar boş çimene, mantarlar ağaç diplerine. */
 export function scatterExtras(group: THREE.Object3D, count: number, trees: [number, number][], place: (pad: number) => [number, number] | null, r: () => number): void {
   const flock = new Map<string, Flock>();
   const put = (name: string, x: number, z: number, s: number) => {
@@ -223,15 +187,13 @@ export function scatterExtras(group: THREE.Object3D, count: number, trees: [numb
     }
     f.at(x, 0, z, r() * 6, s);
   };
-  if (hasModel('rock_0')) {
-    for (let i = 0; i < count; i++) {
-      const p = place(0.7), s = 0.75 + r() * 0.5;
-      if (!p) continue;
-      put(`rock_${i % 3}`, p[0], p[1], s);
-      outdoorContact().add(p[0], p[1], 0.62 * s, 0.55 * s, 0, 0.6);
-    }
+  for (let i = 0; i < count; i++) {
+    const p = place(0.7), s = 0.75 + r() * 0.5;
+    if (!p) continue;
+    put(`rock_${i % 3}`, p[0], p[1], s);
+    outdoorContact().add(p[0], p[1], 0.62 * s, 0.55 * s, 0, 0.6);
   }
-  if (hasModel('mushroom_0') && !winter()) {
+  if (!winter()) {
     for (let i = 0; i < count && trees.length; i++) {
       const t = trees[Math.floor(r() * trees.length)], a = r() * Math.PI * 2, d = 0.95 + r() * 0.5;
       const x = t[0] + Math.cos(a) * d, z = t[1] + Math.sin(a) * d, s = 0.55 + r() * 0.35;
@@ -243,7 +205,7 @@ export function scatterExtras(group: THREE.Object3D, count: number, trees: [numb
 
 /** Bulut sürüsü: denizin üstünde alçakta süzülür. */
 function buildClouds(group: THREE.Object3D, r: () => number): THREE.Object3D[] {
-  const kinds = hasModel('cloud_0') ? [modelGeo('cloud_0'), modelGeo('cloud_1')] : [cloud(r), cloud(r)];
+  const kinds = [modelGeo('cloud_0'), modelGeo('cloud_1')];
   const flocks = kinds.map((g) => new Flock(g, toon(0xffffff, { vertexColors: true, rim: 0.5 }), { cast: false, receive: false }));
   for (const f of flocks) group.add(f.group);
   return Array.from({ length: 6 }, (_, i) => {
@@ -338,7 +300,8 @@ export function buildEnvironment(): Environment {
   obstacles.push(...Array.from({ length: 9 }, (_, i) => ({ x: fx0 + (i * (fx1 - fx0)) / 8, z: fz0 - 0.3, r: 0.5 })));
   obstacles.push(...Array.from({ length: 9 }, (_, i) => ({ x: fx1 + 0.3, z: fz0 + (i * (fz1 - fz0)) / 8, r: 0.5 })));
   // Direk başları: kuşlar buraya konar.
-  const top = hasModel('fence_post') ? (modelGeo('fence_post').boundingBox ?? new THREE.Box3().setFromBufferAttribute(modelGeo('fence_post').getAttribute('position') as THREE.BufferAttribute)).max.y : 0.8;
+  const post = modelGeo('fence_post');
+  const top = (post.boundingBox ?? new THREE.Box3().setFromBufferAttribute(post.getAttribute('position') as THREE.BufferAttribute)).max.y;
   const perches: THREE.Vector3[] = [];
   for (let i = 0; i <= 8; i++) {
     perches.push(new THREE.Vector3(fx0 + (i * (fx1 - fx0)) / 8, top, fz0));

@@ -6,7 +6,6 @@ import { Motes } from '../render/motes';
 import { Smoke } from '../render/smoke';
 import { toon } from '../render/toon';
 import type { Obstacle } from './environment';
-import { HEMI } from './mushroomHouse';
 import { Nine } from './nine';
 import { windowView } from './season';
 
@@ -98,7 +97,7 @@ export function buildInterior(): Interior {
   scene.add(photo);
 
   // Çay masası: teraryumun cam kubbesi ve demliğin buharı
-  const glass = new THREE.Mesh(HEMI, toon(0xdff6ff, { rim: 0.6, opacity: 0.35 }));
+  const glass = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2), toon(0xdff6ff, { rim: 0.6, opacity: 0.35 }));
   glass.scale.setScalar(0.26);
   glass.position.set(-2.7, 0.86, 1.58);
   const steam = new Smoke([-2.26, 1.24, 1.2], { rise: 0.75, size: 0.1, count: 3, speed: 0.22, alpha: 0.5 });

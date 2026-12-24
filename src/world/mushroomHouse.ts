@@ -7,47 +7,6 @@ import { Smoke } from '../render/smoke';
 import type { Obstacle } from './environment';
 import { HOUSE_POS } from './layout';
 
-/** Üst yarım küre (mantar şapkası, kubbe). */
-export const HEMI = new THREE.SphereGeometry(1, 22, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-
-const SPOT = 0xfff8ec;
-const STEM = 0xfff0d6;
-
-const STEM_H = 3.3;
-/** Gövdenin y yüksekliğindeki yarıçapı (alta doğru hafif şişkin). */
-export const stemR = (y: number) => 1.72 + 0.22 * Math.cos((y / STEM_H) * Math.PI * 0.9);
-
-const q = new THREE.Quaternion();
-const e = new THREE.Euler();
-/** Y ekseni verilen normale bakacak şekilde Euler açısı. */
-export function alignY(n: THREE.Vector3): [number, number, number] {
-  q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n.clone().normalize());
-  e.setFromQuaternion(q);
-  return [e.x, e.y, e.z];
-}
-
-/** Mantar şapkasındaki beyaz benekler. */
-export function capSpots(
-  parts: THREE.BufferGeometry[], r: () => number, cx: number, cy: number, cz: number,
-  rx: number, ry: number, count: number, size: number, color = SPOT,
-): void {
-  for (let i = 0; i < count; i++) {
-    const phi = 0.25 + r() * 1.1; // tepeden uzaklık
-    const th = r() * Math.PI * 2;
-    const n = new THREE.Vector3(Math.sin(phi) * Math.cos(th) / rx, Math.cos(phi) / ry, Math.sin(phi) * Math.sin(th) / rx);
-    const p: [number, number, number] = [cx + Math.sin(phi) * Math.cos(th) * rx, cy + Math.cos(phi) * ry, cz + Math.sin(phi) * Math.sin(th) * rx];
-    const s = size * (0.6 + r() * 0.6);
-    parts.push(part(G.sphereLow, color, p, alignY(n), [s, s * 0.32, s]));
-  }
-}
-
-/** Küçük süs mantarı. */
-export function tinyMushroom(parts: THREE.BufferGeometry[], x: number, z: number, s: number, cap: number, y = 0): void {
-  parts.push(part(G.cylinderLow, STEM, [x, y + 0.18 * s, z], [0, 0, 0], [0.09 * s, 0.36 * s, 0.09 * s]));
-  parts.push(part(HEMI, cap, [x, y + 0.32 * s, z], [0, 0, 0], [0.24 * s, 0.2 * s, 0.24 * s]));
-  parts.push(part(G.sphereLow, SPOT, [x + 0.08 * s, y + 0.47 * s, z + 0.05 * s], [0, 0, 0], [0.05 * s, 0.025 * s, 0.05 * s]));
-}
-
 export interface MushroomHouse {
   group: THREE.Group;
   obstacles: Obstacle[];

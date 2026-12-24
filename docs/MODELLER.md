@@ -7,6 +7,7 @@ Kısa kural: **oyunda görünen her şey `tools/blender/<modül>.py` içinde mod
 bash tools/blender/setup.sh                                             # bir kez (~/.blender-env)
 ~/.blender-env/bin/python tools/blender/prev.py crops /tmp/onizleme 20,35 180,20   # Cycles önizlemesi (yön,eğim)
 npm run models -- crops                                                 # src/assets/models/crops.glb
+npm run koyluler                                                        # panodaki 8 köylünün portresi (villagers.py değişince)
 npm run build && npm run look -- models=crop_wheat_3,crop_corn_3        # oyunun kendi ışığında
 ```
 - Modül `build()` ile **adlandırılmış** nesneler döndürür; isteğe bağlı `pose(objs)` yalnızca önizleme dizilişidir.

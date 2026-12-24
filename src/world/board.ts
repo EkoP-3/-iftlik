@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { tagWood } from '../render/surfaces';
 import { ease, squash, tween, tweenOn } from '../core/tween';
-import { G, merge, part, worldMesh } from '../render/build';
+import { worldMesh } from '../render/build';
 import { Flock } from '../render/flock';
-import { hasModel, modelGeo } from '../render/models';
+import { modelGeo } from '../render/models';
 import { worldToon } from '../render/toon';
 import { sign } from './environment';
 import { BOARD_POS } from './layout';
@@ -20,14 +19,7 @@ const bareEave = (_x: number, y: number, z: number): number => (y > 2.1 ? THREE.
 
 /** Üç kâğıt tek sürü: kâğıdın beyazı kopya rengiyle boyanır, yazı çizgileri ve raptiye kendi renginde kalır. */
 function noteFlock(): Flock {
-  const geo = hasModel('board_note') ? modelGeo('board_note') : merge([
-    part(G.rbox, 0xffffff, [0, -0.3, 0], [0, 0, 0], [0.56, 0.7, 0.03]),
-    part(G.box, 0x8a6a5a, [0, -0.2, 0.02], [0, 0, 0], [0.34, 0.035, 0.01]),
-    part(G.box, 0x8a6a5a, [0, -0.3, 0.02], [0, 0, 0], [0.3, 0.035, 0.01]),
-    part(G.box, 0x8a6a5a, [-0.04, -0.4, 0.02], [0, 0, 0], [0.24, 0.035, 0.01]),
-    part(G.sphereLow, 0xe8594f, [0, 0, 0.04], [0, 0, 0], 0.06),
-  ]);
-  return new Flock(geo, worldToon({ rim: 0.1, tintWhite: true }));
+  return new Flock(modelGeo('board_note'), worldToon({ rim: 0.1, tintWhite: true }));
 }
 
 /** Mantar panoya iğnelenmiş bir sipariş kâğıdı. */
@@ -73,30 +65,6 @@ class Note {
 }
 
 /** Pano, Blender modeli (`board`) yoksa. */
-function boardGeometry(): THREE.BufferGeometry {
-  const wood = 0xb5794a, woodLight = 0xd9a066, roof = 0xff6b6b;
-  const parts: THREE.BufferGeometry[] = [];
-  for (const x of [-1.25, 1.25]) {
-    parts.push(part(G.cylinderLow, wood, [x, 1.15, 0], [0, 0, 0], [0.11, 2.3, 0.11]));
-    parts.push(part(G.sphereLow, woodLight, [x, 2.32, 0], [0, 0, 0], 0.14));
-  }
-  parts.push(part(G.rboxSoft, wood, [0, 1.42, 0], [0, 0, 0], [2.55, 1.6, 0.16]));
-  parts.push(part(G.rbox, 0xf0c98e, [0, 1.42, 0.06], [0, 0, 0], [2.3, 1.38, 0.08]));
-  // Mantar yüzeyde minik noktalar
-  for (let i = 0; i < 14; i++) {
-    const x = -1.0 + ((i * 37) % 20) / 10, y = 0.85 + ((i * 53) % 11) / 10;
-    parts.push(part(G.sphereLow, 0xd9a066, [x, y, 0.1], [0, 0, 0], [0.03, 0.03, 0.01]));
-  }
-  // Çatı: iki eğimli, yuvarlak kenarlı levha
-  parts.push(part(G.rboxSoft, roof, [0, 2.52, 0.14], [-0.42, 0, 0], [3.0, 0.13, 0.72]));
-  parts.push(part(G.rboxSoft, 0xffffff, [0, 2.36, 0.48], [-0.42, 0, 0], [3.05, 0.06, 0.12]));
-  // Alttaki küçük raf ve sepet
-  parts.push(part(G.rbox, woodLight, [0, 0.52, 0.18], [0, 0, 0], [1.6, 0.08, 0.3]));
-  parts.push(part(G.cylinderLow, 0xc68a52, [-0.5, 0.66, 0.2], [0, 0, 0], [0.16, 0.2, 0.16]));
-  parts.push(part(G.sphereLow, 0xffd45c, [-0.5, 0.78, 0.2], [0, 0, 0], 0.11));
-  parts.push(part(G.sphereLow, 0xff8a2b, [0.45, 0.62, 0.2], [0, 0, 0], [0.12, 0.08, 0.12]));
-  return merge(parts);
-}
 
 /** Pazarın yanındaki sipariş panosu: iki direk, küçük çatı, mantar yüzey ve üç kâğıt. */
 export class BoardView {
@@ -106,7 +74,7 @@ export class BoardView {
   private readonly body = new THREE.Group();
 
   constructor() {
-    this.body.add(worldMesh(hasModel('board') ? thaw(modelGeo('board'), bareEave) : tagWood(boardGeometry()), { hides: true }));
+    this.body.add(worldMesh(thaw(modelGeo('board'), bareEave), { hides: true }));
 
     const s = sign('SİPARİŞ', '#ffb35c');
     s.scale.setScalar(0.62);
