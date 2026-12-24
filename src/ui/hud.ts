@@ -179,7 +179,8 @@ export class Hud {
     this.inset = { top: px(c.top) - 2, left: px(c.left) - 4, right: px(c.right) - 4, bottom: 8 + (px(c.top) > 12 ? 20 : 0) };
     const list = this.el.quest;
     const under = this.questsVisible && list.firstElementChild ? list : list.previousElementSibling!;
-    this.el.toasts.style.setProperty('--col-right', `${Math.round(under.getBoundingClientRect().right + 10)}px`);
+    const right = Math.max(under.getBoundingClientRect().right, this.root.querySelector('.level')?.getBoundingClientRect().right ?? 0);
+    this.el.toasts.style.setProperty('--col-right', `${Math.round(right + 10)}px`);
     this.el.toasts.style.setProperty('--toast-top', `${Math.round(under.getBoundingClientRect().bottom + 8)}px`);
     this.blocksAt = -1e9;
   }
