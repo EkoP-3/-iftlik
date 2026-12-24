@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { pass } from './lod';
 import { smoothShadows } from './shadow';
-import { isLowGraphics } from './surfaces';
+import { setOutlineResolution } from './outline';
+import { qualityTier, TIER_RATIO } from './quality';
 
 /**
  * Çizim öncesi ortak hazırlık: her karede bir kez, sahne çizilmeden hemen önce kamera bilgisi çıkarılır, ayrıntı kademesi
@@ -15,6 +16,10 @@ export interface View {
   /** Gölge kutusu (gündüz ışığı kuruluysa): dışında kalan nesnenin gölgesi çizilmez. */
   shadowBox: THREE.Frustum | null;
   low: boolean;
+  /** Ucuz gölge süzgeci (orta ve altı). */
+  cheapShadow: boolean;
+  /** Gölge haritası bu karede yenilenecek mi? Orta ve altında iki karede bir. */
+  shadowTurn: boolean;
 }
 
 interface Job { root: THREE.Object3D; fn: (v: View) => void; order: number }
@@ -44,15 +49,15 @@ const vp = new THREE.Matrix4();
 const size = new THREE.Vector2();
 export const view: View = {
   scene: null as unknown as THREE.Object3D, camera: null as unknown as THREE.PerspectiveCamera,
-  eye: new THREE.Vector3(), frustum: new THREE.Frustum(), shadowBox: null, low: false,
+  eye: new THREE.Vector3(), frustum: new THREE.Frustum(), shadowBox: null, low: false, cheapShadow: false, shadowTurn: true,
 };
-
-/** Yüksek kalitede piksel oranı sınırı (main.ts ile aynı). */
-const MAX_RATIO = 1.5;
 
 /** Oyunun çizicisine bir kez takılır. Takılmayan çizicilerde (portre vb.) modeller hep en ayrıntılı hâliyle çizilir. */
 export function installStage(renderer: THREE.WebGLRenderer): void {
   smoothShadows();
+  let tier = -1, turn = 0;
+  let last: THREE.Object3D | null = null;
+  renderer.shadowMap.autoUpdate = false;
   const draw = renderer.render.bind(renderer);
   const shadow = renderer.shadowMap.render.bind(renderer.shadowMap);
   renderer.shadowMap.render = (lights, scene, camera) => {
@@ -72,15 +77,22 @@ export function installStage(renderer: THREE.WebGLRenderer): void {
     view.camera = cam;
     view.eye.setFromMatrixPosition(cam.matrixWorld);
     view.frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    view.shadowBox = null;
-    if (view.low !== isLowGraphics()) {
-      view.low = !view.low;
-      // Yavaş cihaz: çözünürlük de iner (piksel işi yaklaşık yarıya düşer).
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, view.low ? 1.1 : MAX_RATIO));
+    // Portre çekilirken (makas açık) değil: çözünürlük değişince görüntü alanı sıfırlanır.
+    if (tier !== qualityTier() && !renderer.getScissorTest()) {
+      tier = qualityTier();
+      view.low = tier >= 2;
+      view.cheapShadow = tier >= 1;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, TIER_RATIO[tier]));
+      setOutlineResolution(renderer);
     }
+    const changed = last !== scene;
+    if (changed) view.shadowBox = null;
+    last = scene;
+    view.shadowTurn = changed || !view.cheapShadow || ++turn % 2 === 0;
+    renderer.shadowMap.needsUpdate = view.shadowTurn;
     // Ekranda bir birimin kaç piksel ettiği (büyük ekranda sınırlı: üçgen sayısı ekranla sınırsız büyümesin).
     const k = Math.min(1300, renderer.getDrawingBufferSize(size).y / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)));
-    pass.tol = (view.low ? 1.9 : 1.1) / k;
+    pass.tol = (view.low ? 1.3 : 1.1) / k;
     pass.eye.copy(view.eye);
     pass.frame++;
     for (const j of jobs) if (shownIn(j.root, scene)) j.fn(view);

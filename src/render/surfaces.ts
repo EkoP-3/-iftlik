@@ -18,6 +18,7 @@ export type SurfKind = Exclude<keyof typeof SURF, 'none'>;
 
 const loader = new THREE.TextureLoader();
 function detailTex(url: string): Promise<THREE.Texture> {
+  if (typeof document === 'undefined') return Promise.resolve(blank()); // birim testi
   return new Promise((resolve) => {
     loader.load(url, (t) => {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;

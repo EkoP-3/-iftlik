@@ -204,7 +204,7 @@ Veri `src/data/friends.ts`, mantık `src/game/friends.ts` içinde. Kayıt sürü
 - **Çimen öbekleri:** adaya dağılmış 320 ince yaprak öbeği (kışın 70), tek InstancedMesh.
 - **Kontur:** oyuncu, Nine, misafirler, tavuklar ve inekler ekranda sabit kalınlıkta, kendi renginin koyusuyla çizilen ince bir hatla çevrelenir (`src/render/outline.ts`).
 - **Işık:** biraz daha sıcak güneş, yumuşak gölge kenarı ve ekran kenarlarında hafif kararma.
-- **Otomatik grafik kalitesi:** açılıştan 3 sn sonra 4 sn boyunca kare hızı ölçülür; saniyede 24 karenin altındaysa zemin ayrıntısı kapanır (`src/render/quality.ts`). Admin panelindeki "Grafik" düğmesiyle ya da `?gfx=low` / `?gfx=high` ile elle seçilir. FPS göstergesinde düşük kalite "(düşük)" diye yazar.
+- **Otomatik grafik kalitesi:** kare hızı oyun boyunca izlenir; saniyede 48 karenin altındaysa kademe kademe hafifler (yüksek, orta, düşük, en hafif: `src/render/quality.ts`). Telefon ortadan başlar, bulunan kademe 3 gün saklanır. Hafiflemek hızı artırmıyorsa eski görüntüye döner. Admin panelindeki "Grafik" düğmesi ya da `?gfx=high|mid|low|min` elle seçer. İç mekânların gölgelendiricileri açılıştan sonra arkada derlenir.
 - **Açılış ekranı ve ikon:** ada çizimi açılış ekranının arka planı (`src/assets/start.webp`); uygulama ikonu `public/` içinde (favicon, apple-touch-icon, 192/512 manifest ikonları).
 
 **Yapay zekâ ile üretilen görseller:** açılış çizimi, 5 zemin dokusu ve uygulama ikonu Higgsfield'da `nano_banana_3` modeliyle üretildi (Aralık 2026), sonra elle işlendi (dikişsiz hale getirme, griye çevirme, ölçekleme). Kaynak ve iş kimlikleri `ASSETS.md` dosyasında.

@@ -32,7 +32,8 @@ export interface AdminHandlers {
   skip(seconds: number): void; day(): void;
   qready(): void; qskip(): void; daily(): void; guests(): void;
   fps(): boolean; toggleFps(): void;
-  lowGfx(): boolean; toggleGfx(): void;
+  /** Grafik kademesinin adı. */
+  gfx(): string; toggleGfx(): void;
   /** Faz 5: tanışılan dostlar (kimlik, kısa ad, kalp) ve admin işlemleri. */
   friendList(): { id: string; name: string; hearts: number }[];
   friendHeart(id: string): void; giftReset(): void;
@@ -801,7 +802,7 @@ export class Hud {
         <div class="adm-sec"><div class="adm-h">Dostluk ${ICONS.heart}</div>
           <div class="adm-row">${h.friendList().map((f) => btn(`fr-${f.id}`, `${f.name} ${f.hearts}/5 +1`, f.hearts >= 5 ? 'cant' : '')).join('') || '<small>Henüz misafir yok</small>'}</div>
           <div class="adm-row">${btn('giftReset', 'Hediye hakkını yenile')}</div></div>
-        <div class="adm-sec"><div class="adm-row">${btn('fps', h.fps() ? 'FPS gizle' : 'FPS göster', 'cant')}${btn('gfx', h.lowGfx() ? 'Grafik: düşük' : 'Grafik: yüksek', h.lowGfx() ? 'cant' : 'on')}</div></div>
+        <div class="adm-sec"><div class="adm-row">${btn('fps', h.fps() ? 'FPS gizle' : 'FPS göster', 'cant')}${btn('gfx', `Grafik: ${h.gfx()}`, 'on')}</div></div>
       </div></div>`;
       const m = this.el.modal;
       m.querySelector('.close')!.addEventListener('click', () => this.closeShop());

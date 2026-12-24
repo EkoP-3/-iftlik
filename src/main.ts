@@ -1,8 +1,8 @@
 import './ui/styles.css';
 import * as THREE from 'three';
-import { isLowGraphics, setLowGraphics, surfUniforms, timeUniform } from './render/surfaces';
+import { surfUniforms, timeUniform } from './render/surfaces';
 import { setOutlineResolution } from './render/outline';
-import { lockQuality, watchQuality } from './render/quality';
+import { cycleQuality, qualityTier, TIER_NAMES, TIER_RATIO, watchQuality } from './render/quality';
 import { BUILD_ID, RESET_ON_UPDATE } from './config';
 import { clearSave, clockOffsetFor, getSlot, loadState, resetIfNewBuild, saveState, setSlot, type Slot } from './core/save';
 import { harvestStep, isMuted, resumeAudio, setMuted, sfx, unlockAudio } from './core/sfx';
@@ -173,8 +173,8 @@ async function boot(): Promise<void> {
 
   // --- Görüntü ---
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  // 2x ekranda 2 kat çözünürlük = 4 kat piksel; telefonlar için 1.5 ile başla (performance-optimization).
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  // 2x ekranda 2 kat çözünürlük = 4 kat piksel; sınırı kalite kademesi belirler (render/quality.ts).
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, TIER_RATIO[qualityTier()]));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -2047,8 +2047,8 @@ async function boot(): Promise<void> {
       guests: () => { for (const g of game.givers()) if (g !== 'nine') admin.questReady(game, g); },
       fps: () => !!debugEl,
       toggleFps: () => setFps(!debugEl),
-      lowGfx: () => isLowGraphics(),
-      toggleGfx: () => { lockQuality(); setLowGraphics(!isLowGraphics()); },
+      gfx: () => TIER_NAMES[qualityTier()],
+      toggleGfx: () => cycleQuality(),
       friendList: () => FRIEND_IDS.filter((id) => game.hasMet(id))
         .map((id) => ({ id, name: nameOf(id).split(' ').pop()!, hearts: friends.friendHearts(game.state, id) })),
       friendHeart: (id) => { friends.adminHeart(game, id); save(); hud.toast(`${ICONS.heart} ${nameOf(id)} ile yeni kalp! Sahnesi bir sonraki sohbette`, true); },
@@ -2543,7 +2543,7 @@ async function boot(): Promise<void> {
     if (fpsAcc >= 0.5) { fps = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }
     if (debugEl) {
       const info = renderer.info.render;
-      debugEl.textContent = `FPS ${fps.toFixed(0)}${isLowGraphics() ? " (düşük)" : ""}\ndraw ${info.calls}\ntris ${(info.triangles / 1000).toFixed(1)}k`;
+      debugEl.textContent = `FPS ${fps.toFixed(0)}${` (${TIER_NAMES[qualityTier()]})`}\ndraw ${info.calls}\ntris ${(info.triangles / 1000).toFixed(1)}k`;
     }
   };
   renderer.setAnimationLoop(frame);
@@ -2551,7 +2551,16 @@ async function boot(): Promise<void> {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     curtain.classList.add('out');
     setTimeout(() => curtain.remove(), 400);
+    void warmRooms();
   }));
+  /** İç mekânların gölgelendiricileri oyun oynanırken arkada derlenir: kapıdan ilk girişte ekran donmaz. */
+  async function warmRooms(): Promise<void> {
+    for (const w of ['house', 'dairy', 'basement'] as const) {
+      await new Promise((r) => setTimeout(r, 500));
+      if (where === w) continue;
+      await renderer.compileAsync(sceneOf(w), rig.camera).catch(() => { /* ilk girişte derlenir */ });
+    }
+  }
 }
 
 boot().catch((e) => {

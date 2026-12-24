@@ -41,6 +41,7 @@ up.crossVectors(DIR, right).normalize();
 /** Kameranın yerde gördüğü dörtgeni (en çok bu kadar uzağa) ışık düzlemine oturtur. */
 const REACH = 27;
 function fit(sun: THREE.DirectionalLight, v: View): void {
+  if (!v.shadowTurn && v.shadowBox) return; // harita bu karede yenilenmiyor: kutu da yerinde kalır
   inv.multiplyMatrices(v.camera.matrixWorld, v.camera.projectionMatrixInverse);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const add = (p: THREE.Vector3) => {
@@ -57,7 +58,7 @@ function fit(sun: THREE.DirectionalLight, v: View): void {
     corner.y += 4;
     add(corner);
   }
-  sun.shadow.radius = v.low ? 1.5 : 2.6; // 2'nin altı: 4 okumalı ucuz süzgeç (shadow.ts)
+  sun.shadow.radius = v.cheapShadow ? 1.5 : 2.6; // 2'nin altı: 4 okumalı ucuz süzgeç (shadow.ts)
   const w = quant(x1 - x0), h = quant(y1 - y0);
   const size = sun.shadow.mapSize;
   // Harita pikseline yapıştır: yürürken gölge kenarı titremesin.
