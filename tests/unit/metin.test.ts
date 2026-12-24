@@ -105,6 +105,6 @@ describe('küçük dokunuşlar', () => {
   });
 
   it('uzun süreler gün olarak yazılır', () => {
-    expect([45, 90, 3600, 3660, 86400, 390420].map(formatDuration)).toEqual(['45sn', '1dk 30sn', '1sa', '1sa 1dk', '1 gün', '4 gün 12sa']);
+    expect([45, 90, 3600, 3660, 86400, 390420].map(formatDuration).map((t) => t.replace(/\u00a0/g, ' '))).toEqual(['45sn', '1dk 30sn', '1sa', '1sa 1dk', '1 gün', '4 gün 12sa']);
   });
 });

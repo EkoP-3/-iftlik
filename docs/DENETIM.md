@@ -138,3 +138,14 @@ Bütün yeni modeller bir araya gelince oyun baştan gezildi. Araçlar:
 | B | Rehber "boş tarlaya buğday ek" derken büyük düğme son ekileni (havucu) gösteriyordu; hızlı basan oyuncu yanlış ekini ekip duruyordu. | `main.ts` `contextFor` | Düzeltildi: görevin ya da siparişin istediği ekin öne geçer. |
 | C | Bütün tarlalar başka ekinle doluyken ok kayboluyor; 4. görevden sonra sepet dolunca ok pazarı gösteriyor ama nedeni yazmıyordu. | `main.ts` `guide` | Düzeltildi: "Tarlalar dolu · 12 sn sonra hasat et", "Olgun ekini hasat et, tarla boşalsın", "Sepetin doldu! Pazarda sat". |
 | C | 360 piksellik telefonda bildirim konuşma kartının sözünü örtüyordu. | `hud.liftToasts` | Düzeltildi: konuşurken bildirim yukarı kayar. |
+| C | Birim testi (günlük sipariş sayımı) ve oynanış testinin eski kayıt adımı gece yarısına yakın çalışınca kalıyordu: ortada gün değişiyordu. | `variety.test.ts`, `play.mjs` | Düzeltildi: birim testinde saat öğlene sabit, oynanış testi gece yarısının geçmesini bekler. |
+
+**Gezilen durumlar.** Yeni kayıt (seviye 1, hikâyenin 1–12. görevi), seviye 16 ve 40; dört mevsim; festival (kış, yaz, sonbahar çadırı), tüccar günü,
+akşam saati; dik (390 ve 360 piksel), yatay ve masaüstü. v17 örnek kayıtları (seviye 2, 5, 9, 16, 21, 29, 34, 38) sorunsuz açılıyor; altın, elmas,
+odun ve sepet aynı kalıyor.
+
+**Model istekleri.** Bu turda Blender'da düzeltilmesi gereken bozuk model çıkmadı. İki isteğe bağlı öneri: (1) kışın adada çiçek kalmıyor, zemin boş;
+birkaç küçük kış süsü (kardan adam, kızılcık dalı, kızak) iyi gelir. (2) Kışın pazar panosunun çatısı bembeyaz; öteki tezgâhlar gibi ön eteği açıkta kalabilir.
+
+**Denge önerileri (değiştirilmedi).** Altın 9–14. seviyeden sonra birikip anlamını yitiriyor; elmasın harcanacak yeri az; odun 24. seviyeden sonra
+darboğaz oluyor; ilk üç seviye birkaç dakikada geçiyor. Ayrıntı ve ölçümler 1. bölümde.
