@@ -565,6 +565,10 @@ async function run(name, part) {
       await page.waitForTimeout(400);
       s = await state();
       if (!s.factories.mill.built) throw new Error('değirmen kurulmadı');
+      // Kurunca panel kapanır, bina görünür; düğmeyle yeniden açılır.
+      if (await f(() => window.__farm.panel)) throw new Error('kurulumdan sonra panel açık kaldı');
+      await page.locator('[data-action="workshop"]').click();
+      await page.waitForFunction(() => window.__farm.panel === 'workshop:mill', null, { timeout: SURE });
       const wheat = s.basket.wheat ?? 0;
       if (wheat < 6) throw new Error(`un için buğday yok: ${wheat}`);
       await page.locator('[data-start="flour"]').click();
@@ -922,6 +926,9 @@ async function run(name, part) {
     await shot('52-old-save-play');
     // Test araçları asıl kayıtta hiçbir yoldan yok: anahtar, FPS göstergesi (?debug), "Yarına atla", ?reset.
     if (await page.locator('.admin-btn, .admin-panel, .debug, .slot-tag').count()) throw new Error('asıl kayıtta test aracı görünüyor');
+    // Gece yarısına az kaldıysa önce o geçsin: ortada gün değişirse Nine dinlenmez, yeni rica verir.
+    await f(() => { const d = new Date(), left = 86400 - d.getHours() * 3600 - d.getMinutes() * 60 - d.getSeconds(); if (left < 180) window.__farm.skip(left + 5); });
+    await page.waitForTimeout(600);
     await f(() => {
       const w = window.__farm, q = w.game.questState('nine');
       Object.assign(q, { status: 'new', done: 99, cur: undefined });

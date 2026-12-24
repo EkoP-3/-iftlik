@@ -1128,6 +1128,19 @@ export class Game {
     return this.board().slots.filter((_, i) => this.canDeliverOrder(i)).length;
   }
 
+  /** En çok hazır olan siparişin ilk eksiği (rehber oraya götürür); teslim edilebilen varsa ya da sipariş yoksa null. */
+  orderGap(): { id: string; need: number; have: number } | null {
+    if (!this.boardUnlocked() || this.readyOrders() > 0) return null;
+    let best: { id: string; need: number; have: number } | null = null, share = -1;
+    for (const { order } of this.board().slots) {
+      if (!order) continue;
+      const lines = this.orderLines(order);
+      const done = lines.reduce((n, l) => n + Math.min(1, l.have / l.need), 0) / lines.length;
+      if (done > share) { share = done; best = lines.find((l) => l.have < l.need) ?? null; }
+    }
+    return best;
+  }
+
   /** Siparişi teslim eder: ürünler alınır, ödül verilir; günün hedefi dolarsa sandık da verilir. */
   deliverOrder(slot: number): Result<{ order: OrderState; chest: Reward | null }> {
     const s = this.state;

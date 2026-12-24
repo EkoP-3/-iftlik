@@ -273,6 +273,12 @@ export const ICONS = {
   root: svg(`
     <path d="M16 3v10M16 13c-2 4-6 6-9 7M16 13c2 4 6 6 9 7M16 13v9c0 3-2 5-4 6M16 22c1 3 3 4 5 5" stroke="#8a5a36" stroke-width="2.6"/>
     <circle cx="16" cy="7" r="3.4" fill="#ff6b8a" stroke-width="1.6"/>`),
+  /** Bodruma inen kapak: kuyu, merdiven, aşağı ok. */
+  cellar: svg(`
+    <ellipse cx="16" cy="20.5" rx="13" ry="8" fill="#c68a52"/>
+    <ellipse cx="16" cy="20.5" rx="9.6" ry="5.6" fill="#4a3024" stroke-width="1.4"/>
+    <path d="M12.4 27V17.4M19.6 27V17.4M12.4 20.4h7.2M12.4 23.8h7.2" stroke="#ffcf87" stroke-width="2"/>
+    <path d="M14.2 2.5h3.6v5h3.4L16 13.2l-5.2-5.7h3.4z" fill="#ffd45c" stroke-width="1.6"/>`),
   sunflower: svg(`
     <path d="M16 30V17" stroke="#3f9f3e" stroke-width="2.4"/><path d="M16 25c-3-3-6-3-8-2 2 2 5 3 8 2z" fill="#7be07c" stroke-width="1.6"/>
     <g fill="#ffc928">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<ellipse cx="16" cy="5" rx="2.6" ry="4" transform="rotate(${a} 16 11)"/>`).join('')}</g>

@@ -77,8 +77,9 @@ export const isCompact = (): boolean => window.innerWidth < 700 || window.innerH
 export class Hud {
   readonly root: HTMLElement;
   private el: Record<string, HTMLElement> = {};
-  private actionsSig = '';
   private actions: Action[] = [];
+  /** Eylem düğmelerinin üstünde başlık var mı. */
+  private titled = false;
   private last = { coins: -1, gems: -1, basket: -1, level: -1, wood: -1 };
   private questSig = '';
   private questsVisible = true;
@@ -178,7 +179,8 @@ export class Hud {
     this.inset = { top: px(c.top) - 2, left: px(c.left) - 4, right: px(c.right) - 4, bottom: 8 + (px(c.top) > 12 ? 20 : 0) };
     const list = this.el.quest;
     const under = this.questsVisible && list.firstElementChild ? list : list.previousElementSibling!;
-    this.el.toasts.style.setProperty('--col-right', `${Math.round(under.getBoundingClientRect().right + 10)}px`);
+    const right = Math.max(under.getBoundingClientRect().right, this.root.querySelector('.level')?.getBoundingClientRect().right ?? 0);
+    this.el.toasts.style.setProperty('--col-right', `${Math.round(right + 10)}px`);
     this.el.toasts.style.setProperty('--toast-top', `${Math.round(under.getBoundingClientRect().bottom + 8)}px`);
     this.blocksAt = -1e9;
   }
@@ -360,6 +362,15 @@ export class Hud {
     });
   }
 
+  /** Görevi biten kişinin kartı açık duruyorsa kart kendisi haber verir (parlar); durmuyorsa false: bildirim gerekir. */
+  cheerCard(g: GiverId): boolean {
+    this.updateQuest();
+    const el = this.questsVisible && this.el.quest.querySelector<HTMLElement>(`.quest-card[data-giver="${g}"]`);
+    if (!el) return false;
+    el.classList.add('cheer');
+    return true;
+  }
+
   /** Süreli bonus sayaçları ve paneldeki geri sayımlar (kart yeniden çizilmeden). */
   private updateTimers(): void {
     this.el.quest.querySelectorAll<HTMLElement>('[data-timer]').forEach((el) => {
@@ -425,15 +436,17 @@ export class Hud {
   }
 
   setActions(title: string, actions: Action[]): void {
-    const sig = actions.map((a) => `${a.id}:${a.label}:${a.sub}:${a.disabled}`).join(',') + (title ? '|t' : '');
+    // Simge ve renk de karşılaştırılır: komşu iki atölyenin düğmesi aynı kimlik ve yazıyı taşır.
+    const old = this.actions, KEYS = ['id', 'label', 'sub', 'disabled', 'icon', 'style'] as const;
+    const same = this.titled === !!title && old.length === actions.length && actions.every((a, i) => KEYS.every((k) => a[k] === old[i][k]));
     this.actions = actions;
-    if (sig === this.actionsSig) {
+    this.titled = !!title;
+    if (same) {
       // Yalnızca başlık (ör. geri sayım) değiştiyse butonları yeniden çizme.
       const t = this.el.actions.querySelector('.ctx-title');
       if (t && t.textContent !== title) t.textContent = title;
       return;
     }
-    this.actionsSig = sig;
     this.spot = 0;
     const wrap = this.el.actions;
     // Kaydırılan şerit yeniden çizilirken (ör. altın değişince) yerini korur.
@@ -473,8 +486,10 @@ export class Hud {
     });
     wrap.appendChild(row);
     if (scroll) {
-      // İlk açılışta en sağdaki ana eylem (son ekilen) görünsün.
+      // İlk açılışta en sağdaki ana eylem (son ekilen) görünsün; oyuncu kaydırdıysa yerinde kalsın.
       row.scrollLeft = keepScroll ?? row.scrollWidth;
+      if (keepScroll !== null && oldRow?.dataset.moved) row.dataset.moved = '1';
+      for (const ev of ['pointerdown', 'wheel']) row.addEventListener(ev, () => { row.dataset.moved = '1'; }, { passive: true });
       const edges = () => {
         row.classList.toggle('more-left', row.scrollLeft > 4);
         row.classList.toggle('more-right', row.scrollLeft < row.scrollWidth - row.clientWidth - 4);
@@ -513,7 +528,11 @@ export class Hud {
       // Üstte üç tohum bile sığmıyorsa (küçük telefon) şerit karakterin altına, tam genişliğe iner.
       if (r - l < 200 && who.bottom + 12 + h < H - pad.bottom) { [l, r] = between(who.bottom + 12); below = true; }
       const mw = `${Math.round(r - l)}px`;
-      if (row.style.maxWidth !== mw) { row.style.maxWidth = mw; row.dispatchEvent(new Event('scroll')); }
+      if (row.style.maxWidth !== mw) {
+        row.style.maxWidth = mw;
+        if (!row.dataset.moved) row.scrollLeft = row.scrollWidth; // şerit daralınca ana eylem dışarıda kalmasın
+        row.dispatchEvent(new Event('scroll'));
+      }
       h = wrap.offsetHeight;
     }
     const w = wrap.offsetWidth;
@@ -611,6 +630,27 @@ export class Hud {
       else wrap.appendChild(t);
       this.armToast(t, q.ms);
     }
+    this.liftToasts();
+  }
+
+  private dlg: HTMLElement | null = null;
+
+  /** Küçük ekranda uzun konuşma kartı bildirimlere kadar yükselirse bildirimler yukarı kayar, sözün üstüne binmez. */
+  private liftToasts(): void {
+    if (!this.dlg) {
+      this.dlg = this.root.querySelector<HTMLElement>('.dialog');
+      if (!this.dlg) return;
+      new MutationObserver(() => this.liftToasts()).observe(this.dlg, { attributes: true, attributeFilter: ['class'] });
+      new ResizeObserver(() => this.liftToasts()).observe(this.dlg);
+    }
+    const wrap = this.el.toasts, sheet = this.dlg.querySelector<HTMLElement>('.dlg-sheet')!;
+    let lift = 0;
+    if (this.dlg.classList.contains('open')) {
+      const portrait = this.dlg.classList.contains('you') ? 0 : 34; // solda karttan taşan portre
+      const over = wrap.offsetTop + wrap.offsetHeight + 6 - (this.dlg.offsetTop + sheet.offsetTop - portrait);
+      lift = Math.max(0, Math.min(over, wrap.offsetTop - this.inset.top - 8));
+    }
+    wrap.style.translate = `0 ${-Math.round(lift)}px`;
   }
 
   private armToast(t: HTMLElement, ms: number): void {
@@ -681,7 +721,7 @@ export class Hud {
         return `<div class="up-row ${rec ? 'rec' : ''} ${locked ? 'locked' : ''}">
           ${rec ? '<span class="rec-badge">Önerilen</span>' : ''}
           <div class="up-ic">${ICONS[UP_ICONS[u.id] ?? 'star']}</div>
-          <div class="up-info"><div class="up-name">${u.name} <small>${lvl}/${u.maxLevel}</small></div><div class="up-desc">${desc}</div><div class="dots ${u.maxLevel > 7 ? 'many' : ''}">${dots}</div></div>
+          <div class="up-info"><div class="up-name">${u.name}</div><div class="up-desc">${desc}</div><div class="up-lv"><div class="dots ${u.maxLevel > 7 ? 'many' : ''}">${dots}</div><small>${lvl}/${u.maxLevel}</small></div></div>
           <button class="buy ${cls}" data-up="${u.id}" ${locked ? 'disabled' : ''}>${max ? 'MAKS' : locked ? `${ICONS.lock}Sv ${lv}` : `${ICONS.coin}${fmt(c)}`}</button>
         </div>`;
       }).join('');

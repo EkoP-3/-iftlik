@@ -7,6 +7,7 @@ import { G, merge, part } from '../render/build';
 import { worldToon } from '../render/toon';
 import { cropFlock, cropLayer, plantSpot, type VisualStage } from './crops3d';
 import { PLOT_POSITIONS } from './layout';
+import { thaw } from './season';
 
 export const PLOT_SIZE = 3;
 export { PLOT_POSITIONS };
@@ -26,7 +27,8 @@ function ringGeometry(): THREE.BufferGeometry {
 let beds: { soil: Flock; locked: Flock } | null = null;
 function bedFlocks(): { soil: Flock; locked: Flock } {
   beds ??= {
-    soil: new Flock(modelGeo('plot_soil'), worldToon({ rim: 0.12, snow: 0.3 }), { cast: false }),
+    // Kışın kar tahta kenarlarda birikir, sürülmüş toprak açıkta kalır (ekin seçilsin).
+    soil: new Flock(thaw(modelGeo('plot_soil'), (x, _y, z) => 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(z)), 0.95, 1.5)), worldToon({ rim: 0.12, snow: 0.55 }), { cast: false }),
     locked: new Flock(modelGeo('plot_locked'), worldToon({ rim: 0.15 })),
   };
   return beds;

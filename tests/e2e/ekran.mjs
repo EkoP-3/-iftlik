@@ -82,9 +82,13 @@ function measure([st, sr, sb, sl]) {
     for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
       const A = rects[i], B = rects[j];
       if (A.g === B.g) continue;
+      if (dialog && A.g === 'gorev' && B.g === 'bildirim') continue; // konuşurken bildirim bilerek görev kartının üstüne kayar
       const ox = Math.min(A.r.right, B.r.right) - Math.max(A.r.left, B.r.left), oy = Math.min(A.r.bottom, B.r.bottom) - Math.max(A.r.top, B.r.top);
       if (ox > 4 && oy > 4) out.push(`biniyor: ${A.g} ${name(A.e)} × ${B.g} ${name(B.e)} (${Math.round(ox)}×${Math.round(oy)})`);
     }
+    // Kayan ekim şeridinde ana eylem (en sağdaki) görünüyor mu
+    const strip = ui.querySelector('.btn-row.scroll'), main = strip?.querySelector('.act-cell:last-child');
+    if (main && main.getBoundingClientRect().right > strip.getBoundingClientRect().right + 4) out.push(`ana eylem şeridin dışında: ${name(main)}`);
     // Eylem düğmesi karakterin üstünde mi
     const f = window.__farm;
     if (f && !dialog) {

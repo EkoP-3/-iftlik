@@ -78,13 +78,18 @@ export function bendNear<T extends THREE.Material>(mat: T, amount = 0.42, radius
           #ifdef USE_INSTANCING
             bm = modelMatrix * instanceMatrix;
           #endif
-          vec2 bw = (bm * vec4(transformed, 1.0)).xz;
-          float bh = clamp(transformed.y / ${height.toFixed(2)}, 0.0, 1.3);
+          // Bitki bütün olarak yana yatar: yön ve güç kökünden okunur (köşe köşe itilince çiçek parçalanıyordu).
+          #ifdef USE_INSTANCING
+            vec2 bw = bm[3].xz;
+          #else
+            vec2 bw = (bm * vec4(transformed, 1.0)).xz;
+          #endif
+          float bh = clamp(transformed.y / ${height.toFixed(2)}, 0.0, 1.0);
           bh *= bh;
           vec2 bd = bw - uPush.xy;
           float bl = length(bd);
           float near = 1.0 - smoothstep(0.15, ${radius.toFixed(2)}, bl);
-          vec2 off = bd / max(bl, 0.05) * near * uPushPow.x;
+          vec2 off = bd / max(bl, 0.3) * near * uPushPow.x;
           float wl = length(bw - uPush.zw);
           float wake = (1.0 - smoothstep(0.1, ${(radius * 1.25).toFixed(2)}, wl)) * uPushPow.y;
           off += vec2(sin(uPushTime * 13.0 + bw.x * 3.0), cos(uPushTime * 11.0 + bw.y * 3.0)) * wake * 0.35;
@@ -498,7 +503,11 @@ export function buildAmbient(opts: AmbientOpts = {}): Ambient {
     const d = b.from.distanceTo(to);
     b.mid.lerpVectors(b.from, to, 0.45);
     b.mid.y = Math.max(b.from.y, to.y) + clamp(d * 0.42, 0.7, 3.4);
-    b.mid.x += rnd(-0.6, 0.6);
+    // Sürüdeki her kuş kendi şeridinde uçar: iç içe geçmezler.
+    const lane = ((b.i % 3) - 1) * 1.5 + rnd(-0.25, 0.25), far = Math.hypot(to.x - b.from.x, to.z - b.from.z) || 1;
+    b.mid.x -= ((to.z - b.from.z) / far) * lane;
+    b.mid.z += ((to.x - b.from.x) / far) * lane;
+    b.mid.y += (b.i % 3) * 0.35;
     b.dur = clamp(d / 5.6, 0.55, 2.6);
     b.t = -delay;
     b.perch = perch;
@@ -606,7 +615,8 @@ export function buildAmbient(opts: AmbientOpts = {}): Ambient {
         if (r < 0.4 && !b.perch) {
           const a = b.toYaw + rnd(-0.9, 0.9), d = rnd(0.18, 0.4);
           const x = b.p.x + Math.sin(a) * d, z = b.p.z + Math.cos(a) * d;
-          if (isFree(x, z, 0.15)) { b.act = 'hop'; b.toYaw = a; b.from.copy(b.p); b.to.set(x, 0, z); } else b.toYaw = a + Math.PI;
+          const taken = birds.some((o) => o !== b && o.state === 'rest' && Math.hypot(o.p.x - x, o.p.z - z) < 0.55);
+          if (!taken && isFree(x, z, 0.15)) { b.act = 'hop'; b.toYaw = a; b.from.copy(b.p); b.to.set(x, 0, z); } else b.toYaw = a + Math.PI;
         } else if (r < 0.68 && !b.perch) b.act = 'peck';
         else if (r < 0.78) b.act = 'shake';
         else { b.toYaw = Math.random() < 0.6 ? rnd(-1.1, 1.1) : b.toYaw + rnd(-1.3, 1.3); b.wait = rnd(0.5, 2); } // çoğu zaman yüzü kameraya dönük

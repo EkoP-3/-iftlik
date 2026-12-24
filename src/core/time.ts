@@ -32,13 +32,14 @@ export function skipTime(seconds: number): void {
   offsetMs += seconds * 1000;
 }
 
+/** Kısa süre yazısı. Aradaki boşluk bölünmez: "1dk 25sn" iki satıra ayrılmaz. */
 export function formatDuration(totalSeconds: number): string {
   const s = Math.max(0, Math.ceil(totalSeconds));
   if (s < 60) return `${s}sn`;
   const m = Math.floor(s / 60);
   const r = s % 60;
-  if (m < 60) return r ? `${m}dk ${r}sn` : `${m}dk`;
+  if (m < 60) return r ? `${m}dk\u00a0${r}sn` : `${m}dk`;
   const h = Math.floor(m / 60);
-  if (h >= 24) return h % 24 ? `${Math.floor(h / 24)} gün ${h % 24}sa` : `${h / 24} gün`;
-  return m % 60 ? `${h}sa ${m % 60}dk` : `${h}sa`;
+  if (h >= 24) return h % 24 ? `${Math.floor(h / 24)} gün\u00a0${h % 24}sa` : `${h / 24} gün`;
+  return m % 60 ? `${h}sa\u00a0${m % 60}dk` : `${h}sa`;
 }

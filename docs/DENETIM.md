@@ -102,3 +102,50 @@ Birim: `tests/unit/gecis.test.ts`, `tests/unit/eski-kayit.test.ts`; tarayıcıda
 | B | Çiftçi uzun süre durunca kıpırtısız: küçük boşta hareketler (esneme, etrafa bakma, şapkayı düzeltme). | uyarlama |
 | C | Kar ve yaprak parçacıkları kare. | parçacık dokusu |
 | C | Dükkân tabelasında "DÜKKAN" yazıyor; oyunun her yerinde "Dükkân". | `src/world/environment.ts:178` |
+
+## 6. İkinci tur: yeni modeller, karakterler ve iç mekânlarla
+
+Bütün yeni modeller bir araya gelince oyun baştan gezildi. Araçlar:
+
+- `npm run ilk -- ekran=m390 gorev=9`: yeni oyuncu gibi yalnız yön okunu izler ve beliren ilk düğmeye basar; takıldığı adımı ve her adımın
+  görüntüsünü `build/ilk/<ekran>/` altına yazar. Okun ya da ipucunun yanlış olduğu yerde takılır.
+- `npm run gezi -- seviye=1,16,40 mevsim=winter ekran=m390,yatay [fest] [tuccar] [saat=20]`: adanın 42 köşesinden görüntü.
+- `npm run gezi -- film=kes,sag,yumurta,yuru,otur,insa,seviye,ek,topla,sat`: hareketleri kare kare şerit yapar.
+
+| Önem | Bulgu | Nerede | Durum |
+| --- | --- | --- | --- |
+| A | **Tezgâhın arkasından satış yapılamıyordu.** Tarladan gelen oyuncuyu ok pazarın arkasına götürüyor, orada düğme çıkmıyordu; "Pazarda 40 altın kazan" görevinde yeni oyuncu takılıyordu. | `main.ts` `findTarget` | Düzeltildi: pazar, dükkân, pano ve atölyeler her yanından kullanılır. |
+| A | **Mandıra telefonda dik ekranda** yalnız koridoru gösteriyordu; iki yandaki inekler, bölmeler ve isim tahtaları ekran dışındaydı. Evde ve bodrumda da kenarlar kesikti. | `camera.ts` `frameRoom` | Düzeltildi: iç mekânda kamera odanın genişliğine göre geri çekilir, yandan ortaya kayar; konuşurken yaklaşır. |
+| A | Komşu atölyeden ötekine yürüyünce düğmede öncekinin simgesi kalıyordu (peynirhanede değirmen). | `hud.setActions` | Düzeltildi. |
+| A | **Havada asılı ürünler:** oyun sepette ürünle açılınca ilk satış ya da hasattan sonra eski ürün demeti olduğu yerde havada kalıyor, oyun kapanana kadar silinmiyordu. | `player.setBasket`, `rig.ts` | Düzeltildi; testi `figur.test.ts`. |
+| A | **7. görevden sonra rehber susuyordu:** pano öğrenilince yön oku kapanıyor, "Yeni bir tarla aç" görevinde ne ok ne yazı kalıyordu; sipariş görevinde ok, teslim edilecek bir şey yokken de panoyu gösteriyordu. | `main.ts` `guide`, `game.orderGap` | Düzeltildi: yeni bir yer ya da iş tanıtan bütün hikâye görevlerinde ok ve yazı var; sipariş için eksik olan ürünün yerine götürür. |
+| B | Atölye kurulunca panel açık kalıyor, binanın yükselişi ve kutlama arkada görünmüyordu. | `main.ts` `buildWorkshop` | Düzeltildi: panel kapanır, bina oyuncunun gözünün önünde kurulur. |
+| B | Çiftçi ekim karığında toprağa dizine kadar gömülüyordu. | `player.setGround`, `layout.groundAt` | Düzeltildi: toprağın üstünde yürür. |
+| B | Dokunulan çiçekler eğilirken parçalanıyordu (yaprak ve sap ayrı ayrı kayıyordu). | `ambient.ts` | Düzeltildi: bitki kökünden bütün hâlinde eğilir. |
+| B | Tavuklar birbirinin, yem kabının ve oyuncunun içinden geçiyordu. | `chicken.ts`, `coop.ts` | Düzeltildi: aralarını açarlar. |
+| B | Kışın pazar ve dükkânın tenteleri bembeyazdı; oysa ipucu "kırmızı tenteli pazara git" diyor. Kümesin ve panonun çatısı, tarlalar ve Kış Fener Gecesi'nin çadırı da kar altında seçilmiyordu (toprakta inek deseni gibi lekeler). | `season.ts` `thaw` | Düzeltildi: kar tentenin önünden, çatının ve çadırın eteğinden, toprağın ortasından kayar. |
+| B | Dışarıda kar yağarken evin ve mandıranın penceresinden yemyeşil yaz tepeleri görünüyordu. | `season.ts` `windowView` | Düzeltildi: manzara mevsime uyar. |
+| B | Ok kuzeyi gösterirken şapkanın, çalının ya da tezgâhın arkasında kayboluyordu. | `compass.ts` | Düzeltildi: kuzeyde daha açıkta durur, örtülen parçası soluk görünür. |
+| B | Ödülü almak için Nine'yle konuşurken "İş bitti! Ödül için Nine'ye dön" bildirimi çıkıyordu; görev kartı da aynı şeyi yineliyordu. | `main.ts`, `hud.cheerCard` | Düzeltildi: kart parlar, konuşurken bildirim çıkmaz. |
+| C | "Yeni görev" bildirimi telefonda çanta düğmesinin üstüne biniyordu; dükkânda kademe sayısı adın altına kayıyordu. | `styles.css`, `hud.ts` | Düzeltildi. |
+| C | "Bodruma in" düğmesinin simgesi (kök) çöp adama benziyordu. | `icons.ts` `cellar` | Düzeltildi: kapak, merdiven, aşağı ok. |
+| C | Kalp uyurken önündeki ışık havuzu parlak kalıyordu. | `basement.ts` | Düzeltildi: kalple birlikte söner. |
+| B | Kuşlar uçarken ve sekerken birbirinin içinden geçiyordu (iki başlı kuş gibi görünen kareler). | `ambient.ts` | Düzeltildi: her kuş kendi şeridinde uçar, dolu yere sekmez. |
+| C | Bilmece görevinde (7.) ok tarlayı gösteriyor ama ne yapılacağı yazmıyordu; bilmeyen oyuncu buğday ekip satarak dönüp duruyordu. | `main.ts` `guide` | Düzeltildi: "Bilmecenin cevabını ek, 6 tane topla". Cevabın kendisi söylenmez; ipucu görev kartında. |
+| C | Telefon yan tutulunca boşta duran yürüme çubuğu ekranın ortasındaydı; yan tutan elin başparmağı oraya yetişmez. | `input.ts` | Düzeltildi: yatayda sol alttadır, dikte ortadadır. |
+| C | Tek sözcük alt satıra düşen ipucu ve bildirimler. | `styles.css` | Düzeltildi: satırlar dengeli bölünür. |
+| B | Yan tutulan telefonda ekim şeridi baştan açılıyor, ana eylem (en sağdaki büyük düğme) ekran dışında kalıyordu. | `hud.placeActions` | Düzeltildi: şerit ana eylemi gösterecek biçimde açılır; oyuncu kaydırdıysa yerinde kalır. `ekran.mjs` ölçer. |
+| B | Rehber "boş tarlaya buğday ek" derken büyük düğme son ekileni (havucu) gösteriyordu; hızlı basan oyuncu yanlış ekini ekip duruyordu. | `main.ts` `contextFor` | Düzeltildi: görevin ya da siparişin istediği ekin öne geçer. |
+| C | Bütün tarlalar başka ekinle doluyken ok kayboluyor; 4. görevden sonra sepet dolunca ok pazarı gösteriyor ama nedeni yazmıyordu. | `main.ts` `guide` | Düzeltildi: "Tarlalar dolu · 12 sn sonra hasat et", "Olgun ekini hasat et, tarla boşalsın", "Sepetin doldu! Pazarda sat". |
+| C | 360 piksellik telefonda bildirim konuşma kartının sözünü örtüyordu. | `hud.liftToasts` | Düzeltildi: konuşurken bildirim yukarı kayar. |
+| C | Birim testi (günlük sipariş sayımı) ve oynanış testinin eski kayıt adımı gece yarısına yakın çalışınca kalıyordu: ortada gün değişiyordu. | `variety.test.ts`, `play.mjs` | Düzeltildi: birim testinde saat öğlene sabit, oynanış testi gece yarısının geçmesini bekler. |
+
+**Gezilen durumlar.** Yeni kayıt (seviye 1, hikâyenin 1–12. görevi), seviye 16 ve 40; dört mevsim; festival (kış, yaz, sonbahar çadırı), tüccar günü,
+akşam saati; dik (390 ve 360 piksel), yatay ve masaüstü. v17 örnek kayıtları (seviye 2, 5, 9, 16, 21, 29, 34, 38) sorunsuz açılıyor; altın, elmas,
+odun ve sepet aynı kalıyor.
+
+**Model istekleri.** Bu turda Blender'da düzeltilmesi gereken bozuk model çıkmadı. İsteğe bağlı bir öneri: kışın adada çiçek
+kalmıyor, zemin boş; birkaç küçük kış süsü (kardan adam, kızılcık dalı, kızak) iyi gelir.
+
+**Denge önerileri (değiştirilmedi).** Altın 9–14. seviyeden sonra birikip anlamını yitiriyor; elmasın harcanacak yeri az; odun 24. seviyeden sonra
+darboğaz oluyor; ilk üç seviye birkaç dakikada geçiyor. Ayrıntı ve ölçümler 1. bölümde.

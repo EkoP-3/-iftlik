@@ -7,6 +7,7 @@ import { Motes } from '../render/motes';
 import { toon } from '../render/toon';
 import { CowView } from './cow';
 import type { Obstacle } from './environment';
+import { windowView } from './season';
 
 /**
  * Mandıra iç mekânı: sıcak, ahşap bir ahır. Kamera tarafı (güney) açık "kesit" duvar.
@@ -71,7 +72,7 @@ export function buildDairy(): Dairy {
   // Oda, ışık saçanlar (pencere, fener) ve toplamalı ışık huzmeleri: tools/blender/dairy.py
   const beams = glowMesh(modelGeo('da_isin'), { add: true });
   beams.renderOrder = 2;
-  scene.add(roomMesh(modelGeo('da_room')), glowMesh(modelGeo('da_glow')), beams);
+  scene.add(roomMesh(modelGeo('da_room')), glowMesh(windowView(modelGeo('da_glow'))), beams);
 
   // İsimler: bölmenin arkasındaki tahtada, kameraya dönük
   COW_SPOTS.forEach((sp, i) => {

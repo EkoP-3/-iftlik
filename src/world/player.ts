@@ -41,6 +41,8 @@ function limb(model: string): THREE.Group {
 /** Çiftçi: parçaları Blender'da modellendi (tools/blender/player.py), hareketleri kodla. */
 export class Player {
   readonly root = new THREE.Group();
+  /** Bastığı yer: tarlaya çıkınca toprağın yüksekliğine kalkar. */
+  private readonly stand = new THREE.Group();
   private hop = new THREE.Group();
   private body = new THREE.Group();
   private legL: THREE.Group;
@@ -66,6 +68,7 @@ export class Player {
   private hatMesh: THREE.Mesh | null = null;
   private hatMat!: THREE.Material;
   private hatId = '';
+  private basketKey = '';
 
   /** Şapkayı değiştirir; modeller tools/blender/hats.py içinde, adı `p_hat_<kimlik>`. */
   setHat(id: string): void {
@@ -117,17 +120,20 @@ export class Player {
     this.body.add(this.basket, this.armL, this.armR);
     this.hop.add(this.body, this.legL, this.legR);
     this.root.userData.hero = true;
-    this.root.add(this.hop);
+    this.stand.add(this.hop);
+    this.root.add(this.stand);
     this.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.isOutline) o.castShadow = true; });
     if (this.bake) addOutlines(this.root);
   }
 
   /** Sepetteki ürünleri küçük küreler olarak gösterir (taşıma hissi); hepsi tek geometri. */
-  setBasket(items: string[], capacity: number): void {
+  setBasket(items: string[]): void {
+    const shown = items.slice(0, 18), key = shown.join();
+    if (key === this.basketKey) return;
+    this.basketKey = key;
     const old = this.basketItems.children[0] as THREE.Mesh | undefined;
     this.basketItems.clear();
     old?.geometry.dispose();
-    const shown = items.slice(0, 18);
     if (shown.length) {
       this.basketItems.add(vcMesh(merge(shown.map((id, i) => {
         const layer = Math.floor(i / 6);
@@ -136,7 +142,8 @@ export class Player {
         return part(G.sphereLow, cropFruitColor(id), [Math.cos(a) * r, 0.17 + layer * 0.09, Math.sin(a) * r], [0, 0, 0], 0.085);
       })), toon(0xffffff, { vertexColors: true, rim: 0.2 })));
     }
-    void capacity;
+    // Karakter tek çizimde toplanır: yenilenmezse eski ürünler yerde asılı kalır.
+    if (this.bake) addOutlines(this.root);
   }
 
   bounceBasket(): void {
@@ -153,6 +160,12 @@ export class Player {
       this.armL.rotation.x = -k * 1.2;
       this.armR.rotation.x = -k * 1.2;
     }, { ease: ease.linear, done: () => { this.body.rotation.x = 0; } });
+  }
+
+  /** Bastığı yerin yüksekliği (tarla toprağı): çiftçi toprağa gömülmesin. */
+  private ground = 0;
+  setGround(y: number): void {
+    this.ground = y;
   }
 
   /** Belirtilen noktaya anında döner (ör. ağaca, Nine'ye). */
@@ -286,6 +299,9 @@ export class Player {
     const accel = move.lengthSq() > 0 ? 14 : 18;
     this.velocity.lerp(target, Math.min(1, accel * dt));
     this.root.position.addScaledVector(this.velocity, dt);
+
+    this.stand.position.y += (this.ground - this.stand.position.y) * Math.min(1, 16 * dt);
+    this.root.userData.floor = this.stand.position.y;
 
     const sp = this.velocity.length();
     const moving = sp > 0.3;

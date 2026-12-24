@@ -26,6 +26,8 @@ export class Compass {
   private arrow = new THREE.Group();
   private fill: THREE.MeshBasicMaterial;
   private rim: THREE.MeshBasicMaterial;
+  /** Çalının, tezgâhın arkasında kalan parça: yalnız örtülen yerde, soluk çizilir; ok hiç kaybolmaz. */
+  private hidden: THREE.MeshBasicMaterial;
   private alpha = 0;
   private angle = 0;
   private hasAngle = false;
@@ -44,7 +46,11 @@ export class Compass {
     shadow.position.set(0, -0.3, -0.04);
     rim.renderOrder = 5;
     fill.renderOrder = 6;
-    this.arrow.add(shadow, rim, fill);
+    this.hidden = new THREE.MeshBasicMaterial({ color: 0xffd45c, transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, side: THREE.DoubleSide });
+    const ghost = new THREE.Mesh(rim.geometry, this.hidden);
+    ghost.position.copy(rim.position);
+    ghost.renderOrder = 7;
+    this.arrow.add(shadow, rim, fill, ghost);
     this.group.add(this.arrow);
     this.group.visible = false;
   }
@@ -65,7 +71,8 @@ export class Compass {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.angle += d * Math.min(1, dt * 8);
     }
-    const r = 1.45 + Math.sin(time * 4) * 0.1;
+    // Kuzeyde (ekranın yukarısında) daha açıkta: yoksa büyük şapkanın arkasında kaybolur.
+    const r = 1.45 + Math.max(0, -Math.cos(this.angle)) * 1.15 + Math.sin(time * 4) * 0.1;
     this.group.position.copy(from);
     this.arrow.position.set(Math.sin(this.angle) * r, 0.45, Math.cos(this.angle) * r);
     this.arrow.rotation.y = this.angle;
@@ -73,5 +80,6 @@ export class Compass {
     this.arrow.scale.setScalar(1.15 * pulse * (0.7 + 0.3 * this.alpha));
     this.fill.opacity = this.alpha;
     this.rim.opacity = this.alpha * 0.95;
+    this.hidden.opacity = this.alpha * 0.45;
   }
 }

@@ -7,12 +7,16 @@ import { hasModel, modelGeo } from '../render/models';
 import { worldToon } from '../render/toon';
 import { sign } from './environment';
 import { BOARD_POS } from './layout';
+import { thaw } from './season';
 
 /** Panodaki bir kâğıdın durumu. */
 export type NoteState = 'empty' | 'order' | 'urgent' | 'ready';
 
 const NOTE_COLORS = [0xfff3a8, 0xbfe3ff, 0xffd0e6];
 const URGENT_COLOR = 0xffb08a;
+
+/** Kışın kar çatının sırtında kalır, ön eteğinde kiremitler görünür (öteki tezgâhlar gibi). */
+const bareEave = (_x: number, y: number, z: number): number => (y > 2.1 ? THREE.MathUtils.smoothstep(z, 0.02, 0.3) : 0);
 
 /** Üç kâğıt tek sürü: kâğıdın beyazı kopya rengiyle boyanır, yazı çizgileri ve raptiye kendi renginde kalır. */
 function noteFlock(): Flock {
@@ -102,7 +106,7 @@ export class BoardView {
   private readonly body = new THREE.Group();
 
   constructor() {
-    this.body.add(worldMesh(hasModel('board') ? modelGeo('board') : tagWood(boardGeometry()), { hides: true }));
+    this.body.add(worldMesh(hasModel('board') ? thaw(modelGeo('board'), bareEave) : tagWood(boardGeometry()), { hides: true }));
 
     const s = sign('SİPARİŞ', '#ffb35c');
     s.scale.setScalar(0.62);

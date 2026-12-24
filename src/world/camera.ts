@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 
 /**
+ * İç mekânın kadrajı: görünmesi gereken yarı genişlik, oyuncunun gidebildiği yarı genişlik, odanın orta z'si, en yakın ve
+ * en uzak uzaklık (verilmezse ROOM_FAR).
+ */
+export interface RoomFrame { half: number; walk: number; mid: number; near: number; far?: number }
+/** Dar ekranda oda ekrana sığana kadar geri çekilinir; bundan uzağı karakterleri küçültür. */
+const ROOM_FAR = 22.5;
+
+/**
  * Eğimli kuş bakışı takip kamerası.
  * Açı sabittir (dönmez); oyuncuyu yumuşakça takip eder. Yalnızca iki parmak / tekerlek ile yakınlaşır.
  */
@@ -14,6 +22,8 @@ export class CameraRig {
   private readonly target = new THREE.Vector3();
   private smoothTarget = new THREE.Vector3();
   private first = true;
+  /** Ekrandaki uzaklık (odada konuşmaya yaklaşırken yumuşar). */
+  private shown = 17;
   /** Sarsıntı (0..1). Sarsıntı = trauma²; küçük olaylar zar zor, büyükler belirgin sallar. */
   private trauma = 0;
   private shakeT = 0;
@@ -21,6 +31,9 @@ export class CameraRig {
   lookAhead = 0;
   /** Oyuncu ayarı / hareket azaltma tercihi (0 = kapalı). */
   shakeStrength = 1;
+
+  /** İç mekândaysa oda kadrajı (dışarıda null). */
+  private room: RoomFrame | null = null;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(40, aspect, 0.5, 200);
@@ -33,6 +46,17 @@ export class CameraRig {
 
   addTrauma(amount: number): void {
     this.trauma = Math.min(1, this.trauma + amount);
+  }
+
+  /** Ekranın ortasından yana, bakılan noktanın uzaklığında görünen genişlik. */
+  private halfWidth(d = this.distance): number {
+    return Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.aspect * d;
+  }
+
+  /** İç mekâna girince (ya da ekran dönünce): oda dar ekranda da kenarlarıyla görünsün. */
+  frameRoom(room: RoomFrame | null): void {
+    this.room = room;
+    if (room) this.distance = THREE.MathUtils.clamp(room.half / this.halfWidth(1), room.near, room.far ?? ROOM_FAR);
   }
 
   zoom(factor: number): void {
@@ -51,15 +75,27 @@ export class CameraRig {
     return this.trauma > 0;
   }
 
-  update(dt: number, follow: THREE.Vector3): void {
+  /** talk: konuşma kadrajı; hedef olduğu gibi izlenir, iç mekânda konuşanlara yaklaşılır. */
+  update(dt: number, follow: THREE.Vector3, talk = false): void {
     this.target.set(follow.x, follow.y + 0.6, follow.z - this.lookAhead);
+    if (this.room && !talk) {
+      // Oda zaten sığıyorsa kamera neredeyse durur; sığmıyorsa kenarı göstermeye yetecek kadar kayar.
+      const pan = Math.max(0.5, this.room.half - this.halfWidth());
+      this.target.x *= Math.min(1, pan / this.room.walk);
+      // Dik ekranda odanın bütün derinliği sığar: oda göstergelerin altında, ekranın ortasında dursun.
+      this.target.z = THREE.MathUtils.lerp(this.room.mid, this.target.z, this.camera.aspect < 1 ? 0.35 : 0.8);
+    }
     if (this.first) {
       this.smoothTarget.copy(this.target);
       this.first = false;
+      this.shown = this.distance;
     } else {
       this.smoothTarget.lerp(this.target, Math.min(1, 6 * dt));
     }
-    const d = this.distance;
+    // Konuşurken odada birkaç adım yaklaşır; iki parmakla yakınlaşma hemen işler.
+    const want = talk && this.room ? Math.min(this.distance, this.room.near) : this.distance;
+    this.shown = this.room ? this.shown + (want - this.shown) * Math.min(1, 5 * dt) : want;
+    const d = this.shown;
     const off = new THREE.Vector3(
       Math.sin(this.yaw) * Math.cos(this.pitch) * d,
       Math.sin(this.pitch) * d,

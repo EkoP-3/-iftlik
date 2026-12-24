@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BEACH_OUT, buildBeach, buildFloes, buildWater } from './water';
 import { bendNear } from './ambient';
 import { setSurf, tagWood } from '../render/surfaces';
-import { seasonLook } from './season';
+import { seasonLook, thaw } from './season';
 import { G, merge, part, seeded, vcMesh, worldMesh } from '../render/build';
 import { outdoorContact } from '../render/contact';
 import { Flock } from '../render/flock';
@@ -297,7 +297,7 @@ export function buildEnvironment(): Environment {
   const stand = (at: THREE.Vector3, model: string, text: string, color: string) => {
     const g = new THREE.Group();
     g.name = model;
-    const mesh = worldMesh(modelGeo(model), { hides: true, open: true });
+    const mesh = worldMesh(thaw(modelGeo(model), (_x, y, z) => (y > 2.5 && y < 3.2 ? THREE.MathUtils.smoothstep(z, 0.15, 0.6) : 0)), { hides: true, open: true });
     const s = sign(text, color);
     s.scale.setScalar(0.77);
     s.position.set(0, 3.3, 0.76);

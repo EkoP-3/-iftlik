@@ -52,7 +52,7 @@ import { itemIcon, type BookTab } from './ui/book';
 import { cropIcon, ICONS } from './ui/icons';
 import { Input } from './ui/input';
 import { WorldLabels } from './ui/labels';
-import { CameraRig } from './world/camera';
+import { CameraRig, type RoomFrame } from './world/camera';
 import { Compass } from './world/compass';
 import { CoopView } from './world/coop';
 import { Critter } from './world/critter';
@@ -66,7 +66,7 @@ import { buildFestivalTent } from './world/festival';
 import { setSeasonLook, Weather } from './world/season';
 import { buildInterior, EXIT_POS, INTERIOR_ENTRY, NINE_POS, ROOM_WALK_R, TALK_SPOT } from './world/interior';
 import {
-  BARN_POS, BOARD_FRONT, BOARD_POS, BRIDGE_FRONT, clampWalk, COOP_FRONT, COOP_POS, DAIRY_FRONT, DOOR_FRONT, FACTORY_POS, factoryFront,
+  BARN_POS, BOARD_FRONT, BOARD_POS, BRIDGE_FRONT, clampWalk, groundAt, COOP_FRONT, COOP_POS, DAIRY_FRONT, DOOR_FRONT, FACTORY_POS, factoryFront,
   FARM_PLOT_COUNT, FEST_FRONT, FEST_POS, HOUSE_POS, MARKET_FRONT, MARKET_POS, PLOT_POSITIONS, SHOP_FRONT, SHOP_POS, SPAWN, TRADER_POS, TREE_SPOTS,
   VALLEY_FIELD_BOUNDS,
 } from './world/layout';
@@ -98,8 +98,13 @@ interface Npc {
   emote(mood: Mood): void;
 }
 
-interface Guide { text: string; dest: THREE.Vector3 | null; marker: boolean; y: number }
+/** sow: rehber boş tarlaya bu ekini ektirmek istiyor (ekim düğmelerinde öne geçer). */
+interface Guide { text: string; dest: THREE.Vector3 | null; marker: boolean; y: number; sow?: string }
+/** Görev hedefinin yeri ve sahnesi. */
+interface Route { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string; sow?: string }
 const NO_GUIDE: Guide = { text: '', dest: null, marker: false, y: 0 };
+/** Yeni bir yeri ya da işi ilk kez tanıtan görev türleri. */
+const OPENS = new Set<QuestDef['goal']['type']>(['unlock', 'build', 'cows', 'offer', 'workshop', 'craft', 'orders']);
 
 const FAIL_TEXT: Record<FailReason, string> = {
   no_coins: 'Yeterli altının yok',
@@ -273,6 +278,12 @@ async function boot(): Promise<void> {
   let where: Where = 'out';
   let switching = false;
   let outsideZoom = rig.distance;
+  /** Odaların kadrajı: dik telefonda iki yandaki inekler, isim tahtaları, köşedeki kişiler de görünür. */
+  const ROOM_FRAME: Record<Exclude<Where, 'out'>, RoomFrame> = {
+    house: { half: 4.9, walk: ROOM_WALK_R, mid: -0.8, near: 14.5 },
+    dairy: { half: 6, walk: AISLE.maxX, mid: -0.8, near: 14.5, far: 24.5 },
+    basement: { half: 5, walk: BASEMENT_WALK_R, mid: -0.6, near: 13 },
+  };
   const sceneOf = (w: Where) => (w === 'house' ? interior.scene : w === 'dairy' ? dairy.scene : w === 'basement' ? basement.scene : scene);
   const fxOf = (w: Where) => (w === 'house' ? particlesIn : w === 'dairy' ? particlesDairy : w === 'basement' ? particlesCellar : particlesOut);
   const fx = () => fxOf(where);
@@ -294,7 +305,7 @@ async function boot(): Promise<void> {
   const refreshBasket = () => {
     const items: string[] = [];
     for (const [id, n] of Object.entries(game.state.basket)) for (let i = 0; i < n; i++) items.push(id);
-    player.setBasket(items, basketCapacity(game.state));
+    player.setBasket(items);
   };
   refreshBasket();
 
@@ -635,8 +646,8 @@ async function boot(): Promise<void> {
       player.velocity.set(0, 0, 0);
       player.facing = facing;
       player.root.rotation.y = facing;
-      // Mandıra geniş: dikey ekranda iki yandaki bölmeler de görünsün diye biraz uzaktan bak.
-      rig.distance = to === 'out' ? outsideZoom : to === 'dairy' && window.innerWidth < window.innerHeight ? 16.5 : to === 'basement' ? 13 : 14.5;
+      if (to === 'out') rig.distance = outsideZoom;
+      rig.frameRoom(to === 'out' ? null : ROOM_FRAME[to]);
       rig.snap();
       autoWalk = null;
       // Mantar evde (ve bodrumda) Nine zaten yakında: sol üstteki görev kartları gizlenir.
@@ -735,6 +746,8 @@ async function boot(): Promise<void> {
   const buildWorkshop = (id: FactoryId) => {
     const r = game.buildFactory(id);
     if (!r.ok) return fail(r.reason);
+    // Panel kapanır: bina gözünün önünde yükselsin.
+    hud.closeShop();
     const d = FACTORY_BY_ID[id];
     workshops[id].setBuilt(true, true);
     sfx.levelUp();
@@ -1277,7 +1290,7 @@ async function boot(): Promise<void> {
         // Bölüm kartı da açılacaksa seviye kartı, oyuncu onu okurken kaybolmasın.
         // Büyük yenilikler önce; fazlası için Defter'deki Yol sekmesine yönlendir.
         const sorted = [...all].sort((a, b) => Number(!!b.major) - Number(!!a.major));
-        const shown = sorted.length > 4 ? [...sorted.slice(0, 3), { icon: ICONS.book, text: `+${sorted.length - 3} yenilik daha · Defter'de <b>Yol</b>` }] : sorted;
+        const shown = sorted.length > 4 ? [...sorted.slice(0, 3), { icon: ICONS.book, text: `+${sorted.length - 3} yenilik daha\u00a0· Defter'de <b>Yol</b>` }] : sorted;
         hud.levelCard(p.level, shown, p.chapter ? 9000 : 4200, p.ups);
         if (p.chapter) {
           const chap = p.chapter;
@@ -1327,9 +1340,12 @@ async function boot(): Promise<void> {
     setTimeout(() => hud.floater(s.x + 30, s.y, `+${e.amount} XP`), 250);
   });
   game.events.on('questReady', (e) => {
-    if (dialog.isOpen) return;
+    // Teslim ederken zaten onunla konuşuluyor: "dön" demek saçma olur.
+    if (dialog.isOpen || talking) return;
     sfx.heart();
-    hud.toast(`${ICONS.gift} İş bitti! Ödül için ${dative(nameOf(e.giver))} dön`, true);
+    fx().burst(player.position.clone().setY(2), { color: 0xffc93c, count: 12, speed: 2.4, up: 4, size: 0.09, life: 1 });
+    // Aynı cümle hem kartta hem bildirimde durmasın.
+    if (!hud.cheerCard(e.giver)) hud.toast(`${ICONS.gift} İş bitti! Ödül için ${dative(nameOf(e.giver))} dön`, true);
   });
   game.events.on('guestArrived', (e) => {
     spawnGuest(e.guest, true);
@@ -1476,7 +1492,7 @@ async function boot(): Promise<void> {
         wasDeliverable.add(g);
         if (!dialog.isOpen) {
           sfx.heart();
-          hud.toast(`${ICONS.gift} Hazır! ${dative(nameOf(g))} götür`, true);
+          if (!hud.cheerCard(g)) hud.toast(`${ICONS.gift} Hazır! ${dative(nameOf(g))} götür`, true);
         }
       } else if (!d) wasDeliverable.delete(g);
     }
@@ -1534,10 +1550,17 @@ async function boot(): Promise<void> {
     if (p.distanceTo(DOOR_FRONT) < 1.6) return { kind: 'door' };
     if (p.distanceTo(DAIRY_FRONT) < 1.7) return { kind: 'dairy' };
     if (p.distanceTo(COOP_FRONT) < 2.0) return { kind: 'coop' };
-    if (p.distanceTo(BOARD_FRONT) < 1.7 && p.distanceTo(BOARD_FRONT) <= p.distanceTo(MARKET_FRONT)) return { kind: 'board' };
-    if (p.distanceTo(MARKET_FRONT) < 2.4) return { kind: 'market' };
-    if (p.distanceTo(SHOP_FRONT) < 2.4) return { kind: 'shop' };
-    for (const d of FACTORIES) if (p.distanceTo(factoryFront(d.id)) < 2.2) return { kind: 'factory', id: d.id };
+    // Tezgâh, pano ve atölye: önünden de arkasından da kullanılır (tarladan gelen oyuncu arkalarına varır).
+    let stand: Target = null, near = 1;
+    const reach = (t: Target, front: THREE.Vector3, r: number, at: THREE.Vector3, around: number) => {
+      const d = Math.min(p.distanceTo(front) / r, p.distanceTo(at) / around);
+      if (d < near) { near = d; stand = t; }
+    };
+    reach({ kind: 'board' }, BOARD_FRONT, 1.7, BOARD_POS, 2.2);
+    reach({ kind: 'market' }, MARKET_FRONT, 2.4, MARKET_POS, 2.9);
+    reach({ kind: 'shop' }, SHOP_FRONT, 2.4, SHOP_POS, 2.9);
+    for (const d of FACTORIES) reach({ kind: 'factory', id: d.id }, factoryFront(d.id), 2.2, FACTORY_POS[d.id], 3.2);
+    if (stand) return stand;
     if (!game.bridgeOpen() && p.distanceTo(BRIDGE_FRONT) < 2.0) return { kind: 'bridge' };
     return null;
   };
@@ -1623,7 +1646,7 @@ async function boot(): Promise<void> {
       case 'dexit':
         return { title: '', actions: [{ id: 'exit', icon: ICONS.exit, label: 'Dışarı çık', style: 'blue', run: exitDairy }] };
       case 'trapdoor':
-        return { title: 'Bodrum kapağı', actions: [{ id: 'cellar', icon: ICONS.root, label: 'Bodruma in', style: 'pink', run: enterBasement }] };
+        return { title: 'Bodrum kapağı', actions: [{ id: 'cellar', icon: ICONS.cellar, label: 'Bodruma in', style: 'pink', run: enterBasement }] };
       case 'bexit':
         return { title: '', actions: [{ id: 'exit', icon: ICONS.exit, label: 'Yukarı çık', style: 'blue', run: exitBasement }] };
       case 'heart': {
@@ -1692,7 +1715,9 @@ async function boot(): Promise<void> {
         };
       }
       case 'empty': {
-        const crops = game.availableCrops().sort((a, b) => (a.id === lastCrop ? 1 : 0) - (b.id === lastCrop ? 1 : 0));
+        // En sağdaki büyük düğme: görevin ya da siparişin istediği ekin, yoksa son ekilen.
+        const rank = (id: string) => (id === shownGuide.sow ? 2 : id === lastCrop ? 1 : 0);
+        const crops = game.availableCrops().sort((a, b) => rank(a.id) - rank(b.id));
         return {
           title: '',
           actions: crops.map((c) => ({
@@ -1742,7 +1767,7 @@ async function boot(): Promise<void> {
   };
 
   /** Görev hedefinin yeri ve hangi sahnede olduğu. */
-  const goalDest = (q: QuestDef, plotPh: PlotPhase[], treePh: TreePhase[], nowMs: number): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+  const goalDest = (q: QuestDef, plotPh: PlotPhase[], treePh: TreePhase[], nowMs: number): Route => {
     const s = game.state;
     const goal = q.goal;
     /** İlk olgunlaşacak tarla (crop verilirse yalnız o ekin). */
@@ -1752,31 +1777,36 @@ async function boot(): Promise<void> {
       return best < 0 ? null : { i: best, text: formatDuration(left) };
     };
     /** İstenen ekinin tarlası: önce olgun (hasat); ekili olan yetmeyecekse boş tarla (ek); yetecekse büyüyen (bekle). */
-    const cropPlot = (crop: string, need = 0) => {
+    const cropPlot = (crop: string, need = 0): Route => {
       const name = CROP_BY_ID[crop]?.name ?? itemLabel(crop);
       const r = plotPh.findIndex((p) => p.kind === 'ripe' && p.cropId === crop);
-      if (r >= 0) return { dest: PLOT_POSITIONS[r], y: 2.4, in: 'out' as Where, tip: `${name} hasat et, sepette biriktir` };
+      if (r >= 0) return { dest: PLOT_POSITIONS[r], y: 2.4, in: 'out', tip: `${name} hasat et, sepette biriktir` };
       const g = soonest(crop);
       const coming = plotPh.filter((p) => p.kind === 'growing' && p.cropId === crop).length * (CROP_BY_ID[crop] ? harvestYield(s, crop) : 0);
       const enough = (s.basket[crop] ?? 0) + coming >= need;
-      if (g && (enough || empty < 0)) return { dest: PLOT_POSITIONS[g.i], y: 2.4, in: 'out' as Where, tip: `${name} büyüyor · ${g.text} sonra hasat et` };
-      if (empty >= 0) return { dest: PLOT_POSITIONS[empty], y: 2.4, in: 'out' as Where, tip: `Boş tarlaya ${name.toLocaleLowerCase('tr')} ek` };
-      return { dest: plotTarget, y: 2.4, in: 'out' as Where };
+      const sow: Route = { dest: empty >= 0 ? PLOT_POSITIONS[empty] : null, y: 2.4, in: 'out', tip: `Boş tarlaya ${name.toLocaleLowerCase('tr')} ek`, sow: crop };
+      if (!enough && empty >= 0) return sow;
+      // Yer yok ama başka bir ekin olgun: onu topla ki tarla boşalsın.
+      if (ripe >= 0 && (!enough || (!g && empty < 0))) return { dest: plotTarget, y: 2.4, in: 'out', tip: 'Olgun ekini hasat et, tarla boşalsın' };
+      if (g) return { dest: PLOT_POSITIONS[g.i], y: 2.4, in: 'out', tip: `${name} büyüyor · ${g.text} sonra hasat et` };
+      if (empty >= 0) return sow;
+      const f = soonest();
+      return { dest: f ? PLOT_POSITIONS[f.i] : null, y: 2.4, in: 'out', tip: f ? `Tarlalar dolu · ${f.text} sonra hasat et` : undefined };
     };
     const ripe = plotPh.findIndex((p) => p.kind === 'ripe');
     const empty = plotPh.findIndex((p) => p.kind === 'empty');
     const plotTarget = ripe >= 0 ? PLOT_POSITIONS[ripe] : empty >= 0 ? PLOT_POSITIONS[empty] : null;
-    const money = (): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+    const money = (): Route => {
       if (basketCount(s) > 0 && ripe < 0) return { dest: MARKET_POS, y: 4.6, in: 'out', tip: 'Kırmızı tenteli pazara git, ürünlerini sat' };
       if (ripe >= 0) return { dest: plotTarget, y: 2.4, in: 'out', tip: 'Olgun ekinleri hasat et, sonra pazarda sat' };
       if (empty >= 0) return { dest: plotTarget, y: 2.4, in: 'out', tip: 'Boş tarlalara tohum ek' };
       const g = soonest();
       return { dest: g ? PLOT_POSITIONS[g.i] : null, y: 2.4, in: 'out', tip: g ? `Ekinler büyüyor · ${g.text} sonra hasat et` : undefined };
     };
-    const wood = () => ({ dest: nearestTree(treePh), y: 3.9, in: 'out' as Where });
-    const atFactory = (id: FactoryId) => ({ dest: FACTORY_POS[id], y: 5.2, in: 'out' as Where });
+    const wood = (need = 0) => ({ dest: nearestTree(treePh), y: 3.9, in: 'out' as Where, tip: need > s.wood ? `${need - s.wood} odun daha lazım: koruda ağaç kes` : 'Batıdaki koruda ağaçları baltayla kes' });
+    const atFactory = (id: FactoryId, tip = `${FACTORY_BY_ID[id].name}: tarif seç, üretimi başlat`) => ({ dest: FACTORY_POS[id], y: 5.2, in: 'out' as Where, tip });
     /** Ham ürünün kaynağı: yumurta kümeste, süt mandırada, ekin tarlada. */
-    const rawRoute = (id: string): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+    const rawRoute = (id: string): Route => {
       if (id === 'egg') return { dest: COOP_FRONT, y: 4.4, in: 'out' };
       if (id === 'milk') {
         if (where !== 'dairy') return { dest: DAIRY_FRONT, y: 5.8, in: 'out' };
@@ -1789,7 +1819,7 @@ async function boot(): Promise<void> {
      * Atölye ürününe giden yol: atölye kurulmadıysa arsası; iş bitti, sürüyor ya da başlatılabiliyorsa atölye;
      * değilse eksik girdinin kaynağı (girdi de bir atölye ürünüyse, örn. kurabiye için tereyağı, o atölye).
      */
-    const craftRoute = (recipe: string, depth = 0): { dest: THREE.Vector3 | null; y: number; in: Where; tip?: string } => {
+    const craftRoute = (recipe: string, depth = 0): Route => {
       const rc = RECIPE_BY_ID[recipe];
       const f = s.factories[rc.factory];
       if (!f.built) return atFactory(rc.factory);
@@ -1801,7 +1831,12 @@ async function boot(): Promise<void> {
       return rawRoute(miss[0].id);
     };
     switch (goal.type) {
-      case 'plant': return { dest: empty >= 0 ? PLOT_POSITIONS[empty] : null, y: 2.4, in: 'out', tip: 'Tarlanın üstündeki butonla ek' };
+      case 'plant': {
+        if (empty >= 0) return { dest: PLOT_POSITIONS[empty], y: 2.4, in: 'out', tip: 'Boş tarlaya git, üstündeki butonla ek' };
+        // Boş tarla yok: önce olgunu topla, o da yoksa ilk olgunlaşacağı bekle.
+        const g = soonest();
+        return { dest: ripe >= 0 ? plotTarget : g ? PLOT_POSITIONS[g.i] : null, y: 2.4, in: 'out', tip: ripe >= 0 ? 'Olgun ekini hasat et, yerine yenisini ek' : g ? `Tarlalar dolu · ${g.text} sonra hasat et` : undefined };
+      }
       case 'earn': return money();
       case 'chop': case 'deliverWood': return { ...wood(), tip: 'Batıdaki koruda ağaçları baltayla kes' };
       case 'visit': {
@@ -1809,12 +1844,16 @@ async function boot(): Promise<void> {
         return { dest: gd.dest, y: gd.y, in: where === giverHome(goal.who) ? where : 'out' };
       }
       case 'orders': {
-        const ready = game.readyOrders() > 0;
-        return ready || basketCount(s) > 0 ? { dest: BOARD_POS, y: 3.6, in: 'out' } : { dest: plotTarget, y: 2.4, in: 'out' };
+        // Hazır sipariş yoksa pano bir işe yaramaz: en kolay siparişin eksiğine götür.
+        const gap = game.orderGap();
+        if (!gap) return { dest: BOARD_POS, y: 3.6, in: 'out', tip: 'Panoya git, hazır siparişi teslim et' };
+        const rc = recipeFor(gap.id);
+        const to = gap.id === 'wood' ? wood(gap.need) : rc ? craftRoute(rc.id) : gap.id in CROP_BY_ID ? cropPlot(gap.id, gap.need) : rawRoute(gap.id);
+        return { ...to, tip: to.tip && gap.id in CROP_BY_ID ? `Sipariş için: ${to.tip.charAt(0).toLocaleLowerCase('tr')}${to.tip.slice(1)}` : `Sipariş için ${gap.need - gap.have} ${itemLabel(gap.id)} lazım` };
       }
       case 'deliver':
         // Bilmecede cevap ok ile verilmesin.
-        if (q.riddle) return { dest: plotTarget, y: 2.4, in: 'out' };
+        if (q.riddle) return { dest: plotTarget, y: 2.4, in: 'out', tip: `Bilmecenin cevabını ek, ${goal.count} tane topla` };
       {
         // Seçmeli görevde eksiği az olan seçenek.
         let crop = goal.crop;
@@ -1835,36 +1874,36 @@ async function boot(): Promise<void> {
       case 'unlock': {
         const n = game.nextLockedPlot();
         if (n < 0 || s.level < (PLOT_UNLOCK_LEVELS[n] ?? 1)) return { dest: null, y: 0, in: 'out' };
-        if (s.wood < PLOT_UNLOCK_WOOD[n]) return wood();
-        if (s.coins >= PLOT_UNLOCK_COSTS[n]) return { dest: PLOT_POSITIONS[n], y: 2.4, in: 'out' };
+        if (s.wood < PLOT_UNLOCK_WOOD[n]) return wood(PLOT_UNLOCK_WOOD[n]);
+        if (s.coins >= PLOT_UNLOCK_COSTS[n]) return { dest: PLOT_POSITIONS[n], y: 2.4, in: 'out', tip: 'Tabelalı alana git, yeni tarlanı aç' };
         return money();
       }
       case 'build': {
         const need = COOP_LEVELS[0];
         if (s.coop.level > 0) return { dest: null, y: 0, in: 'out' };
-        if (s.wood < need.wood) return wood();
+        if (s.wood < need.wood) return wood(need.wood);
         if (s.coins < need.coins) return money();
-        return { dest: COOP_FRONT, y: 4.4, in: 'out' };
+        return { dest: COOP_FRONT, y: 4.4, in: 'out', tip: 'Kümes arsasına git, tavuk kümesini kur' };
       }
       case 'cows': {
         const i = game.nextCow();
         if (i < 0 || s.level < COWS[i].minLevel) return { dest: null, y: 0, in: 'out' };
         if (s.coins < COWS[i].price && where !== 'dairy') return money();
         if (where === 'dairy') return { dest: cowTop(i, 0), y: 2.6, in: 'dairy' };
-        return { dest: DAIRY_FRONT, y: 5.8, in: 'out' };
+        return { dest: DAIRY_FRONT, y: 5.8, in: 'out', tip: 'Kırmızı mandıraya gir, bir inek al' };
       }
       case 'upgrade': {
         const cheapest = cheapestUpgrade(s);
         return cheapest !== null && s.coins >= cheapest ? { dest: SHOP_POS, y: 4.6, in: 'out', tip: 'Mavi tenteli dükkâna git, bir güçlendirme al' } : money();
       }
-      case 'offer': return heartRoute();
+      case 'offer': return { ...heartRoute(), tip: where === 'out' ? 'Mantar eve gir, kapaktan bodruma in' : where === 'house' ? 'Kapaktan bodruma in' : undefined };
       case 'workshop': {
         const d = FACTORY_BY_ID[goal.id];
         if (s.factories[goal.id].built) return { dest: null, y: 0, in: 'out' };
         if (!game.bridgeOpen()) return heartRoute();
-        if (s.wood < d.wood) return wood();
+        if (s.wood < d.wood) return wood(d.wood);
         if (s.coins < d.coins) return money();
-        return { dest: FACTORY_POS[goal.id], y: 5.2, in: 'out' };
+        return { dest: FACTORY_POS[goal.id], y: 5.2, in: 'out', tip: `Köprüden Arka Vadi'ye geç, arsada ${d.name.toLocaleLowerCase('tr')} kur` };
       }
       case 'craft': {
         if (goal.item) {
@@ -1899,7 +1938,7 @@ async function boot(): Promise<void> {
     const needs = givers.filter((g) => game.needsVisit(g));
     // Sepet doluysa (teslim edilecek bir şey yoksa) önce pazar.
     if (basketCount(s) >= basketCapacity(s) && !givers.some((g) => game.deliverable(g))) {
-      if (where === 'out') return { text: idx <= 3 ? 'Sepetin doldu! Pazarda sat' : '', dest: MARKET_POS, marker: true, y: 4.6 };
+      if (where === 'out') return { text: idx < 11 && game.inStory() ? 'Sepetin doldu! Pazarda sat' : '', dest: MARKET_POS, marker: true, y: 4.6 };
       return { text: '', dest: exitOf(where), marker: false, y: 1.6 };
     }
     // Mandırada ilk adımlar: ilk inek, ilk sağım.
@@ -1938,14 +1977,15 @@ async function boot(): Promise<void> {
     const focus = picked && active.includes(picked) ? picked : active[0];
     if (!focus) return NO_GUIDE;
     const gd = goalDest(game.quest(focus), plotPh, treePh, nowMs);
-    const story = focus === 'nine' && game.inStory() && idx < 6;
+    // İlk işlerde ve yeni bir yer açan işlerde ne yapılacağı yazıyla da söylenir.
+    const story = focus === 'nine' && game.inStory() && (idx < 11 || OPENS.has(game.quest('nine').goal.type));
     if (gd.in !== where && where !== 'out') {
       return { text: story && idx <= 2 && where === 'house' ? 'Görevi yapmak için dışarı çık' : '', dest: exitOf(where), marker: story, y: 1.6 };
     }
-    // İpucu metni yalnızca ilk hikâye görevlerinde ve görev bitmemişken.
+    // İpucu metni yalnızca hikâye görevlerinde ve görev bitmemişken.
     const pr = game.questProgress(focus);
     const tip = story && game.inStory() && pr.progress < pr.count ? gd.tip ?? '' : '';
-    return { text: tip, dest: gd.dest, marker: story, y: gd.y };
+    return { text: tip, dest: gd.dest, marker: story, y: gd.y, sow: gd.sow };
   };
   if (wasReset) setTimeout(() => hud.toast('Yeni sürüm! Test kaydı sıfırdan başladı', true), 600);
 
@@ -2101,6 +2141,8 @@ async function boot(): Promise<void> {
     choose: (i: number) => dialog.choose(i),
     walkTo: (x: number, z: number) => { autoWalk = new THREE.Vector3(x, 0, z); },
     get walking() { return autoWalk !== null; },
+    /** Yeni oyuncuya o an gösterilen: ipucu yazısı ve okun hedefi (tests/e2e/ilk.mjs). */
+    get guide() { return { text: shownGuide.text, dest: shownGuide.dest && { x: shownGuide.dest.x, z: shownGuide.dest.z } }; },
     skip: (sec: number) => { skipTime(sec); save(); },
     get clock() { return now(); },
     plotLeft: (i: number) => { const ph = plotPhase(game.state, game.state.plots[i], now()); return ph.kind === 'growing' ? ph.secondsLeft : -1; },
@@ -2111,8 +2153,15 @@ async function boot(): Promise<void> {
     save,
     renderer,
     scene,
+    get activeScene() { return activeScene(); },
     tweens: () => activeTweenCount(),
     shaking: () => rig.shaking,
+    /** Yapım aracı: döngüyü durdurup sabit adımla kare kare oynatır (null: olağan akışa döner). tests/e2e/gezi.mjs film */
+    step: (dt: number | null) => {
+      renderer.setAnimationLoop(dt === null ? frame : null);
+      if (dt === null) return;
+      stepDt = dt; frame(); stepDt = null;
+    },
   };
 
   // --- Döngü ---
@@ -2121,6 +2170,8 @@ async function boot(): Promise<void> {
   timer.connect(document);
   let time = 0;
   let fpsAcc = 0, fpsFrames = 0, fps = 0;
+  let stepDt: number | null = null;
+  let shownGuide: Guide = NO_GUIDE;
   const move = new THREE.Vector3();
   const tmpArrow = new THREE.Vector3();
   const tmpFollow = new THREE.Vector3();
@@ -2133,6 +2184,7 @@ async function boot(): Promise<void> {
     // Dikey telefonda biraz daha geniş görüş.
     rig.camera.fov = w < h ? 52 : 38;
     rig.camera.updateProjectionMatrix();
+    if (where !== 'out') rig.frameRoom(ROOM_FRAME[where]);
   };
   window.addEventListener('resize', resize);
   resize();
@@ -2157,7 +2209,7 @@ async function boot(): Promise<void> {
   const traderObstacle = [{ x: TRADER_POS.x, z: TRADER_POS.z, r: 0.55 }];
   const frame = () => {
     timer.update();
-    const rawDt = Math.max(timer.getDelta(), 0);
+    const rawDt = stepDt ?? Math.max(timer.getDelta(), 0);
     watchQuality(rawDt);
     const dt = Math.min(rawDt, 0.05);
     time += dt;
@@ -2169,7 +2221,7 @@ async function boot(): Promise<void> {
     const inp = input.consume();
     if (inp.zoom !== 1) rig.zoom(inp.zoom);
     const frozen = hud.shopOpen || dialog.isOpen || switching || talkWalk;
-    if (!frozen) hud.setNearMarket(where === 'out' && player.position.distanceTo(MARKET_FRONT) < 3.2);
+    if (!frozen) hud.setNearMarket(where === 'out' && Math.min(player.position.distanceTo(MARKET_FRONT), player.position.distanceTo(MARKET_POS)) < 3.2);
     // Sepet ilk kez dolunca bir kez: dükkândaki Büyük Sepet'i hatırlat (seviyesi yetiyorsa).
     if (!toldFull && basketCount(game.state) >= basketCapacity(game.state)) {
       toldFull = true;
@@ -2212,6 +2264,7 @@ async function boot(): Promise<void> {
       if (trader.root.visible) pushOut(traderObstacle);
       clampWalk(p, game.bridgeOpen());
     }
+    player.setGround(where === 'out' ? groundAt(p.x, p.z, (i) => !!game.state.plots[i]?.unlocked) : 0);
 
     // Kamerayı önce güncelle: ekrana bağlı butonlar aynı karede doğru yerde dursun.
     const chatting = !!talking && (dialog.isOpen || talkWalk);
@@ -2230,7 +2283,7 @@ async function boot(): Promise<void> {
       }
       follow = tmpFollow.copy(p).lerp(np, 0.5).setZ(Math.max(p.z, np.z) + 0.6 + talkShift);
     } else talkShift = 0;
-    rig.update(dt, follow);
+    rig.update(dt, follow, chatting);
     rig.camera.updateMatrixWorld();
 
     const s = game.state;
@@ -2343,7 +2396,7 @@ async function boot(): Promise<void> {
       // Bodrum kapağı: henüz inilmediyse merak balonu
       trapdoor.root.visible = game.heartUnlocked();
       trapdoor.setHighlighted(target?.kind === 'trapdoor');
-      if (game.heartUnlocked() && !s.heart.visited && target?.kind !== 'trapdoor') labels.set('trap', TRAPDOOR_POS.clone().setY(1.3), `<div class="bubble icon-bubble">${ICONS.root}</div>`, 'ripe');
+      if (game.heartUnlocked() && !s.heart.visited && target?.kind !== 'trapdoor') labels.set('trap', TRAPDOOR_POS.clone().setY(1.3), `<div class="bubble icon-bubble">${ICONS.cellar}</div>`, 'ripe');
       else labels.remove('trap');
     } else if (where === 'basement') {
       basement.setHighlighted(target?.kind === 'heart');
@@ -2460,15 +2513,15 @@ async function boot(): Promise<void> {
     freeFor = busyNow() ? 0 : freeFor + dt;
     if (cardQueue.length && freeFor > 0.5) { freeFor = 0; cardQueue.shift()!(); }
 
-    const gd = frozen ? NO_GUIDE : guide(plotPh, treePh, nowMs);
+    const gd = shownGuide = frozen ? NO_GUIDE : guide(plotPh, treePh, nowMs);
     hud.hint(gd.text);
     const destDist = gd.dest ? Math.hypot(gd.dest.x - p.x, gd.dest.z - p.z) : 0;
     if (gd.dest && gd.marker && gd.y > 0 && !(target && destDist < 2.2)) {
       labels.set('arrow', tmpArrow.copy(gd.dest).setY(gd.y), `<div class="arrow-ic">${ICONS.pointer}</div>`, 'arrow');
     } else labels.remove('arrow');
-    // Karakterin yanındaki yön oku: yeni oyuncu tüm yerleri öğrenene kadar.
+    // Karakterin yanındaki yön oku: yeni oyuncu tüm yerleri öğrenene kadar; sonra tanıtan görevde ve seçilen kartta.
     if (compass.group.parent !== activeScene()) activeScene().add(compass.group);
-    compass.update(dt, time, p, gd.dest, !game.knowsAllPlaces() && !frozen && destDist > (where !== 'out' ? 1.6 : 2.6));
+    compass.update(dt, time, p, gd.dest, (!game.knowsAllPlaces() || !!hud.pickedGiver || (gd.marker && game.inStory())) && !frozen && destDist > (where !== 'out' ? 1.6 : 3.2));
 
     updateTweens(dt);
     particlesOut.update(dt);
