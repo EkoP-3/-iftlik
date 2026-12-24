@@ -123,7 +123,7 @@ Bütün yeni modeller bir araya gelince oyun baştan gezildi. Araçlar:
 | B | Çiftçi ekim karığında toprağa dizine kadar gömülüyordu. | `player.setGround`, `layout.groundAt` | Düzeltildi: toprağın üstünde yürür. |
 | B | Dokunulan çiçekler eğilirken parçalanıyordu (yaprak ve sap ayrı ayrı kayıyordu). | `ambient.ts` | Düzeltildi: bitki kökünden bütün hâlinde eğilir. |
 | B | Tavuklar birbirinin, yem kabının ve oyuncunun içinden geçiyordu. | `chicken.ts`, `coop.ts` | Düzeltildi: aralarını açarlar. |
-| B | Kışın pazar ve dükkânın tenteleri bembeyazdı; oysa ipucu "kırmızı tenteli pazara git" diyor. Kümesin çatısı, tarlalar ve Kış Fener Gecesi'nin çadırı da kar altında seçilmiyordu (toprakta inek deseni gibi lekeler). | `season.ts` `thaw` | Düzeltildi: kar tentenin önünden, çatının ve çadırın eteğinden, toprağın ortasından kayar. |
+| B | Kışın pazar ve dükkânın tenteleri bembeyazdı; oysa ipucu "kırmızı tenteli pazara git" diyor. Kümesin ve panonun çatısı, tarlalar ve Kış Fener Gecesi'nin çadırı da kar altında seçilmiyordu (toprakta inek deseni gibi lekeler). | `season.ts` `thaw` | Düzeltildi: kar tentenin önünden, çatının ve çadırın eteğinden, toprağın ortasından kayar. |
 | B | Dışarıda kar yağarken evin ve mandıranın penceresinden yemyeşil yaz tepeleri görünüyordu. | `season.ts` `windowView` | Düzeltildi: manzara mevsime uyar. |
 | B | Ok kuzeyi gösterirken şapkanın, çalının ya da tezgâhın arkasında kayboluyordu. | `compass.ts` | Düzeltildi: kuzeyde daha açıkta durur, örtülen parçası soluk görünür. |
 | B | Ödülü almak için Nine'yle konuşurken "İş bitti! Ödül için Nine'ye dön" bildirimi çıkıyordu; görev kartı da aynı şeyi yineliyordu. | `main.ts`, `hud.cheerCard` | Düzeltildi: kart parlar, konuşurken bildirim çıkmaz. |
@@ -144,8 +144,8 @@ Bütün yeni modeller bir araya gelince oyun baştan gezildi. Araçlar:
 akşam saati; dik (390 ve 360 piksel), yatay ve masaüstü. v17 örnek kayıtları (seviye 2, 5, 9, 16, 21, 29, 34, 38) sorunsuz açılıyor; altın, elmas,
 odun ve sepet aynı kalıyor.
 
-**Model istekleri.** Bu turda Blender'da düzeltilmesi gereken bozuk model çıkmadı. İki isteğe bağlı öneri: (1) kışın adada çiçek kalmıyor, zemin boş;
-birkaç küçük kış süsü (kardan adam, kızılcık dalı, kızak) iyi gelir. (2) Kışın pazar panosunun çatısı bembeyaz; öteki tezgâhlar gibi ön eteği açıkta kalabilir.
+**Model istekleri.** Bu turda Blender'da düzeltilmesi gereken bozuk model çıkmadı. İsteğe bağlı bir öneri: kışın adada çiçek
+kalmıyor, zemin boş; birkaç küçük kış süsü (kardan adam, kızılcık dalı, kızak) iyi gelir.
 
 **Denge önerileri (değiştirilmedi).** Altın 9–14. seviyeden sonra birikip anlamını yitiriyor; elmasın harcanacak yeri az; odun 24. seviyeden sonra
 darboğaz oluyor; ilk üç seviye birkaç dakikada geçiyor. Ayrıntı ve ölçümler 1. bölümde.
